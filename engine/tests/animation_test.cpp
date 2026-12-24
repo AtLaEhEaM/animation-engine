@@ -145,17 +145,17 @@ TEST_CASE("an overshooting easing stays inside the property's limits") {
     Json clip = tween("a", "ball", "opacity", 0, 1000, 1);
     clip["from"] = 0;
     clip["easing"] = {{"cubic_bezier", {0.3, 3.0, 0.6, 3.0}}};
-    CHECK(state_of("ball", 500, {clip}).transform.opacity == 1.0);
+    CHECK(state_of("ball", 500, Json::array({clip})).transform.opacity == 1.0);
     clip["property"] = "scale";
     clip["from"] = {0, 0};
     clip["to"] = {1, 1};
-    CHECK(state_of("ball", 500, {clip}).transform.scale.x > 1.0);
+    CHECK(state_of("ball", 500, Json::array({clip})).transform.scale.x > 1.0);
 }
 
 TEST_CASE("a preset becomes scaled, named parts that count for overlaps") {
     Json preset = {{"id", "p"}, {"type", "preset"}, {"target", "ball"}, {"preset", "pop_in"}, {"start_ms", 1000}, {"time_scale", 2}, {"on_complete", "popped"}};
     Diagnostics diagnostics;
-    const auto valid = with_clips({preset}, diagnostics);
+    const auto valid = with_clips(Json::array({preset}), diagnostics);
     REQUIRE(valid);
     REQUIRE(valid->clips.size() == 2);
     CHECK(valid->clips[0].id == "p/0");
@@ -164,24 +164,24 @@ TEST_CASE("a preset becomes scaled, named parts that count for overlaps") {
     REQUIRE(valid->events.size() == 1);
     CHECK(valid->events[0].name == "popped");
     CHECK(valid->events[0].time_ms == 2200);
-    CHECK(near(state_of("ball", 1200, {preset}).transform.opacity, 0.5));
+    CHECK(near(state_of("ball", 1200, Json::array({preset})).transform.opacity, 0.5));
 
     CHECK(codes_for({preset, tween("t", "ball", "opacity", 1300, 100, 0)}) == std::set<std::string>{"E_CLIP_OVERLAP"});
     CHECK(codes_for({preset, tween("t", "ball", "opacity", 1400, 100, 0)}).empty());
 }
 
 TEST_CASE("clips on things an object does not have are refused") {
-    CHECK(codes_for({tween("t", "ball", "corner_radius", 0, 100, 5)}) == std::set<std::string>{"E_PROPERTY_UNKNOWN"});
-    CHECK(codes_for({tween("t", "curve", "points", 0, 100, {{0, 0}, {1, 1}})}) == std::set<std::string>{"E_PROPERTY_UNKNOWN"});
-    CHECK(codes_for({tween("t", "wave", "points", 0, 100, {{0, 0}, {1, 1}})}) == std::set<std::string>{"E_VALUE_TYPE"});
-    CHECK(codes_for({tween("t", "light", "frame", 0, 100, 4)}) == std::set<std::string>{"E_VALUE_RANGE"});
-    CHECK(codes_for({tween("t", "ball", "size", 0, 100, {-1, 5})}) == std::set<std::string>{"E_VALUE_RANGE"});
+    CHECK(codes_for(Json::array({tween("t", "ball", "corner_radius", 0, 100, 5)})) == std::set<std::string>{"E_PROPERTY_UNKNOWN"});
+    CHECK(codes_for(Json::array({tween("t", "curve", "points", 0, 100, {{0, 0}, {1, 1}})})) == std::set<std::string>{"E_PROPERTY_UNKNOWN"});
+    CHECK(codes_for(Json::array({tween("t", "wave", "points", 0, 100, {{0, 0}, {1, 1}})})) == std::set<std::string>{"E_VALUE_TYPE"});
+    CHECK(codes_for(Json::array({tween("t", "light", "frame", 0, 100, 4)})) == std::set<std::string>{"E_VALUE_RANGE"});
+    CHECK(codes_for(Json::array({tween("t", "ball", "size", 0, 100, {-1, 5})})) == std::set<std::string>{"E_VALUE_RANGE"});
 }
 
 TEST_CASE("text that only a clip shows is checked against the font") {
     Diagnostics diagnostics;
     const Json clip = {{"id", "s"}, {"type", "set"}, {"target", "title"}, {"property", "text"}, {"start_ms", 0}, {"value", "\u4f60"}};
-    const auto valid = with_clips({clip}, diagnostics);
+    const auto valid = with_clips(Json::array({clip}), diagnostics);
     REQUIRE(valid);
     CHECK_FALSE(Resources::load(*compile_project(*valid, library()), *valid, diagnostics));
     CHECK(error_codes(diagnostics) == std::set<std::string>{"E_GLYPH_MISSING"});
@@ -207,7 +207,7 @@ TEST_CASE("effects check their target and parameters") {
     const auto effect = [](const char* name, Json more) {
         Json clip = {{"id", "e"}, {"type", "effect"}, {"effect", name}, {"start_ms", 0}, {"duration_ms", 1000}};
         clip.update(more);
-        return codes_for({clip});
+        return codes_for(Json::array({clip}));
     };
     const std::set<std::string> bad = {"E_PARAMS"};
     CHECK(effect("vignette", Json::object()).empty());

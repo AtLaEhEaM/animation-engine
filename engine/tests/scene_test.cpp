@@ -107,9 +107,9 @@ TEST_CASE("a turned monitor still clips its content") {
     Json project = studio_project();
     Json big = rect("big", 800, 450, 4000, "#FF0000");  // Larger than the screen on every side.
     big["parent"] = "main_monitor#screen";
-    project["objects"] = {big};
+    project["objects"] = Json::array({big});
     Json timeline = studio_timeline();
-    timeline["clips"] = {{{"id", "turn"}, {"type", "set"}, {"target", "main_monitor"}, {"property", "rotation"}, {"start_ms", 0}, {"value", 30}}};
+    timeline["clips"] = Json::array({{{"id", "turn"}, {"type", "set"}, {"target", "main_monitor"}, {"property", "rotation"}, {"start_ms", 0}, {"value", 30}}});
     const BLImage image = renderer_for(project, timeline).render(0, 1920, 1080);
     // The screen is 960 x 540 around 960, 390. Turned, its right edge drops and its top right corner leaves.
     CHECK(pixel(image, 960, 390) == kRed);
