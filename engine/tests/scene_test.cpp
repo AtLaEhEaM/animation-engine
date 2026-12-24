@@ -14,7 +14,7 @@ Renderer plain(Json objects) {
     Json project = studio_project();
     project["stages"] = Json::array({{{"id", "stage"}, {"environment", "floating_object_demo"}}});
     for (Json& object : objects)
-        if (!object.contains("parent")) object["stages"] = {"stage"};
+        if (!object.contains("parent")) object["stages"] = Json::array({"stage"});
     project["objects"] = std::move(objects);
     Json timeline = studio_timeline();
     timeline["shots"] = Json::array({{{"id", "only"}, {"stage", "stage"}, {"preset", "floating_object_demo"}, {"start_ms", 0}}});
@@ -94,7 +94,7 @@ TEST_CASE("monitor content uses the screen's own space and is clipped to it") {
     Json project = studio_project();
     Json big = rect("big", 0, 0, 400, "#FF0000");  // Centred on the screen's corner, so three quarters are cut off.
     big["parent"] = "main_monitor#screen";
-    project["objects"] = {big};
+    project["objects"] = Json::array({big});
     const BLImage image = renderer_for(project, studio_timeline()).render(0, 1920, 1080);
     CHECK(pixel(image, 481, 121) == kRed);
     CHECK(pixel(image, 480 + 119, 120 + 119) == kRed);  // 200 units at scale 0.6.
@@ -105,21 +105,21 @@ TEST_CASE("monitor content uses the screen's own space and is clipped to it") {
 
 TEST_CASE("sprites use their frame, pivot, scale and tint") {
     const Json light = {{"id", "light"}, {"type", "sprite"}, {"asset", "effect.status_light"}, {"frame", 2}, {"tint", "#FF0000"}, {"transform", {{"position", {600, 400}}}}};
-    const BLImage image = plain({light}).render(0, 1920, 1080);
+    const BLImage image = plain(Json::array({light})).render(0, 1920, 1080);
     CHECK(pixel(image, 600, 400) == kRed);
     CHECK(pixel(image, 600 + 33, 400) == kBackground);  // 128 pixels at scale 0.5 reach 32 units each way.
     CHECK(pixel(image, 664, 400) == kBackground);       // No neighbouring frame.
     Json off = light;
     off["frame"] = 0;
-    CHECK(pixel(plain({off}).render(0, 1920, 1080), 600, 400) == 0x460000);
+    CHECK(pixel(plain(Json::array({off})).render(0, 1920, 1080), 600, 400) == 0x460000);
 }
 
 TEST_CASE("the overlay layer ignores the camera") {
     Json project = studio_project();
     Json label = rect("label", 100, 100, 50, "#FF0000");
-    label["stages"] = {"studio"};
+    label["stages"] = Json::array({"studio"});
     label["layer"] = "overlay";
-    project["objects"] = {label};
+    project["objects"] = Json::array({label});
     const Renderer renderer = renderer_for(project, studio_timeline());
     CHECK(pixel(renderer.render(0, 1920, 1080), 100, 100) == kRed);
     CHECK(pixel(renderer.render(65, 1920, 1080), 100, 100) == kRed);  // The monitor close-up.
