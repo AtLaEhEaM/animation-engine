@@ -1,0 +1,185 @@
+{
+  "base": "examples/pointer_demo",
+  "cases": [
+    {
+      "name": "unknown field in a clip",
+      "file": "timeline/timeline.json",
+      "op": "add",
+      "pointer": "/clips/0/speed",
+      "value": 3,
+      "expect": "E_SCHEMA"
+    },
+    {
+      "name": "invented easing",
+      "file": "timeline/timeline.json",
+      "op": "replace",
+      "pointer": "/clips/7/easing",
+      "value": "bouncy",
+      "expect": "E_SCHEMA"
+    },
+    {
+      "name": "both start_ms and start_ref",
+      "file": "timeline/timeline.json",
+      "op": "add",
+      "pointer": "/clips/1/start_ms",
+      "value": 300,
+      "expect": "E_SCHEMA"
+    },
+    {
+      "name": "path escapes the project",
+      "file": "project.json",
+      "op": "replace",
+      "pointer": "/timeline",
+      "value": "../other/timeline.json",
+      "expect": "E_SCHEMA"
+    },
+    {
+      "name": "float milliseconds",
+      "file": "timeline/timeline.json",
+      "op": "replace",
+      "pointer": "/clips/0/duration_ms",
+      "value": 900.5,
+      "expect": "E_SCHEMA"
+    },
+    {
+      "name": "newer major schema version",
+      "file": "project.json",
+      "op": "replace",
+      "pointer": "/schema_version",
+      "value": "2.0",
+      "expect": "E_SCHEMA_VERSION"
+    },
+    {
+      "name": "duplicate object id",
+      "file": "project.json",
+      "op": "add",
+      "pointer": "/objects/4",
+      "value": {
+        "id": "balthazar",
+        "type": "group",
+        "stages": [
+          "concept"
+        ]
+      },
+      "expect": "E_ID_DUPLICATE"
+    },
+    {
+      "name": "clip targets a missing object",
+      "file": "timeline/timeline.json",
+      "op": "replace",
+      "pointer": "/clips/0/target",
+      "value": "baltazar",
+      "expect": "E_REF_UNKNOWN"
+    },
+    {
+      "name": "unknown mark",
+      "file": "project.json",
+      "op": "replace",
+      "pointer": "/objects/0/transform/mark",
+      "value": "left_middle",
+      "expect": "E_REF_UNKNOWN"
+    },
+    {
+      "name": "chunk gap",
+      "file": "timeline/timeline.json",
+      "op": "replace",
+      "pointer": "/chunks/1/start_ms",
+      "value": 3300,
+      "expect": "E_CHUNK_COVERAGE"
+    },
+    {
+      "name": "first shot starts late",
+      "file": "timeline/timeline.json",
+      "op": "replace",
+      "pointer": "/shots/0/start_ms",
+      "value": 100,
+      "expect": "E_SHOT_COVERAGE"
+    },
+    {
+      "name": "preset from another environment",
+      "file": "timeline/timeline.json",
+      "op": "replace",
+      "pointer": "/shots/0/preset",
+      "value": "concept_stage",
+      "expect": "E_PRESET_STAGE_MISMATCH"
+    },
+    {
+      "name": "clip runs past the end",
+      "file": "timeline/timeline.json",
+      "op": "replace",
+      "pointer": "/clips/14/duration_ms",
+      "value": 5000,
+      "expect": "E_CLIP_OUT_OF_RANGE"
+    },
+    {
+      "name": "two tweens on one property overlap",
+      "file": "timeline/timeline.json",
+      "op": "add",
+      "pointer": "/clips/15",
+      "value": {
+        "id": "o_red",
+        "type": "tween",
+        "target": "octopus",
+        "property": "mood.color",
+        "duration_ms": 500,
+        "to": "#D0453F",
+        "easing": "linear",
+        "start_ms": 3300
+      },
+      "expect": "E_CLIP_OVERLAP"
+    },
+    {
+      "name": "time references form a loop",
+      "file": "timeline/timeline.json",
+      "op": "replace",
+      "pointer": "/clips/9",
+      "value": {
+        "id": "m_alloc",
+        "type": "action",
+        "target": "memory_diagram",
+        "action": "allocate",
+        "duration_ms": 700,
+        "start_ref": {
+          "ref": "m_connect",
+          "edge": "end"
+        }
+      },
+      "expect": "E_TIME_REF_CYCLE"
+    },
+    {
+      "name": "word index past the end of the line",
+      "file": "timeline/timeline.json",
+      "op": "replace",
+      "pointer": "/shots/1/start_ref/word",
+      "value": 40,
+      "expect": "E_REF_UNKNOWN"
+    },
+    {
+      "name": "audio duration does not match the file",
+      "file": "timeline/timeline.json",
+      "op": "replace",
+      "pointer": "/audio/dialogue/0/duration_ms",
+      "value": 2000,
+      "expect": "E_AUDIO_DURATION"
+    },
+    {
+      "name": "two lines overlap",
+      "file": "timeline/timeline.json",
+      "op": "replace",
+      "pointer": "/audio/dialogue/1/start_ms",
+      "value": 2500,
+      "expect": "E_DIALOGUE_OVERLAP"
+    },
+    {
+      "name": "tween value has the wrong type",
+      "file": "timeline/timeline.json",
+      "op": "replace",
+      "pointer": "/clips/7/to",
+      "value": [
+        1,
+        2
+      ],
+      "expect": "E_VALUE_TYPE"
+    }
+  ]
+}

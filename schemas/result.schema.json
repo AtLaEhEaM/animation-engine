@@ -1,0 +1,112 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://animation-engine.local/schemas/v1/result.schema.json",
+  "title": "Operation result",
+  "description": "The one response shape used by the CLI, the API and MCP.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ok",
+    "operation",
+    "api_version",
+    "engine_version",
+    "request_id",
+    "outputs",
+    "warnings",
+    "timing"
+  ],
+  "properties": {
+    "ok": {
+      "type": "boolean"
+    },
+    "operation": {
+      "type": "string",
+      "minLength": 1
+    },
+    "api_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "engine_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "request_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "project_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "render_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "job_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "data": {
+      "type": "object"
+    },
+    "outputs": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/definitions/output_file"
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/definitions/diagnostic"
+      }
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/definitions/diagnostic"
+      },
+      "minItems": 1
+    },
+    "timing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "started_at",
+        "duration_ms"
+      ],
+      "properties": {
+        "started_at": {
+          "$ref": "common.schema.json#/definitions/timestamp"
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  },
+  "if": {
+    "properties": {
+      "ok": {
+        "const": true
+      }
+    }
+  },
+  "then": {
+    "required": [
+      "data"
+    ],
+    "not": {
+      "required": [
+        "errors"
+      ]
+    }
+  },
+  "else": {
+    "required": [
+      "errors"
+    ]
+  }
+}

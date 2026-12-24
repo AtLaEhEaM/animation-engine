@@ -1,0 +1,801 @@
+{
+  "cases": [
+    {
+      "name": "unknown environment",
+      "base": "examples/studio_frame",
+      "edits": [
+        {
+          "file": "project.json",
+          "op": "replace",
+          "pointer": "/stages/0/environment",
+          "value": "technical_studioo"
+        }
+      ],
+      "expect": "E_REF_UNKNOWN"
+    },
+    {
+      "name": "unknown layer",
+      "base": "examples/studio_frame",
+      "edits": [
+        {
+          "file": "project.json",
+          "op": "replace",
+          "pointer": "/objects/7/layer",
+          "value": "front"
+        }
+      ],
+      "expect": "E_REF_UNKNOWN"
+    },
+    {
+      "name": "unknown text style",
+      "base": "examples/studio_frame",
+      "edits": [
+        {
+          "file": "project.json",
+          "op": "replace",
+          "pointer": "/objects/1/style",
+          "value": "titel"
+        }
+      ],
+      "expect": "E_REF_UNKNOWN"
+    },
+    {
+      "name": "parent is a wall object",
+      "base": "examples/studio_frame",
+      "edits": [
+        {
+          "file": "project.json",
+          "op": "replace",
+          "pointer": "/objects/1/parent",
+          "value": "desk"
+        }
+      ],
+      "expect": "E_REF_UNKNOWN"
+    },
+    {
+      "name": "monitor without its screen slot",
+      "base": "examples/studio_frame",
+      "edits": [
+        {
+          "file": "project.json",
+          "op": "replace",
+          "pointer": "/objects/1/parent",
+          "value": "main_monitor"
+        }
+      ],
+      "expect": "E_REF_UNKNOWN"
+    },
+    {
+      "name": "mark on an object with a parent",
+      "base": "examples/studio_frame",
+      "edits": [
+        {
+          "file": "project.json",
+          "op": "replace",
+          "pointer": "/objects/8/transform",
+          "value": {
+            "mark": "left_default"
+          }
+        }
+      ],
+      "expect": "E_REF_UNKNOWN"
+    },
+    {
+      "name": "parents in a loop",
+      "base": "examples/studio_frame",
+      "edits": [
+        {
+          "file": "project.json",
+          "op": "replace",
+          "pointer": "/objects/0/parent",
+          "value": "block_label"
+        }
+      ],
+      "expect": "E_PARENT_CYCLE"
+    },
+    {
+      "name": "object is its own parent",
+      "base": "examples/studio_frame",
+      "edits": [
+        {
+          "file": "project.json",
+          "op": "replace",
+          "pointer": "/objects/0/parent",
+          "value": "heap_panel"
+        }
+      ],
+      "expect": "E_PARENT_CYCLE"
+    },
+    {
+      "name": "relative path command",
+      "base": "examples/studio_frame",
+      "edits": [
+        {
+          "file": "project.json",
+          "op": "replace",
+          "pointer": "/objects/3/path",
+          "value": "m 0 0 l 10 10"
+        }
+      ],
+      "expect": "E_VALUE_TYPE"
+    },
+    {
+      "name": "path with a missing number",
+      "base": "examples/studio_frame",
+      "edits": [
+        {
+          "file": "project.json",
+          "op": "replace",
+          "pointer": "/objects/3/path",
+          "value": "M 0 0 L 10"
+        }
+      ],
+      "expect": "E_VALUE_TYPE"
+    },
+    {
+      "name": "position too far away",
+      "base": "examples/studio_frame",
+      "edits": [
+        {
+          "file": "project.json",
+          "op": "replace",
+          "pointer": "/objects/7/transform/position",
+          "value": [
+            1000000000.0,
+            0
+          ]
+        }
+      ],
+      "expect": "E_VALUE_RANGE"
+    },
+    {
+      "name": "negative size",
+      "base": "examples/studio_frame",
+      "edits": [
+        {
+          "file": "project.json",
+          "op": "replace",
+          "pointer": "/objects/0/size",
+          "value": [
+            -10,
+            10
+          ]
+        }
+      ],
+      "expect": "E_VALUE_RANGE"
+    },
+    {
+      "name": "sprite frame past the end",
+      "base": "examples/studio_frame",
+      "edits": [
+        {
+          "file": "project.json",
+          "op": "replace",
+          "pointer": "/objects/6/frame",
+          "value": 4
+        }
+      ],
+      "expect": "E_VALUE_RANGE"
+    },
+    {
+      "name": "asset not in the project's list",
+      "base": "examples/studio_frame",
+      "edits": [
+        {
+          "file": "project.json",
+          "op": "replace",
+          "pointer": "/objects/8/asset",
+          "value": "prop.memory_chips"
+        }
+      ],
+      "expect": "E_ASSET_UNKNOWN"
+    },
+    {
+      "name": "asset not in the library",
+      "base": "examples/studio_frame",
+      "edits": [
+        {
+          "file": "project.json",
+          "op": "replace",
+          "pointer": "/assets/0/id",
+          "value": "prop.memory_card"
+        },
+        {
+          "file": "project.json",
+          "op": "replace",
+          "pointer": "/objects/8/asset",
+          "value": "prop.memory_card"
+        }
+      ],
+      "expect": "E_ASSET_UNKNOWN"
+    },
+    {
+      "name": "asset version that does not exist",
+      "base": "examples/studio_frame",
+      "edits": [
+        {
+          "file": "project.json",
+          "op": "replace",
+          "pointer": "/assets/0/version",
+          "value": 7
+        }
+      ],
+      "expect": "E_ASSET_UNKNOWN"
+    },
+    {
+      "name": "image used as a sound",
+      "base": "examples/studio_frame",
+      "edits": [
+        {
+          "file": "timeline/timeline.json",
+          "op": "add",
+          "pointer": "/audio/sfx/0",
+          "value": {
+            "id": "s",
+            "asset": "prop.memory_chip",
+            "start_ms": 0
+          }
+        }
+      ],
+      "expect": "E_ASSET_FORMAT"
+    },
+    {
+      "name": "character the font cannot draw",
+      "base": "examples/studio_frame",
+      "edits": [
+        {
+          "file": "project.json",
+          "op": "replace",
+          "pointer": "/objects/1/text",
+          "value": "\u4f60\u597d"
+        }
+      ],
+      "expect": "E_GLYPH_MISSING"
+    },
+    {
+      "name": "too short for the project's limits",
+      "base": "examples/studio_frame",
+      "edits": [
+        {
+          "file": "project.json",
+          "op": "replace",
+          "pointer": "/export/min_duration_ms",
+          "value": 5000
+        }
+      ],
+      "expect": "E_DURATION_LIMIT"
+    },
+    {
+      "name": "timeline of another project",
+      "base": "examples/studio_frame",
+      "edits": [
+        {
+          "file": "timeline/timeline.json",
+          "op": "replace",
+          "pointer": "/project_id",
+          "value": "other"
+        }
+      ],
+      "expect": "E_REF_UNKNOWN"
+    },
+    {
+      "name": "unknown property",
+      "base": "examples/studio_frame",
+      "edits": [
+        {
+          "file": "timeline/timeline.json",
+          "op": "add",
+          "pointer": "/clips/0",
+          "value": {
+            "id": "t1",
+            "type": "tween",
+            "target": "card",
+            "property": "opacty",
+            "start_ms": 0,
+            "duration_ms": 500,
+            "to": 0.5,
+            "easing": "linear"
+          }
+        }
+      ],
+      "expect": "E_PROPERTY_UNKNOWN"
+    },
+    {
+      "name": "property of another object type",
+      "base": "examples/studio_frame",
+      "edits": [
+        {
+          "file": "timeline/timeline.json",
+          "op": "add",
+          "pointer": "/clips/0",
+          "value": {
+            "id": "t1",
+            "type": "tween",
+            "target": "card",
+            "property": "fill",
+            "start_ms": 0,
+            "duration_ms": 500,
+            "to": "#FFFFFF",
+            "easing": "linear"
+          }
+        }
+      ],
+      "expect": "E_PROPERTY_UNKNOWN"
+    },
+    {
+      "name": "opacity above 1",
+      "base": "examples/studio_frame",
+      "edits": [
+        {
+          "file": "timeline/timeline.json",
+          "op": "add",
+          "pointer": "/clips/0",
+          "value": {
+            "id": "t1",
+            "type": "tween",
+            "target": "card",
+            "property": "opacity",
+            "start_ms": 0,
+            "duration_ms": 500,
+            "to": 2,
+            "easing": "linear"
+          }
+        }
+      ],
+      "expect": "E_VALUE_RANGE"
+    },
+    {
+      "name": "position given one number",
+      "base": "examples/studio_frame",
+      "edits": [
+        {
+          "file": "timeline/timeline.json",
+          "op": "add",
+          "pointer": "/clips/0",
+          "value": {
+            "id": "t1",
+            "type": "tween",
+            "target": "card",
+            "property": "position",
+            "start_ms": 0,
+            "duration_ms": 500,
+            "to": 5,
+            "easing": "linear"
+          }
+        }
+      ],
+      "expect": "E_VALUE_TYPE"
+    },
+    {
+      "name": "oklab on a number",
+      "base": "examples/studio_frame",
+      "edits": [
+        {
+          "file": "timeline/timeline.json",
+          "op": "add",
+          "pointer": "/clips/0",
+          "value": {
+            "id": "t1",
+            "type": "tween",
+            "target": "card",
+            "property": "opacity",
+            "start_ms": 0,
+            "duration_ms": 500,
+            "to": 0.5,
+            "easing": "linear",
+            "interpolation": "oklab"
+          }
+        }
+      ],
+      "expect": "E_VALUE_TYPE"
+    },
+    {
+      "name": "bezier handle outside 0 to 1",
+      "base": "examples/studio_frame",
+      "edits": [
+        {
+          "file": "timeline/timeline.json",
+          "op": "add",
+          "pointer": "/clips/0",
+          "value": {
+            "id": "t1",
+            "type": "tween",
+            "target": "card",
+            "property": "opacity",
+            "start_ms": 0,
+            "duration_ms": 500,
+            "to": 0.5,
+            "easing": {
+              "cubic_bezier": [
+                1.5,
+                0,
+                0.5,
+                1
+              ]
+            }
+          }
+        }
+      ],
+      "expect": "E_VALUE_RANGE"
+    },
+    {
+      "name": "keys out of order",
+      "base": "examples/studio_frame",
+      "edits": [
+        {
+          "file": "timeline/timeline.json",
+          "op": "add",
+          "pointer": "/clips/0",
+          "value": {
+            "id": "k",
+            "type": "keyframes",
+            "target": "card",
+            "property": "rotation",
+            "start_ms": 0,
+            "keys": [
+              {
+                "offset_ms": 0,
+                "value": 0
+              },
+              {
+                "offset_ms": 300,
+                "value": 5
+              },
+              {
+                "offset_ms": 200,
+                "value": 0
+              }
+            ]
+          }
+        }
+      ],
+      "expect": "E_VALUE_RANGE"
+    },
+    {
+      "name": "position and position.x together",
+      "base": "examples/studio_frame",
+      "edits": [
+        {
+          "file": "timeline/timeline.json",
+          "op": "add",
+          "pointer": "/clips/0",
+          "value": {
+            "id": "t1",
+            "type": "tween",
+            "target": "card",
+            "property": "position",
+            "start_ms": 0,
+            "duration_ms": 500,
+            "to": [
+              0,
+              0
+            ],
+            "easing": "linear"
+          }
+        },
+        {
+          "file": "timeline/timeline.json",
+          "op": "add",
+          "pointer": "/clips/1",
+          "value": {
+            "id": "t2",
+            "type": "tween",
+            "target": "card",
+            "property": "position.x",
+            "start_ms": 250,
+            "duration_ms": 500,
+            "to": 5,
+            "easing": "linear"
+          }
+        }
+      ],
+      "expect": "E_CLIP_OVERLAP"
+    },
+    {
+      "name": "a set inside a running tween",
+      "base": "examples/studio_frame",
+      "edits": [
+        {
+          "file": "timeline/timeline.json",
+          "op": "add",
+          "pointer": "/clips/0",
+          "value": {
+            "id": "t1",
+            "type": "tween",
+            "target": "card",
+            "property": "opacity",
+            "start_ms": 0,
+            "duration_ms": 500,
+            "to": 0.5,
+            "easing": "linear"
+          }
+        },
+        {
+          "file": "timeline/timeline.json",
+          "op": "add",
+          "pointer": "/clips/1",
+          "value": {
+            "id": "s1",
+            "type": "set",
+            "target": "card",
+            "property": "opacity",
+            "value": 1,
+            "start_ms": 100
+          }
+        }
+      ],
+      "expect": "E_CLIP_OVERLAP"
+    },
+    {
+      "name": "a short clip inside a long one",
+      "base": "examples/studio_frame",
+      "edits": [
+        {
+          "file": "timeline/timeline.json",
+          "op": "add",
+          "pointer": "/clips/0",
+          "value": {
+            "id": "t1",
+            "type": "tween",
+            "target": "card",
+            "property": "opacity",
+            "start_ms": 0,
+            "duration_ms": 1000,
+            "to": 0.5,
+            "easing": "linear"
+          }
+        },
+        {
+          "file": "timeline/timeline.json",
+          "op": "add",
+          "pointer": "/clips/1",
+          "value": {
+            "id": "t2",
+            "type": "tween",
+            "target": "card",
+            "property": "opacity",
+            "start_ms": 100,
+            "duration_ms": 100,
+            "to": 0.5,
+            "easing": "linear"
+          }
+        }
+      ],
+      "expect": "E_CLIP_OVERLAP"
+    },
+    {
+      "name": "camera clip across a cut",
+      "base": "examples/studio_frame",
+      "edits": [
+        {
+          "file": "timeline/timeline.json",
+          "op": "add",
+          "pointer": "/clips/0",
+          "value": {
+            "id": "t1",
+            "type": "tween",
+            "target": "camera",
+            "property": "zoom",
+            "start_ms": 800,
+            "duration_ms": 400,
+            "to": 1.5,
+            "easing": "linear"
+          }
+        }
+      ],
+      "expect": "E_CAMERA_CROSSES_SHOT"
+    },
+    {
+      "name": "unknown animation preset",
+      "base": "examples/studio_frame",
+      "edits": [
+        {
+          "file": "timeline/timeline.json",
+          "op": "add",
+          "pointer": "/clips/0",
+          "value": {
+            "id": "p",
+            "type": "preset",
+            "target": "card",
+            "preset": "pop",
+            "start_ms": 0
+          }
+        }
+      ],
+      "expect": "E_REF_UNKNOWN"
+    },
+    {
+      "name": "action on a group",
+      "base": "examples/studio_frame",
+      "edits": [
+        {
+          "file": "timeline/timeline.json",
+          "op": "add",
+          "pointer": "/clips/0",
+          "value": {
+            "id": "a",
+            "type": "action",
+            "target": "card",
+            "action": "wave",
+            "start_ms": 0,
+            "duration_ms": 100
+          }
+        }
+      ],
+      "expect": "E_ACTION_UNKNOWN"
+    },
+    {
+      "name": "action the character lacks",
+      "base": "examples/pointer_demo",
+      "edits": [
+        {
+          "file": "timeline/timeline.json",
+          "op": "replace",
+          "pointer": "/clips/0/action",
+          "value": "float_to"
+        }
+      ],
+      "expect": "E_ACTION_UNKNOWN"
+    },
+    {
+      "name": "action the component lacks",
+      "base": "examples/pointer_demo",
+      "edits": [
+        {
+          "file": "timeline/timeline.json",
+          "op": "replace",
+          "pointer": "/clips/4/action",
+          "value": "highlight_line"
+        }
+      ],
+      "expect": "E_ACTION_UNKNOWN"
+    },
+    {
+      "name": "unknown component",
+      "base": "examples/pointer_demo",
+      "edits": [
+        {
+          "file": "project.json",
+          "op": "replace",
+          "pointer": "/objects/2/component",
+          "value": "code.windows"
+        }
+      ],
+      "expect": "E_COMPONENT_UNKNOWN"
+    },
+    {
+      "name": "unknown character",
+      "base": "examples/pointer_demo",
+      "edits": [
+        {
+          "file": "project.json",
+          "op": "replace",
+          "pointer": "/objects/0/character",
+          "value": "bob"
+        }
+      ],
+      "expect": "E_REF_UNKNOWN"
+    },
+    {
+      "name": "unknown expression",
+      "base": "examples/pointer_demo",
+      "edits": [
+        {
+          "file": "project.json",
+          "op": "replace",
+          "pointer": "/objects/0/expression",
+          "value": "happy"
+        }
+      ],
+      "expect": "E_REF_UNKNOWN"
+    },
+    {
+      "name": "mood on Balthazar",
+      "base": "examples/pointer_demo",
+      "edits": [
+        {
+          "file": "project.json",
+          "op": "add",
+          "pointer": "/objects/0/mood",
+          "value": "red"
+        }
+      ],
+      "expect": "E_PROPERTY_UNKNOWN"
+    },
+    {
+      "name": "close-up without a subject",
+      "base": "examples/pointer_demo",
+      "edits": [
+        {
+          "file": "timeline/timeline.json",
+          "op": "replace",
+          "pointer": "/shots/0/preset",
+          "value": "character_closeup"
+        }
+      ],
+      "expect": "E_PARAMS"
+    },
+    {
+      "name": "missing voice file",
+      "base": "examples/pointer_demo",
+      "edits": [
+        {
+          "file": "timeline/timeline.json",
+          "op": "replace",
+          "pointer": "/audio/dialogue/0/audio",
+          "value": "audio/line_09.wav"
+        }
+      ],
+      "expect": "E_ASSET_MISSING"
+    },
+    {
+      "name": "alignment of another recording",
+      "base": "examples/pointer_demo",
+      "edits": [
+        {
+          "file": "timeline/timeline.json",
+          "op": "replace",
+          "pointer": "/audio/dialogue/0/alignment",
+          "value": "audio/line_02.alignment.json"
+        }
+      ],
+      "expect": "E_ASSET_HASH"
+    },
+    {
+      "name": "voice file that is not WAV",
+      "base": "examples/pointer_demo",
+      "edits": [
+        {
+          "file": "timeline/timeline.json",
+          "op": "replace",
+          "pointer": "/audio/dialogue/0/audio",
+          "value": "audio/line_01.alignment.json"
+        }
+      ],
+      "expect": "E_ASSET_FORMAT"
+    },
+    {
+      "name": "Windows device name",
+      "base": "examples/pointer_demo",
+      "edits": [
+        {
+          "file": "timeline/timeline.json",
+          "op": "replace",
+          "pointer": "/audio/dialogue/0/audio",
+          "value": "audio/nul.wav"
+        }
+      ],
+      "expect": "E_PATH_FORBIDDEN"
+    },
+    {
+      "name": "speaker is not a character",
+      "base": "examples/pointer_demo",
+      "edits": [
+        {
+          "file": "timeline/timeline.json",
+          "op": "replace",
+          "pointer": "/audio/dialogue/0/speaker",
+          "value": "code"
+        }
+      ],
+      "expect": "E_REF_UNKNOWN"
+    },
+    {
+      "name": "word of something that is not a line",
+      "base": "examples/pointer_demo",
+      "edits": [
+        {
+          "file": "timeline/timeline.json",
+          "op": "replace",
+          "pointer": "/shots/1/start_ref",
+          "value": {
+            "ref": "b_run_in",
+            "edge": "start",
+            "word": 0
+          }
+        }
+      ],
+      "expect": "E_REF_UNKNOWN"
+    }
+  ]
+}

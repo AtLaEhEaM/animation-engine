@@ -1,0 +1,128 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://animation-engine.local/schemas/v1/alignment.schema.json",
+  "title": "Voice alignment",
+  "description": "Times are relative to the start of the audio file.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "line_id",
+    "audio_sha256",
+    "duration_ms",
+    "granularity",
+    "method",
+    "words",
+    "voice"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/definitions/schema_version"
+    },
+    "kind": {
+      "const": "alignment"
+    },
+    "line_id": {
+      "$ref": "common.schema.json#/definitions/object_id"
+    },
+    "audio_sha256": {
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/definitions/sha256"
+        }
+      ],
+      "description": "Over the audio samples only (the WAV data chunk), so added file metadata does not break it."
+    },
+    "duration_ms": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "granularity": {
+      "type": "string",
+      "enum": [
+        "word",
+        "phrase"
+      ]
+    },
+    "method": {
+      "type": "string",
+      "enum": [
+        "provider",
+        "forced_alignment",
+        "manual"
+      ]
+    },
+    "words": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "text",
+          "start_ms",
+          "end_ms"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "start_ms": {
+            "$ref": "common.schema.json#/definitions/time_ms"
+          },
+          "end_ms": {
+            "$ref": "common.schema.json#/definitions/time_ms"
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "phonemes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "symbol",
+          "start_ms",
+          "end_ms"
+        ],
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "minLength": 1
+          },
+          "start_ms": {
+            "$ref": "common.schema.json#/definitions/time_ms"
+          },
+          "end_ms": {
+            "$ref": "common.schema.json#/definitions/time_ms"
+          }
+        }
+      }
+    },
+    "voice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "voice_id",
+        "settings"
+      ],
+      "properties": {
+        "provider": {
+          "type": "string",
+          "minLength": 1
+        },
+        "voice_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "settings": {
+          "type": "object"
+        }
+      }
+    }
+  }
+}

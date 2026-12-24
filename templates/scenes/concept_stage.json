@@ -1,0 +1,129 @@
+{
+  "schema_version": "1.0",
+  "kind": "scene_template",
+  "id": "concept_stage",
+  "title": "Concept stage",
+  "bounds": {
+    "x": -96,
+    "y": -54,
+    "width": 2112,
+    "height": 1188
+  },
+  "layers": [
+    {
+      "id": "background",
+      "order": 0,
+      "space": "world"
+    },
+    {
+      "id": "wall",
+      "order": 100,
+      "space": "world"
+    },
+    {
+      "id": "screens",
+      "order": 200,
+      "space": "world"
+    },
+    {
+      "id": "characters_back",
+      "order": 300,
+      "space": "world"
+    },
+    {
+      "id": "desk",
+      "order": 400,
+      "space": "world"
+    },
+    {
+      "id": "characters_front",
+      "order": 500,
+      "space": "world"
+    },
+    {
+      "id": "foreground",
+      "order": 600,
+      "space": "world"
+    },
+    {
+      "id": "fx",
+      "order": 700,
+      "space": "world"
+    },
+    {
+      "id": "overlay",
+      "order": 800,
+      "space": "screen"
+    }
+  ],
+  "marks": [
+    {
+      "id": "center",
+      "position": [
+        960,
+        540
+      ],
+      "description": "Middle of the stage."
+    },
+    {
+      "id": "left_presenter",
+      "position": [
+        250,
+        1010
+      ],
+      "description": "Balthazar beside the content. Feet position."
+    },
+    {
+      "id": "right_presenter",
+      "position": [
+        1660,
+        640
+      ],
+      "description": "The octopus beside the content. Body centre."
+    },
+    {
+      "id": "content_left",
+      "position": [
+        640,
+        540
+      ],
+      "description": "Middle of the left content column."
+    },
+    {
+      "id": "content_right",
+      "position": [
+        1280,
+        540
+      ],
+      "description": "Middle of the right content column."
+    }
+  ],
+  "objects": [
+    {
+      "id": "stage_background",
+      "role": "background",
+      "placeholder_color": "#141A22",
+      "layer": "background",
+      "z": 0,
+      "box": {
+        "x": -96,
+        "y": -54,
+        "width": 2112,
+        "height": 1188
+      }
+    }
+  ],
+  "framings": [
+    {
+      "preset": "concept_stage",
+      "center": [
+        960,
+        540
+      ],
+      "zoom": 1
+    }
+  ],
+  "variants": [
+    "default"
+  ]
+}

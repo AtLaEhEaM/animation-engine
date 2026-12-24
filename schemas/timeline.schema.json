@@ -1,0 +1,940 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://animation-engine.local/schemas/v1/timeline.schema.json",
+  "title": "Animation timeline",
+  "description": "What happens over time. Everything here compiles to a pure function of the timestamp.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "project_id",
+    "duration_ms",
+    "chunks",
+    "shots",
+    "clips",
+    "audio"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/definitions/schema_version"
+    },
+    "kind": {
+      "const": "timeline"
+    },
+    "project_id": {
+      "$ref": "common.schema.json#/definitions/object_id"
+    },
+    "duration_ms": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 600000,
+      "description": "Total length. The last frame starts before this time."
+    },
+    "chunks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "start_ms",
+          "end_ms"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/definitions/object_id"
+          },
+          "start_ms": {
+            "$ref": "common.schema.json#/definitions/time_ms"
+          },
+          "end_ms": {
+            "$ref": "common.schema.json#/definitions/time_ms"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "minItems": 1,
+      "description": "Contiguous sections that cover the whole timeline. They are the unit of retry and caching."
+    },
+    "shots": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/shot"
+      },
+      "minItems": 1,
+      "description": "Contiguous camera set-ups. Each lasts until the next one starts."
+    },
+    "clips": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/clip"
+      }
+    },
+    "audio": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dialogue",
+        "sfx",
+        "music"
+      ],
+      "properties": {
+        "dialogue": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/dialogue"
+          }
+        },
+        "sfx": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/sfx"
+          }
+        },
+        "music": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/music"
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "shot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "stage",
+        "preset"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/definitions/object_id"
+        },
+        "stage": {
+          "$ref": "common.schema.json#/definitions/object_id"
+        },
+        "preset": {
+          "$ref": "common.schema.json#/definitions/preset_name"
+        },
+        "subject": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/object_ref"
+            }
+          ],
+          "description": "Required for character_closeup."
+        },
+        "transition_in": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "duration_ms"
+          ],
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "cut",
+                "dissolve",
+                "fade_black",
+                "wipe_left",
+                "wipe_right",
+                "zoom_through"
+              ]
+            },
+            "duration_ms": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3000
+            }
+          }
+        },
+        "start_ms": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/time_ms"
+            }
+          ],
+          "description": "Absolute start time."
+        },
+        "start_ref": {
+          "$ref": "common.schema.json#/definitions/time_ref"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "start_ms"
+          ]
+        },
+        {
+          "required": [
+            "start_ref"
+          ]
+        }
+      ]
+    },
+    "clip": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "tween",
+            "keyframes",
+            "set",
+            "action",
+            "preset",
+            "effect"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "tween"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/tween"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "keyframes"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/keyframes"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "set"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/set"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "action"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/action"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "preset"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/preset"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "effect"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/effect"
+          }
+        }
+      ]
+    },
+    "tween": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "target",
+        "property",
+        "duration_ms",
+        "to",
+        "easing"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/definitions/object_id"
+        },
+        "type": {
+          "const": "tween"
+        },
+        "target": {
+          "$ref": "common.schema.json#/definitions/object_ref"
+        },
+        "property": {
+          "$ref": "common.schema.json#/definitions/property_path"
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 600000
+        },
+        "from": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/value"
+            }
+          ],
+          "description": "If omitted, the property's value at the start time."
+        },
+        "to": {
+          "$ref": "common.schema.json#/definitions/value"
+        },
+        "easing": {
+          "$ref": "common.schema.json#/definitions/easing"
+        },
+        "interpolation": {
+          "$ref": "common.schema.json#/definitions/interpolation"
+        },
+        "on_complete": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/object_id"
+            }
+          ],
+          "description": "Event name emitted when the clip ends."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "start_ms": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/time_ms"
+            }
+          ],
+          "description": "Absolute start time."
+        },
+        "start_ref": {
+          "$ref": "common.schema.json#/definitions/time_ref"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "start_ms"
+          ]
+        },
+        {
+          "required": [
+            "start_ref"
+          ]
+        }
+      ]
+    },
+    "keyframes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "target",
+        "property",
+        "keys"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/definitions/object_id"
+        },
+        "type": {
+          "const": "keyframes"
+        },
+        "target": {
+          "$ref": "common.schema.json#/definitions/object_ref"
+        },
+        "property": {
+          "$ref": "common.schema.json#/definitions/property_path"
+        },
+        "keys": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "offset_ms",
+              "value"
+            ],
+            "properties": {
+              "offset_ms": {
+                "$ref": "common.schema.json#/definitions/time_ms"
+              },
+              "value": {
+                "$ref": "common.schema.json#/definitions/value"
+              },
+              "easing": {
+                "allOf": [
+                  {
+                    "$ref": "common.schema.json#/definitions/easing"
+                  }
+                ],
+                "description": "Easing from this key to the next."
+              }
+            }
+          },
+          "minItems": 2
+        },
+        "interpolation": {
+          "$ref": "common.schema.json#/definitions/interpolation"
+        },
+        "on_complete": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/object_id"
+            }
+          ],
+          "description": "Event name emitted when the clip ends."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "start_ms": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/time_ms"
+            }
+          ],
+          "description": "Absolute start time."
+        },
+        "start_ref": {
+          "$ref": "common.schema.json#/definitions/time_ref"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "start_ms"
+          ]
+        },
+        {
+          "required": [
+            "start_ref"
+          ]
+        }
+      ]
+    },
+    "set": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "target",
+        "property",
+        "value"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/definitions/object_id"
+        },
+        "type": {
+          "const": "set"
+        },
+        "target": {
+          "$ref": "common.schema.json#/definitions/object_ref"
+        },
+        "property": {
+          "$ref": "common.schema.json#/definitions/property_path"
+        },
+        "value": {
+          "$ref": "common.schema.json#/definitions/value"
+        },
+        "on_complete": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/object_id"
+            }
+          ],
+          "description": "Event name emitted when the clip ends."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "start_ms": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/time_ms"
+            }
+          ],
+          "description": "Absolute start time."
+        },
+        "start_ref": {
+          "$ref": "common.schema.json#/definitions/time_ref"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "start_ms"
+          ]
+        },
+        {
+          "required": [
+            "start_ref"
+          ]
+        }
+      ]
+    },
+    "action": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "target",
+        "action",
+        "duration_ms"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/definitions/object_id"
+        },
+        "type": {
+          "const": "action"
+        },
+        "target": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/object_ref"
+            }
+          ],
+          "description": "A character, a component, or camera."
+        },
+        "action": {
+          "$ref": "common.schema.json#/definitions/object_id"
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 600000
+        },
+        "params": {
+          "type": "object",
+          "description": "Checked in the semantic pass against the parameter schema published in the capability manifest."
+        },
+        "blend_in_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2000
+        },
+        "blend_out_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2000
+        },
+        "on_complete": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/object_id"
+            }
+          ],
+          "description": "Event name emitted when the clip ends."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "start_ms": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/time_ms"
+            }
+          ],
+          "description": "Absolute start time."
+        },
+        "start_ref": {
+          "$ref": "common.schema.json#/definitions/time_ref"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "start_ms"
+          ]
+        },
+        {
+          "required": [
+            "start_ref"
+          ]
+        }
+      ]
+    },
+    "preset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "target",
+        "preset"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/definitions/object_id"
+        },
+        "type": {
+          "const": "preset"
+        },
+        "target": {
+          "$ref": "common.schema.json#/definitions/object_ref"
+        },
+        "preset": {
+          "$ref": "common.schema.json#/definitions/object_id"
+        },
+        "time_scale": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 10
+        },
+        "on_complete": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/object_id"
+            }
+          ],
+          "description": "Event name emitted when the clip ends."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "start_ms": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/time_ms"
+            }
+          ],
+          "description": "Absolute start time."
+        },
+        "start_ref": {
+          "$ref": "common.schema.json#/definitions/time_ref"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "start_ms"
+          ]
+        },
+        {
+          "required": [
+            "start_ref"
+          ]
+        }
+      ]
+    },
+    "effect": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "effect",
+        "duration_ms"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/definitions/object_id"
+        },
+        "type": {
+          "const": "effect"
+        },
+        "effect": {
+          "$ref": "common.schema.json#/definitions/object_id"
+        },
+        "target": {
+          "$ref": "common.schema.json#/definitions/object_ref"
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 600000
+        },
+        "params": {
+          "type": "object",
+          "description": "Checked in the semantic pass against the parameter schema published in the capability manifest."
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "on_complete": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/object_id"
+            }
+          ],
+          "description": "Event name emitted when the clip ends."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "start_ms": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/time_ms"
+            }
+          ],
+          "description": "Absolute start time."
+        },
+        "start_ref": {
+          "$ref": "common.schema.json#/definitions/time_ref"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "start_ms"
+          ]
+        },
+        {
+          "required": [
+            "start_ref"
+          ]
+        }
+      ]
+    },
+    "dialogue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "speaker",
+        "text",
+        "audio",
+        "alignment",
+        "duration_ms"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/definitions/object_id"
+        },
+        "speaker": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/object_id"
+            }
+          ],
+          "description": "Character object ID."
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "audio": {
+          "$ref": "common.schema.json#/definitions/rel_path"
+        },
+        "alignment": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/rel_path"
+            }
+          ],
+          "description": "Word timings, see alignment.schema.json."
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Real duration of the audio file."
+        },
+        "gain_db": {
+          "type": "number",
+          "minimum": -60,
+          "maximum": 12
+        },
+        "start_ms": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/time_ms"
+            }
+          ],
+          "description": "Absolute start time."
+        },
+        "start_ref": {
+          "$ref": "common.schema.json#/definitions/time_ref"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "start_ms"
+          ]
+        },
+        {
+          "required": [
+            "start_ref"
+          ]
+        }
+      ]
+    },
+    "sfx": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "asset"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/definitions/object_id"
+        },
+        "asset": {
+          "$ref": "common.schema.json#/definitions/asset_id"
+        },
+        "gain_db": {
+          "type": "number",
+          "minimum": -60,
+          "maximum": 12
+        },
+        "pan": {
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1
+        },
+        "start_ms": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/time_ms"
+            }
+          ],
+          "description": "Absolute start time."
+        },
+        "start_ref": {
+          "$ref": "common.schema.json#/definitions/time_ref"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "start_ms"
+          ]
+        },
+        {
+          "required": [
+            "start_ref"
+          ]
+        }
+      ]
+    },
+    "music": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "asset",
+        "duration_ms"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/definitions/object_id"
+        },
+        "asset": {
+          "$ref": "common.schema.json#/definitions/asset_id"
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "gain_db": {
+          "type": "number",
+          "minimum": -60,
+          "maximum": 12
+        },
+        "loop": {
+          "type": "boolean"
+        },
+        "fade_in_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "fade_out_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "start_ms": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/time_ms"
+            }
+          ],
+          "description": "Absolute start time."
+        },
+        "start_ref": {
+          "$ref": "common.schema.json#/definitions/time_ref"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "start_ms"
+          ]
+        },
+        {
+          "required": [
+            "start_ref"
+          ]
+        }
+      ]
+    }
+  }
+}

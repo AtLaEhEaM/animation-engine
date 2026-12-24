@@ -1,0 +1,190 @@
+#include "compile/catalog.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace ae::catalog {
+namespace {
+
+bool is_color(const Json& value) {
+    if (!value.is_string()) return false;
+    const auto& text = value.get_ref<const std::string&>();
+    return (text.size() == 7 || text.size() == 9) && text[0] == '#' &&
+           text.find_first_not_of("0123456789abcdefABCDEF", 1) == std::string::npos;
+}
+
+bool is_vec2(const Json& value) {
+    return value.is_array() && value.size() == 2 && value[0].is_number() && value[1].is_number();
+}
+
+bool in_reach(const Json& number) { return std::fabs(number.get<double>()) <= kMaxMagnitude; }
+
+const char* type_text(ValueType type) {
+    switch (type) {
+        case ValueType::number: return "a number";
+        case ValueType::angle: return "an angle in degrees";
+        case ValueType::vec2: return "a pair of numbers, such as [960, 540]";
+        case ValueType::color: return "a color, such as \"#5CC8FF\"";
+        case ValueType::string: return "a string";
+        case ValueType::boolean: return "true or false";
+        case ValueType::points: return "a list of points, such as [[0, 0], [10, 20]]";
+        case ValueType::choice: return "one of a fixed set of names";
+    }
+    return "";
+}
+
+}  // namespace
+
+const std::vector<Character>& characters() {
+    static const std::vector<Character> all = {
+        {"balthazar",
+         {"neutral", "confused", "worried", "excited", "angry", "surprised", "exhausted", "smug", "panicked"},
+         {"walk_to", "run_to", "walk", "run", "idle", "talk", "express", "look_at", "point", "wave", "gesture", "shrug", "think",
+          "jump", "react", "check_watch", "sit", "lean"}},
+        {"octopus",
+         {"neutral", "happy", "excited", "smug", "annoyed", "confused", "focused", "shocked", "satisfied"},
+         {"float_to", "float", "idle", "talk", "express", "set_mood", "look_at", "point", "wave", "explain", "think", "jump", "react"}}};
+    return all;
+}
+
+const std::vector<Component>& components() {
+    static const std::vector<Component> all = {
+        {"code.window", {"reveal_lines", "type_lines", "highlight_lines", "clear_highlight", "scroll_to", "replace_lines"}},
+        {"code.terminal", {"type_command", "print_output", "clear"}},
+        {"diagram.box", {"appear", "disappear", "highlight", "pulse"}},
+        {"diagram.connector", {"draw", "retract", "flow", "highlight"}},
+        {"diagram.flowchart", {"reveal_node", "reveal_all", "walk_path"}},
+        {"diagram.table", {"reveal_row", "highlight_cell", "set_cell"}},
+        {"diagram.graph", {"reveal", "visit", "highlight_path"}},
+        {"diagram.chart", {"draw", "highlight_point"}},
+        {"diagram.steps", {"reveal_step", "complete_step"}},
+        {"diagram.math", {"reveal", "highlight_term"}},
+        {"memory.stack_heap",
+         {"push_frame", "pop_frame", "add_variable", "set_value", "allocate", "free", "connect_pointer", "disconnect_pointer",
+          "dereference", "highlight", "move_object", "mark_leaked"}},
+        {"memory.blocks", {"fill", "clear", "highlight_range"}},
+        {"data.array", {"compare", "swap", "set_value", "highlight", "insert", "remove"}},
+        {"cpp.class_diagram", {}},
+        {"cpp.call_stack", {}},
+        {"cpp.compile_pipeline", {}},
+        {"cpp.template_expansion", {}},
+        {"net.topology", {"send_packet", "request", "respond", "drop_packet"}},
+        {"ai.neural_network", {}},
+        {"ai.tokens", {}},
+        {"ai.attention", {}},
+        {"ai.embeddings", {}},
+        {"ai.pipeline", {}},
+        {"system.architecture",
+         {"route_request", "replicate", "shard", "enqueue", "dequeue", "fail_node", "recover_node"}}};
+    return all;
+}
+
+const Character* find_character(std::string_view id) {
+    const auto found = std::find_if(characters().begin(), characters().end(), [&](const Character& c) { return c.id == id; });
+    return found == characters().end() ? nullptr : &*found;
+}
+
+const Component* find_component(std::string_view id) {
+    const auto found = std::find_if(components().begin(), components().end(), [&](const Component& c) { return c.id == id; });
+    return found == components().end() ? nullptr : &*found;
+}
+
+const std::vector<std::string>& camera_actions() {
+    static const std::vector<std::string> all = {"pan_to", "zoom_to", "focus", "follow", "shake", "dramatic_zoom", "reset"};
+    return all;
+}
+
+const std::vector<std::string>& effects() {
+    static const std::vector<std::string> all = {"particles_pop", "glow_pulse", "spotlight", "vignette"};
+    return all;
+}
+
+std::vector<Property> properties(std::string_view type, std::string_view character) {
+    using enum ValueType;
+    if (type == "camera") return {{"center", vec2, {}, {}, {}}, {"zoom", number, 1.0, 8.0, {}}, {"rotation", angle, {}, {}, {}}};
+
+    std::vector<Property> all = {{"position", vec2, {}, {}, {}},   {"position.x", number, {}, {}, {}}, {"position.y", number, {}, {}, {}},
+                                 {"rotation", angle, {}, {}, {}},  {"scale", vec2, {}, {}, {}},        {"opacity", number, 0.0, 1.0, {}},
+                                 {"visible", boolean, {}, {}, {}}};
+    const auto add = [&](std::vector<Property> more) { all.insert(all.end(), more.begin(), more.end()); };
+    if (type == "sprite") add({{"tint", color, {}, {}, {}}, {"frame", number, 0.0, {}, {}}});
+    if (type == "shape")
+        add({{"fill", color, {}, {}, {}},
+             {"stroke", color, {}, {}, {}},
+             {"stroke_width", number, 0.0, 200.0, {}},
+             {"size", vec2, {}, {}, {}},
+             {"corner_radius", number, 0.0, 2000.0, {}},
+             {"points", points, {}, {}, {}},
+             {"trim_start", number, 0.0, 1.0, {}},
+             {"trim_end", number, 0.0, 1.0, {}}});
+    if (type == "text")
+        add({{"text", string, {}, {}, {}}, {"color", color, {}, {}, {}}, {"size", number, 4.0, 400.0, {}}, {"reveal", number, 0.0, 1.0, {}}});
+    if (type == "character") {
+        const Character* found = find_character(character);
+        add({{"face.expression", choice, {}, {}, found ? found->expressions : std::vector<std::string>{}},
+             {"face.intensity", number, 0.0, 1.0, {}},
+             {"eyes.shape", string, {}, {}, {}},
+             {"eyes.direction", vec2, -1.0, 1.0, {}},
+             {"eyes.open", number, 0.0, 1.5, {}},
+             {"mouth.shape", choice, {}, {}, {"closed", "small", "open", "wide", "round", "teeth_lip", "tongue", "rest"}},
+             {"mouth.open", number, 0.0, 1.0, {}}});
+        if (character == "octopus") {
+            add({{"mood.color", color, {}, {}, {}}});
+            for (int i = 1; i <= 8; ++i) {
+                const std::string name = "tentacle_" + std::to_string(i);
+                add({{name + ".root", vec2, {}, {}, {}}, {name + ".points", points, {}, {}, {}, 6}});
+            }
+        }
+    }
+    return all;
+}
+
+std::string value_problem(const Property& property, const Json& value, bool& out_of_range) {
+    out_of_range = false;
+    bool type_ok = false;
+    std::vector<Json> numbers;
+    switch (property.type) {
+        case ValueType::number:
+        case ValueType::angle:
+            type_ok = value.is_number();
+            if (type_ok) numbers.push_back(value);
+            break;
+        case ValueType::vec2:
+            type_ok = is_vec2(value);
+            if (type_ok) numbers = {value[0], value[1]};
+            break;
+        case ValueType::color: type_ok = is_color(value); break;
+        case ValueType::string:
+        case ValueType::choice: type_ok = value.is_string(); break;
+        case ValueType::boolean: type_ok = value.is_boolean(); break;
+        case ValueType::points:
+            type_ok = value.is_array() && value.size() >= 2 && std::all_of(value.begin(), value.end(), is_vec2);
+            if (type_ok)
+                for (const Json& point : value) {
+                    numbers.push_back(point[0]);
+                    numbers.push_back(point[1]);
+                }
+            break;
+    }
+    const std::string shown = value.dump().substr(0, 80);
+    if (!type_ok) return "\"" + property.path + "\" needs " + type_text(property.type) + ", found " + shown + ".";
+    if (property.point_count > 0 && value.size() != property.point_count)
+        return "\"" + property.path + "\" needs exactly " + std::to_string(property.point_count) + " points.";
+
+    out_of_range = true;
+    for (const Json& number : numbers) {
+        if (!in_reach(number)) return "Numbers must stay between -1000000 and 1000000, found " + shown + ".";
+        const double n = number.get<double>();
+        if ((property.minimum && n < *property.minimum) || (property.maximum && n > *property.maximum)) {
+            const auto limit = [](std::optional<double> bound) { return bound ? Json(*bound).dump() : std::string("anything"); };
+            return "\"" + property.path + "\" must be between " + limit(property.minimum) + " and " + limit(property.maximum) + ", found " + shown + ".";
+        }
+    }
+    if (property.type == ValueType::choice &&
+        std::find(property.choices.begin(), property.choices.end(), value.get<std::string>()) == property.choices.end())
+        return shown + " is not a value of \"" + property.path + "\".";
+    out_of_range = false;
+    return "";
+}
+
+}  // namespace ae::catalog

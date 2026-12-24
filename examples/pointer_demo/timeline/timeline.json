@@ -1,0 +1,334 @@
+{
+  "schema_version": "1.0",
+  "kind": "timeline",
+  "project_id": "pointer_demo",
+  "duration_ms": 12000,
+  "chunks": [
+    {
+      "id": "chunk_01",
+      "start_ms": 0,
+      "end_ms": 3200,
+      "title": "The question"
+    },
+    {
+      "id": "chunk_02",
+      "start_ms": 3200,
+      "end_ms": 7200,
+      "title": "The address"
+    },
+    {
+      "id": "chunk_03",
+      "start_ms": 7200,
+      "end_ms": 12000,
+      "title": "The dereference"
+    }
+  ],
+  "shots": [
+    {
+      "id": "shot_01",
+      "stage": "studio",
+      "preset": "studio_wide",
+      "start_ms": 0
+    },
+    {
+      "id": "shot_02",
+      "stage": "concept",
+      "preset": "concept_stage",
+      "start_ref": {
+        "ref": "line_02",
+        "edge": "start",
+        "word": 3,
+        "offset_ms": 0
+      },
+      "transition_in": {
+        "type": "zoom_through",
+        "duration_ms": 400
+      }
+    },
+    {
+      "id": "shot_03",
+      "stage": "studio",
+      "preset": "studio_medium",
+      "start_ms": 10800,
+      "transition_in": {
+        "type": "cut",
+        "duration_ms": 0
+      }
+    }
+  ],
+  "clips": [
+    {
+      "id": "b_run_in",
+      "type": "action",
+      "target": "balthazar",
+      "action": "run_to",
+      "duration_ms": 900,
+      "start_ms": 0,
+      "params": {
+        "mark": "left_default"
+      },
+      "on_complete": "balthazar_arrived"
+    },
+    {
+      "id": "b_talk",
+      "type": "action",
+      "target": "balthazar",
+      "action": "talk",
+      "duration_ms": 2700,
+      "start_ref": {
+        "ref": "line_01",
+        "edge": "start",
+        "offset_ms": 0
+      },
+      "params": {
+        "line": "line_01"
+      }
+    },
+    {
+      "id": "b_confused",
+      "type": "action",
+      "target": "balthazar",
+      "action": "express",
+      "duration_ms": 300,
+      "start_ms": 900,
+      "params": {
+        "expression": "confused"
+      }
+    },
+    {
+      "id": "b_point",
+      "type": "action",
+      "target": "balthazar",
+      "action": "point",
+      "duration_ms": 1200,
+      "start_ref": {
+        "ref": "line_01",
+        "edge": "start",
+        "word": 3,
+        "offset_ms": 0
+      },
+      "params": {
+        "at": "main_monitor",
+        "arm": "right"
+      }
+    },
+    {
+      "id": "code_line",
+      "type": "action",
+      "target": "code",
+      "action": "highlight_lines",
+      "duration_ms": 1600,
+      "start_ms": 1000,
+      "params": {
+        "from": 2,
+        "to": 2
+      }
+    },
+    {
+      "id": "o_explain",
+      "type": "action",
+      "target": "octopus",
+      "action": "explain",
+      "duration_ms": 3600,
+      "start_ref": {
+        "ref": "line_02",
+        "edge": "start",
+        "offset_ms": 0
+      },
+      "params": {
+        "line": "line_02"
+      }
+    },
+    {
+      "id": "o_talk",
+      "type": "action",
+      "target": "octopus",
+      "action": "talk",
+      "duration_ms": 3600,
+      "start_ref": {
+        "ref": "line_02",
+        "edge": "start",
+        "offset_ms": 0
+      },
+      "params": {
+        "line": "line_02"
+      }
+    },
+    {
+      "id": "o_purple",
+      "type": "tween",
+      "target": "octopus",
+      "property": "mood.color",
+      "duration_ms": 500,
+      "from": "#4FB286",
+      "to": "#8A4FD0",
+      "easing": "ease_in_out",
+      "interpolation": "oklab",
+      "start_ms": 3100
+    },
+    {
+      "id": "m_variable",
+      "type": "action",
+      "target": "memory_diagram",
+      "action": "add_variable",
+      "duration_ms": 500,
+      "start_ref": {
+        "ref": "line_02",
+        "edge": "start",
+        "word": 4,
+        "offset_ms": 0
+      },
+      "params": {
+        "frame": "main",
+        "id": "p",
+        "type": "int*",
+        "label": "p"
+      }
+    },
+    {
+      "id": "m_alloc",
+      "type": "action",
+      "target": "memory_diagram",
+      "action": "allocate",
+      "duration_ms": 700,
+      "start_ref": {
+        "ref": "line_02",
+        "edge": "start",
+        "word": 6,
+        "offset_ms": 0
+      },
+      "params": {
+        "id": "block_a",
+        "label": "int",
+        "value": "42",
+        "address": "0x5A10"
+      }
+    },
+    {
+      "id": "m_connect",
+      "type": "action",
+      "target": "memory_diagram",
+      "action": "connect_pointer",
+      "duration_ms": 700,
+      "start_ref": {
+        "ref": "m_alloc",
+        "edge": "end",
+        "offset_ms": 0
+      },
+      "params": {
+        "from": "p",
+        "to": "block_a"
+      }
+    },
+    {
+      "id": "o_talk_2",
+      "type": "action",
+      "target": "octopus",
+      "action": "talk",
+      "duration_ms": 3200,
+      "start_ref": {
+        "ref": "line_03",
+        "edge": "start",
+        "offset_ms": 0
+      },
+      "params": {
+        "line": "line_03"
+      }
+    },
+    {
+      "id": "m_deref",
+      "type": "action",
+      "target": "memory_diagram",
+      "action": "dereference",
+      "duration_ms": 1500,
+      "start_ref": {
+        "ref": "line_03",
+        "edge": "start",
+        "word": 2,
+        "offset_ms": 0
+      },
+      "params": {
+        "pointer": "p"
+      }
+    },
+    {
+      "id": "diagram_grow",
+      "type": "keyframes",
+      "target": "memory_diagram",
+      "property": "scale",
+      "start_ms": 7400,
+      "keys": [
+        {
+          "offset_ms": 0,
+          "value": [
+            1,
+            1
+          ],
+          "easing": "ease_out"
+        },
+        {
+          "offset_ms": 800,
+          "value": [
+            1.06,
+            1.06
+          ],
+          "easing": "smooth_step"
+        },
+        {
+          "offset_ms": 2600,
+          "value": [
+            1,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b_react",
+      "type": "action",
+      "target": "balthazar",
+      "action": "react",
+      "duration_ms": 900,
+      "start_ms": 10900,
+      "params": {
+        "kind": "surprised"
+      }
+    }
+  ],
+  "audio": {
+    "dialogue": [
+      {
+        "id": "line_01",
+        "speaker": "balthazar",
+        "text": "Wait, where does this pointer actually go?",
+        "audio": "audio/line_01.wav",
+        "alignment": "audio/line_01.alignment.json",
+        "start_ms": 300,
+        "duration_ms": 2700,
+        "gain_db": 0
+      },
+      {
+        "id": "line_02",
+        "speaker": "octopus",
+        "text": "To the heap. The variable only holds an address.",
+        "audio": "audio/line_02.wav",
+        "alignment": "audio/line_02.alignment.json",
+        "start_ms": 3300,
+        "duration_ms": 3600,
+        "gain_db": 0
+      },
+      {
+        "id": "line_03",
+        "speaker": "octopus",
+        "text": "Follow the arrow, and there is your forty-two.",
+        "audio": "audio/line_03.wav",
+        "alignment": "audio/line_03.alignment.json",
+        "start_ms": 7400,
+        "duration_ms": 3200,
+        "gain_db": 0
+      }
+    ],
+    "sfx": [],
+    "music": []
+  }
+}

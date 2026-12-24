@@ -1,0 +1,73 @@
+# Module rule: core depends on nothing, compile on core, render on compile, registry on render.
+# Nothing depends on cli, and SDL is used only by cli/preview_window.cpp.
+set(generated "${CMAKE_CURRENT_BINARY_DIR}/generated")
+
+file(GLOB schema_files CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/schemas/*.schema.json")
+add_custom_command(
+  OUTPUT "${generated}/embedded_schemas.cpp"
+  COMMAND ${CMAKE_COMMAND} -DSCHEMA_DIR=${PROJECT_SOURCE_DIR}/schemas -DOUTPUT=${generated}/embedded_schemas.cpp
+          -P ${PROJECT_SOURCE_DIR}/cmake/embed_schemas.cmake
+  DEPENDS ${schema_files} "${PROJECT_SOURCE_DIR}/cmake/embed_schemas.cmake"
+  VERBATIM)
+add_custom_target(build_id
+  COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR} -DOUTPUT=${generated}/build_id.h -P ${PROJECT_SOURCE_DIR}/cmake/build_id.cmake
+  BYPRODUCTS "${generated}/build_id.h"
+  VERBATIM)
+
+add_library(ae_options INTERFACE)
+target_include_directories(ae_options INTERFACE src)
+if(MSVC)
+  target_compile_options(ae_options INTERFACE /W4 /WX /utf-8 /permissive-)
+  target_compile_definitions(ae_options INTERFACE NOMINMAX WIN32_LEAN_AND_MEAN)
+else()
+  target_compile_options(ae_options INTERFACE -Wall -Wextra -Wpedantic -Werror)
+endif()
+
+if(AE_SANITIZE)
+  # Only our own code: instrumenting Blend2D as well makes builds several times slower.
+  target_compile_options(ae_options INTERFACE -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -Wno-maybe-uninitialized)
+  target_link_options(ae_options INTERFACE -fsanitize=address,undefined)
+endif()
+
+find_package(Threads REQUIRED)
+
+add_library(ae_core STATIC src/core/diagnostics.cpp src/core/files.cpp src/core/hash.cpp src/core/json_doc.cpp src/core/math.cpp src/core/schema.cpp)
+target_include_directories(ae_core SYSTEM PRIVATE "${xxhash_SOURCE_DIR}")
+target_link_libraries(ae_core PUBLIC ae_options nlohmann_json::nlohmann_json)
+
+add_library(ae_compile STATIC src/compile/catalog.cpp src/compile/library.cpp src/compile/project.cpp src/compile/scene.cpp src/compile/svg_path.cpp
+  "${generated}/embedded_schemas.cpp")
+target_link_libraries(ae_compile PUBLIC ae_core)
+
+add_library(ae_render STATIC src/render/renderer.cpp src/render/resources.cpp src/render/text_layout.cpp)
+target_link_libraries(ae_render PUBLIC ae_compile blend2d::blend2d Threads::Threads)
+
+add_library(ae_registry STATIC src/registry/operations.cpp)
+add_dependencies(ae_registry build_id)
+target_include_directories(ae_registry PRIVATE "${generated}")
+target_compile_definitions(ae_registry PRIVATE AE_VERSION="${PROJECT_VERSION}")
+target_link_libraries(ae_registry PUBLIC ae_render)
+
+add_executable(animator src/cli/main.cpp src/cli/preview_window.cpp)
+target_link_libraries(animator PRIVATE ae_registry CLI11::CLI11 SDL3::SDL3-static)
+if(CMAKE_BUILD_TYPE STREQUAL "Release")
+  set_target_properties(animator PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/bin")
+endif()
+
+add_executable(engine_tests tests/conformance_test.cpp tests/core_test.cpp tests/fuzz_test.cpp tests/golden_test.cpp tests/scene_test.cpp tests/schema_test.cpp)
+target_compile_definitions(engine_tests PRIVATE AE_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+target_link_libraries(engine_tests PRIVATE ae_registry Catch2::Catch2WithMain)
+
+if(WIN32)
+  # The Windows default of 1 MB is too close to what deeply nested input can use.
+  foreach(target animator engine_tests)
+    target_link_options(${target} PRIVATE $<IF:$<CXX_COMPILER_ID:MSVC>,/STACK:8388608,-Wl$<COMMA>--stack$<COMMA>8388608>)
+  endforeach()
+endif()
+
+include(Catch)
+catch_discover_tests(engine_tests DISCOVERY_MODE PRE_TEST)
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_FOUND)
+  add_test(NAME cli COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_test.py" $<TARGET_FILE:animator>)
+endif()

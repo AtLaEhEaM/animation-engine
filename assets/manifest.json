@@ -1,0 +1,63 @@
+{
+  "schema_version": "1.0",
+  "kind": "asset_manifest",
+  "revision": 1,
+  "assets": [
+    {
+      "id": "prop.memory_chip",
+      "version": 1,
+      "type": "sprite",
+      "category": "props",
+      "path": "props/memory_chip.png",
+      "sha256": "bb03b66734c7c24ff2820b45b5bad26634da9a96fb3595b3b1d2986aa6edff95",
+      "bytes": 6418,
+      "status": "approved",
+      "width": 400,
+      "height": 280,
+      "has_alpha": true,
+      "scale": 0.5,
+      "source": {
+        "kind": "placeholder"
+      },
+      "anchor": [
+        200,
+        140
+      ],
+      "pivot": [
+        200,
+        140
+      ]
+    },
+    {
+      "id": "effect.status_light",
+      "version": 1,
+      "type": "sprite_sheet",
+      "category": "effects",
+      "path": "effects/status_light.png",
+      "sha256": "c0b6883ad498853abd1741c7b4b20e26d049118cd964094cdfa0a602797a62b3",
+      "bytes": 13694,
+      "status": "approved",
+      "width": 512,
+      "height": 128,
+      "has_alpha": true,
+      "scale": 0.5,
+      "source": {
+        "kind": "placeholder"
+      },
+      "anchor": [
+        64,
+        64
+      ],
+      "pivot": [
+        64,
+        64
+      ],
+      "frames": {
+        "columns": 4,
+        "rows": 1,
+        "count": 4,
+        "fps": 8
+      }
+    }
+  ]
+}

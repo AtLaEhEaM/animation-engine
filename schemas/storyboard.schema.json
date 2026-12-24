@@ -1,0 +1,215 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://animation-engine.local/schemas/v1/storyboard.schema.json",
+  "title": "Storyboard",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "script_revision",
+    "chunks"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/definitions/schema_version"
+    },
+    "kind": {
+      "const": "storyboard"
+    },
+    "script_revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "chunks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "line_ids",
+          "shots",
+          "characters",
+          "visuals",
+          "sfx"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/definitions/object_id"
+          },
+          "line_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/definitions/object_id"
+            },
+            "minItems": 1
+          },
+          "shots": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "stage",
+                "preset",
+                "start_ref"
+              ],
+              "properties": {
+                "id": {
+                  "$ref": "common.schema.json#/definitions/object_id"
+                },
+                "stage": {
+                  "$ref": "common.schema.json#/definitions/object_id"
+                },
+                "preset": {
+                  "$ref": "common.schema.json#/definitions/preset_name"
+                },
+                "subject": {
+                  "$ref": "common.schema.json#/definitions/object_ref"
+                },
+                "start_ref": {
+                  "$ref": "common.schema.json#/definitions/time_ref"
+                },
+                "transition": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "minItems": 1
+          },
+          "characters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "character",
+                "beats"
+              ],
+              "properties": {
+                "character": {
+                  "$ref": "common.schema.json#/definitions/speaker"
+                },
+                "start_mark": {
+                  "$ref": "common.schema.json#/definitions/object_id"
+                },
+                "end_mark": {
+                  "$ref": "common.schema.json#/definitions/object_id"
+                },
+                "beats": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "at"
+                    ],
+                    "properties": {
+                      "at": {
+                        "$ref": "common.schema.json#/definitions/time_ref"
+                      },
+                      "action": {
+                        "$ref": "common.schema.json#/definitions/object_id"
+                      },
+                      "expression": {
+                        "$ref": "common.schema.json#/definitions/object_id"
+                      },
+                      "mood": {
+                        "$ref": "common.schema.json#/definitions/mood"
+                      },
+                      "params": {
+                        "type": "object",
+                        "description": "Checked in the semantic pass against the parameter schema published in the capability manifest."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "visuals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "component",
+                "surface",
+                "props",
+                "beats"
+              ],
+              "properties": {
+                "id": {
+                  "$ref": "common.schema.json#/definitions/object_id"
+                },
+                "component": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "surface": {
+                  "allOf": [
+                    {
+                      "$ref": "common.schema.json#/definitions/object_ref"
+                    }
+                  ],
+                  "description": "main_monitor#screen or a stage."
+                },
+                "props": {
+                  "type": "object",
+                  "description": "Checked in the semantic pass against the parameter schema published in the capability manifest."
+                },
+                "beats": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "at",
+                      "action"
+                    ],
+                    "properties": {
+                      "at": {
+                        "$ref": "common.schema.json#/definitions/time_ref"
+                      },
+                      "action": {
+                        "$ref": "common.schema.json#/definitions/object_id"
+                      },
+                      "params": {
+                        "type": "object",
+                        "description": "Checked in the semantic pass against the parameter schema published in the capability manifest."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "sfx": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "asset",
+                "at"
+              ],
+              "properties": {
+                "asset": {
+                  "$ref": "common.schema.json#/definitions/asset_id"
+                },
+                "at": {
+                  "$ref": "common.schema.json#/definitions/time_ref"
+                }
+              }
+            }
+          }
+        }
+      },
+      "minItems": 1
+    }
+  }
+}

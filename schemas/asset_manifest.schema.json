@@ -1,0 +1,256 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://animation-engine.local/schemas/v1/asset_manifest.schema.json",
+  "title": "Asset manifest",
+  "description": "The production asset library. Only the asset service writes it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "revision",
+    "assets"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/definitions/schema_version"
+    },
+    "kind": {
+      "const": "asset_manifest"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "version",
+          "type",
+          "category",
+          "path",
+          "sha256",
+          "bytes",
+          "status",
+          "source"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/definitions/asset_id"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "sprite",
+              "sprite_sheet",
+              "background",
+              "font",
+              "audio_sfx",
+              "audio_music",
+              "audio_voice_sample",
+              "rig",
+              "scene_template"
+            ]
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "characters",
+              "environments",
+              "props",
+              "effects",
+              "fonts",
+              "audio",
+              "technical"
+            ]
+          },
+          "path": {
+            "$ref": "common.schema.json#/definitions/rel_path"
+          },
+          "sha256": {
+            "$ref": "common.schema.json#/definitions/sha256"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "deprecated"
+            ]
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "has_alpha": {
+            "type": "boolean"
+          },
+          "anchor": {
+            "$ref": "common.schema.json#/definitions/vec2"
+          },
+          "pivot": {
+            "$ref": "common.schema.json#/definitions/vec2"
+          },
+          "scale": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "layer": {
+            "$ref": "common.schema.json#/definitions/object_id"
+          },
+          "association": {
+            "$ref": "common.schema.json#/definitions/object_id"
+          },
+          "frames": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "columns",
+              "rows",
+              "count",
+              "fps"
+            ],
+            "properties": {
+              "columns": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "rows": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "fps": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 60
+              }
+            }
+          },
+          "duration_ms": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "license": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "generated",
+                  "imported",
+                  "placeholder"
+                ]
+              },
+              "provider": {
+                "type": "string",
+                "minLength": 1
+              },
+              "model": {
+                "type": "string",
+                "minLength": 1
+              },
+              "prompt": {
+                "type": "string",
+                "minLength": 1
+              },
+              "created_at": {
+                "$ref": "common.schema.json#/definitions/timestamp"
+              }
+            }
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": [
+                    "sprite",
+                    "sprite_sheet",
+                    "background"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "width",
+                "height",
+                "has_alpha",
+                "anchor",
+                "pivot",
+                "scale"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "sprite_sheet"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "frames"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": [
+                    "audio_sfx",
+                    "audio_music",
+                    "audio_voice_sample"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "duration_ms"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

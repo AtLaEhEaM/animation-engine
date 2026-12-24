@@ -1,0 +1,60 @@
+{
+  "schema_version": "1.0",
+  "kind": "theme",
+  "colors": {
+    "background": "#10151C",
+    "panel": "#1A222D",
+    "line": "#3A4757",
+    "text": "#E6EDF3",
+    "muted": "#8B9BAB",
+    "accent": "#5CC8FF",
+    "ok": "#4FB286",
+    "warn": "#EDB93A",
+    "danger": "#D0453F"
+  },
+  "fonts": {
+    "inter_regular": "fonts/Inter-Regular.ttf",
+    "inter_semibold": "fonts/Inter-SemiBold.ttf",
+    "inter_bold": "fonts/Inter-Bold.ttf",
+    "mono_regular": "fonts/JetBrainsMono-Regular.ttf",
+    "mono_bold": "fonts/JetBrainsMono-Bold.ttf"
+  },
+  "text_styles": {
+    "title": {
+      "font": "inter_bold",
+      "size": 88,
+      "line_height": 1.15,
+      "color": "text"
+    },
+    "heading": {
+      "font": "inter_semibold",
+      "size": 60,
+      "line_height": 1.2,
+      "color": "text"
+    },
+    "body": {
+      "font": "inter_regular",
+      "size": 44,
+      "line_height": 1.35,
+      "color": "text"
+    },
+    "label": {
+      "font": "inter_semibold",
+      "size": 34,
+      "line_height": 1.2,
+      "color": "text"
+    },
+    "caption": {
+      "font": "inter_regular",
+      "size": 28,
+      "line_height": 1.3,
+      "color": "muted"
+    },
+    "code": {
+      "font": "mono_regular",
+      "size": 44,
+      "line_height": 1.4,
+      "color": "text"
+    }
+  }
+}

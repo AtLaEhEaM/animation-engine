@@ -1,0 +1,353 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://animation-engine.local/schemas/v1/common.schema.json",
+  "title": "Shared definitions",
+  "definitions": {
+    "schema_version": {
+      "type": "string",
+      "pattern": "^1\\.(0|[1-9][0-9]*)$",
+      "description": "major.minor of the schema this file was written for."
+    },
+    "object_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,63}$",
+      "description": "Stable ID, unique within its file."
+    },
+    "object_ref": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,63}(#[a-z0-9_]+(\\.[a-z0-9_]+)*)?$",
+      "description": "An object ID, optionally followed by #part, such as main_monitor#screen."
+    },
+    "property_path": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$",
+      "description": "Dotted property path, such as position, position.x or tentacle_3.points."
+    },
+    "asset_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)+$",
+      "description": "Dotted asset ID from assets/manifest.json."
+    },
+    "rel_path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 240,
+      "pattern": "^(?!/)(?!.*(^|/)\\.\\.?(/|$))[A-Za-z0-9_./-]+$",
+      "description": "Relative path with forward slashes and no . or .. segments."
+    },
+    "time_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 600000,
+      "description": "Whole milliseconds."
+    },
+    "timestamp": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$",
+      "description": "UTC wall-clock time. Never used in animation."
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "color": {
+      "type": "string",
+      "pattern": "^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$",
+      "description": "sRGB #RRGGBB or #RRGGBBAA."
+    },
+    "vec2": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "points": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        },
+        "minItems": 2,
+        "maxItems": 2
+      },
+      "minItems": 2,
+      "maxItems": 64
+    },
+    "value": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        {
+          "$ref": "#/definitions/points"
+        }
+      ],
+      "description": "A property value. Its type must match the target property."
+    },
+    "easing": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "linear",
+            "ease_in",
+            "ease_out",
+            "ease_in_out",
+            "smooth_step",
+            "step"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "cubic_bezier"
+          ],
+          "properties": {
+            "cubic_bezier": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 4,
+              "maxItems": 4
+            }
+          }
+        }
+      ],
+      "description": "Maps clip progress to eased progress. x1 and x2 of a cubic_bezier must be in 0..1 (semantic check)."
+    },
+    "interpolation": {
+      "type": "string",
+      "enum": [
+        "auto",
+        "linear",
+        "oklab",
+        "discrete",
+        "shortest_angle"
+      ],
+      "description": "How two values are mixed. auto picks the property type's default."
+    },
+    "time_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ref",
+        "edge"
+      ],
+      "properties": {
+        "ref": {
+          "$ref": "#/definitions/object_id"
+        },
+        "edge": {
+          "type": "string",
+          "enum": [
+            "start",
+            "end"
+          ]
+        },
+        "word": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Zero-based word index. Only for a dialogue line; edge then applies to that word."
+        },
+        "offset_ms": {
+          "type": "integer",
+          "minimum": -600000,
+          "maximum": 600000
+        }
+      },
+      "description": "A start time taken from another timeline item. Resolved to milliseconds at compile time."
+    },
+    "mood": {
+      "type": "string",
+      "enum": [
+        "red",
+        "yellow",
+        "purple",
+        "green"
+      ]
+    },
+    "speaker": {
+      "type": "string",
+      "enum": [
+        "balthazar",
+        "octopus"
+      ]
+    },
+    "preset_name": {
+      "type": "string",
+      "enum": [
+        "studio_wide",
+        "studio_medium",
+        "character_closeup",
+        "monitor_closeup",
+        "concept_stage",
+        "floating_object_demo"
+      ]
+    },
+    "transform": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "position": {
+          "$ref": "#/definitions/vec2"
+        },
+        "mark": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/object_id"
+            }
+          ],
+          "description": "Named position from the environment. Not allowed together with position."
+        },
+        "rotation": {
+          "type": "number",
+          "description": "Degrees, clockwise."
+        },
+        "scale": {
+          "$ref": "#/definitions/vec2"
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "visible": {
+          "type": "boolean"
+        }
+      },
+      "not": {
+        "required": [
+          "position",
+          "mark"
+        ]
+      }
+    },
+    "diagnostic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "severity",
+        "message"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "pattern": "^[EW]_[A-Z0-9_]+$"
+        },
+        "severity": {
+          "type": "string",
+          "enum": [
+            "error",
+            "warning"
+          ]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "pointer": {
+          "type": "string",
+          "description": "JSON Pointer to the offending value."
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "column": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "object_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "chunk_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "clip_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "time_ms": {
+          "type": "integer"
+        },
+        "allowed_values": {
+          "type": "array",
+          "items": {}
+        },
+        "suggestion": {
+          "type": "string",
+          "minLength": 1
+        },
+        "docs": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "output_file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "path"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "project",
+            "timeline",
+            "resolved_timeline",
+            "video",
+            "audio",
+            "frame",
+            "contact_sheet",
+            "report",
+            "package",
+            "subtitle",
+            "log",
+            "other"
+          ]
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sha256": {
+          "$ref": "#/definitions/sha256"
+        }
+      }
+    }
+  }
+}

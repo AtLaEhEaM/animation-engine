@@ -1,0 +1,231 @@
+{
+  "schema_version": "1.0",
+  "kind": "project",
+  "id": "studio_frame",
+  "title": "Ten objects in the studio",
+  "description": "Every Phase 1 object type in one scene. tests/golden compares its frames with approved images.",
+  "seed": 421337,
+  "canvas": {
+    "width": 1920,
+    "height": 1080,
+    "fps": {
+      "num": 30,
+      "den": 1
+    },
+    "background": "#10151C"
+  },
+  "stages": [
+    {
+      "id": "studio",
+      "environment": "technical_studio"
+    }
+  ],
+  "assets": [
+    {
+      "id": "prop.memory_chip",
+      "version": 1
+    },
+    {
+      "id": "effect.status_light",
+      "version": 1
+    }
+  ],
+  "objects": [
+    {
+      "id": "heap_panel",
+      "type": "shape",
+      "shape": "rect",
+      "parent": "main_monitor#screen",
+      "z": 0,
+      "size": [
+        620,
+        420
+      ],
+      "corner_radius": 28,
+      "fill": "#1A222D",
+      "stroke": "#3A4757",
+      "stroke_width": 4,
+      "transform": {
+        "position": [
+          1160,
+          530
+        ]
+      }
+    },
+    {
+      "id": "monitor_title",
+      "type": "text",
+      "text": "Where does a pointer go?",
+      "style": "title",
+      "parent": "main_monitor#screen",
+      "z": 1,
+      "transform": {
+        "position": [
+          800,
+          130
+        ]
+      }
+    },
+    {
+      "id": "pointer_dot",
+      "type": "shape",
+      "shape": "ellipse",
+      "parent": "main_monitor#screen",
+      "z": 2,
+      "size": [
+        190,
+        190
+      ],
+      "fill": "#8A4FD0",
+      "stroke": "#BD93EE",
+      "stroke_width": 10,
+      "transform": {
+        "position": [
+          300,
+          530
+        ]
+      }
+    },
+    {
+      "id": "pointer_curve",
+      "type": "shape",
+      "shape": "path",
+      "parent": "main_monitor#screen",
+      "z": 3,
+      "path": "M 0 0 C 130 -190 260 -190 420 -10 M 352 -26 L 420 -10 L 424 -80",
+      "stroke": "#5CC8FF",
+      "stroke_width": 14,
+      "transform": {
+        "position": [
+          415,
+          520
+        ]
+      }
+    },
+    {
+      "id": "block_label",
+      "type": "text",
+      "text": "int on the heap\nvalue 42, address 0x5A10",
+      "style": "code",
+      "size": 40,
+      "align": "left",
+      "parent": "heap_panel",
+      "transform": {
+        "position": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "usage_line",
+      "type": "shape",
+      "shape": "polyline",
+      "parent": "left_monitor#screen",
+      "points": [
+        [
+          80,
+          330
+        ],
+        [
+          200,
+          250
+        ],
+        [
+          320,
+          290
+        ],
+        [
+          440,
+          140
+        ],
+        [
+          560,
+          200
+        ],
+        [
+          720,
+          90
+        ]
+      ],
+      "stroke": "#4FB286",
+      "stroke_width": 14
+    },
+    {
+      "id": "status",
+      "type": "sprite",
+      "asset": "effect.status_light",
+      "frame": 2,
+      "tint": "#EDB93A",
+      "parent": "right_monitor#screen",
+      "transform": {
+        "position": [
+          400,
+          225
+        ],
+        "scale": [
+          4,
+          4
+        ]
+      }
+    },
+    {
+      "id": "card",
+      "type": "group",
+      "stages": [
+        "studio"
+      ],
+      "layer": "characters_front",
+      "transform": {
+        "position": [
+          1660,
+          720
+        ],
+        "rotation": -8,
+        "opacity": 0.75
+      }
+    },
+    {
+      "id": "chip",
+      "type": "sprite",
+      "asset": "prop.memory_chip",
+      "parent": "card",
+      "z": 1,
+      "transform": {
+        "scale": [
+          1.6,
+          1.6
+        ]
+      }
+    },
+    {
+      "id": "card_back",
+      "type": "shape",
+      "shape": "rect",
+      "parent": "card",
+      "z": -1,
+      "size": [
+        380,
+        290
+      ],
+      "corner_radius": 24,
+      "fill": "#5CC8FF"
+    }
+  ],
+  "audio_mix": {
+    "sample_rate": 48000,
+    "loudness_lufs": -14,
+    "true_peak_db": -1,
+    "duck_db": -14,
+    "duck_attack_ms": 120,
+    "duck_release_ms": 400,
+    "event_sounds": {}
+  },
+  "timeline": "timeline/timeline.json",
+  "export": {
+    "profile": "preview",
+    "min_duration_ms": 1000,
+    "max_duration_ms": 60000,
+    "subtitles": false
+  }
+}

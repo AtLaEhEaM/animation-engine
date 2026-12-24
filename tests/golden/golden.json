@@ -1,0 +1,28 @@
+{
+  "frames": [
+    {
+      "frame": 0,
+      "hashes": {
+        "linux-gcc": "133b4761198517f6f17ff0ae61a2de26"
+      },
+      "image": "studio_frame_0000.png",
+      "project": "studio_frame"
+    },
+    {
+      "frame": 45,
+      "hashes": {
+        "linux-gcc": "329996e9fb96cd6e312501b47d1c880a"
+      },
+      "image": "studio_frame_0045.png",
+      "project": "studio_frame"
+    },
+    {
+      "frame": 75,
+      "hashes": {
+        "linux-gcc": "60a5ab1675c351fd43b052836710dba7"
+      },
+      "image": "studio_frame_0075.png",
+      "project": "studio_frame"
+    }
+  ]
+}

@@ -1,0 +1,610 @@
+# Animation Engine: technical specification
+
+Version 1.1, 24 December 2026 (Phase 0, updated by Phase 1). This turns the project blueprint into decisions that a coding agent can implement. Where the two differ, section 2 says so and this document wins. "Must" marks a requirement that a test has to cover.
+
+Files that belong to this specification:
+
+| Path | Contents |
+|---|---|
+| `schemas/*.schema.json` | 19 JSON Schemas. They are the authority on file shapes; this text explains meaning. |
+| `templates/scenes/*.json` | The studio, the concept stage and the floating object stage, with coordinates |
+| `examples/pointer_demo/` | A valid 12-second project using placeholder art and silent stand-in audio |
+| `tests/invalid_cases.json` | Edits that break the sample, with the error code each must produce |
+| `tests/invalid_cases_engine.json` | More of them, for rules that only the engine checks |
+| `tools/check_specs.py` | Checks all of the above. It is the reference for the engine's validator. |
+
+## 1. System shape
+
+```
+ agent / user ── CLI ─────────────┐
+ agent ── MCP adapter (Python) ───┤
+                                  ├─> animator.exe (C++): validate, compile, render, inspect
+ orchestrator (Python) ─ JSON-RPC ┘        │ raw frames + mixed WAV
+   │  REST + SSE on 127.0.0.1:8090         └─> ffmpeg.exe -> MP4
+   ├─ SQLite (jobs, events)
+   ├─ local LLM, TTS, image provider
+   └─< dashboard (ASP.NET Core, 127.0.0.1:8080)
+```
+
+- **Engine**: one executable, `animator`. It knows nothing about AI, jobs or the dashboard.
+- **Orchestrator**: owns production jobs, model calls, the asset library and the database.
+- **MCP adapter**: a thin Python wrapper over the engine API and the orchestrator API. It contains no animation logic.
+- **Dashboard**: calls only the orchestrator's REST API. Everything works with it switched off.
+
+An animation project is a folder of JSON and media. It can be rendered with the engine alone.
+
+## 2. Decisions
+
+| # | Decision | Why |
+|---|---|---|
+| D1 | **Blend2D draws every pixel, on the CPU. SDL3 handles only the preview window, input and preview audio.** The blueprint proposed SDL3 for rendering. | SDL's 2D renderer has no antialiasing for curves and shapes, and GPU output varies by driver. In a test at 1920×1080 (30 rotated sprites, 8 curved strokes, 14 lines of text, 60 frames), Blend2D gave bit-identical output with 1 or 4 threads, with SSE2, SSE4.1 and AVX2 code paths, and with its JIT off. It took 20 ms per frame on one thread. |
+| D2 | FreeType is not used. Blend2D reads and draws TrueType and OpenType fonts itself. | One less dependency, and glyphs scale like any other shape. Text is English-only in v1. Add HarfBuzz if complex scripts are ever needed. |
+| D3 | A project is two files: `project.json` (what exists) and `timeline.json` (what happens). | The blueprint lists both schemas. Regenerating one chunk then touches only the timeline. |
+| D4 | JSON times are whole milliseconds. Internally, time is an `int64` count of 1/705,600,000 s. | That unit divides exactly into milliseconds, 24/25/30/60 and 30000/1001 fps, and 44.1/48 kHz samples, so there is no rounding drift. |
+| D5 | JSON Schema draft-07, limited to the keywords our schemas use. The engine has its own small validator, which refuses a schema with any other keyword. | Python and .NET support it too. General C++ validators report only that a subschema failed when an object or clip picks its schema by `type`; ours names the field, the allowed values and the closest match. |
+| D6 | The engine API is JSON-RPC 2.0 over stdin/stdout (`animator serve`). | No port, no login and no stray server: it ends with the process that started it. |
+| D7 | Validation has two passes: JSON Schema, then a semantic pass against the engine's registries. | Schemas cannot check that an ID exists or that two clips collide. |
+| D8 | A "scene preset" is an environment plus a camera framing. `studio_wide`, `studio_medium`, `character_closeup` and `monitor_closeup` share one environment. | The blueprint's list mixes rooms and shots. Characters keep their state across cuts this way. |
+| D9 | Secondary motion is a closed-form function of recent driver motion, not a simulation. | A simulation needs every earlier frame, which breaks arbitrary frame evaluation. |
+| D10 | Tentacles are drawn as tapered vector shapes along a spline. Artwork texture is optional. | Eight bending limbs from generated sprites would show seams. |
+| D11 | The pipeline has 16 stages: the dashboard's list of 15, with quality assurance run on both the preview and the final file. | Sections 11 and 12.3 of the blueprint place QA differently. |
+| D12 | Placeholder art ships with the engine: every rig part and prop has a plain shape. | Phases 1 to 5 do not wait for generated artwork, and swapping art never changes a project. |
+| D13 | Final output is encoded per chunk and joined without re-encoding. | One bad chunk costs one chunk. In a test with FFmpeg 6.1.1, the joined file decoded to exactly the same frames as its parts. |
+
+### 2.1 Pinned versions
+
+Checked on 24 December 2026. CMake downloads every C++ library itself (FetchContent), pinned by commit and SHA-256 in `cmake/dependencies.cmake`, so nothing has to be installed first.
+
+| Component | Version |
+|---|---|
+| Compiler | MSVC from Visual Studio 2022 or newer, C++20, x64. GCC 13+ for Linux CI |
+| Build | CMake 3.28+, Ninja, `CMakePresets.json` |
+| Blend2D | commit `58ca9460b4138af6e793184682e9324e0a8053b2`. Its `BLArray::assign_data` overruns memory unless `reserve` is called first. |
+| AsmJit | commit `c5e044a02494a0f01c2399940b7cd50e59880d67` |
+| SDL3 | 3.4.22 |
+| nlohmann-json | 3.12.0 |
+| miniaudio | 0.11.26 (decoding and resampling only) |
+| tree-sitter | 0.27.3, with pinned grammars for C++, C, Python, JSON, Bash and SQL |
+| CLI11, xxHash, Catch2 | 2.7.2, 0.8.4, 3.16.1 |
+| FFmpeg | A Windows x64 build with libx264, pinned by SHA-256 in `tools/ffmpeg.lock.json`. It runs as a separate program and is never linked. |
+| Python | 3.12, with FastAPI, Pydantic 2, `mcp` 2.x and `jsonschema` |
+| .NET | 10 (long-term support until 14 November 2028) |
+| Fonts | Inter, JetBrains Mono, STIX Two Math, all under the SIL Open Font License, bundled in `assets/fonts` |
+
+## 3. Determinism
+
+The compiled project is a pure function: `frame = render(compiled_project, frame_index)`. No earlier frame is ever needed.
+
+| Level | Promise | Test |
+|---|---|---|
+| 1 | Same engine build, any thread count, any order: identical pixels | Frame hashes equal, forward, reversed and random |
+| 2 | Same engine build on another x64 machine: identical pixels | Golden hashes in CI |
+| 3 | Different compiler or OS: visually the same | PSNR of at least 45 dB per golden frame |
+
+The hash is over raw pixels, not the MP4, because encoder output depends on FFmpeg's version.
+
+Rules for engine code:
+
+1. Rendering code must not read the clock, the environment, the locale or uninitialised memory, and must not iterate an unordered container.
+2. Compile with `/fp:precise` (`-ffp-contract=off` on GCC). Never use fast-math.
+3. Call `sin`, `cos`, `exp` and `pow` only through `core/math`, which has its own implementations, since library versions differ.
+4. Parse and print numbers with `std::from_chars` and `std::to_chars`.
+5. **Randomness has no state.** `noise(seed, object_id, stream, index)` hashes its inputs with xxHash64 and maps the result to [0, 1). Smooth noise interpolates neighbouring indices with smooth step. The seed is the effect's own `seed`, or the project's.
+6. Frame *n* is sampled at exactly `n × den / num` seconds. A project has `ceil(duration × fps)` frames.
+7. A frame belongs to the chunk or shot whose half-open interval `[start, end)` contains its time.
+
+## 4. Coordinates and drawing order
+
+- World units equal pixels of the 1920 × 1080 canvas. The origin is top left, x goes right, y goes down.
+- Angles are in degrees, clockwise. Scale 1 is the intended size.
+- `position` places an object's pivot. For a character the pivot is between the feet (Balthazar) or at the body centre (octopus). For a rect, ellipse, text or component it is the centre. For a line, polyline or path it is the origin of its own points, so that animating the points does not move the rest of the shape.
+- Child transforms are relative to the parent's pivot: `world = parent × translate(position) × rotate × scale × translate(-pivot)`.
+- An object with a parent uses `position`, never `mark`.
+- Slot `main_monitor#screen` has its own space, 1600 × 900 with the origin at its top left, clipped to the screen. Its content scales with the monitor.
+- Environments have artwork 5% beyond the canvas on every side: x from -96 to 2016, y from -54 to 1134.
+
+**Order.** Sort by layer order, then `z`, then ID. A parent and its children draw as one unit at the parent's place, children sorted by `z` then ID (negative `z` goes behind the parent). Array order never matters.
+
+| Layer | Order | Holds |
+|---|---|---|
+| `background` | 0 | Wall, floor |
+| `wall` | 100 | Panels, shelves |
+| `screens` | 200 | Monitors and their content |
+| `characters_back` | 300 | Characters behind the desk, concept diagrams |
+| `desk` | 400 | Desk and props |
+| `characters_front` | 500 | Characters by default |
+| `foreground` | 600 | Objects near the viewer |
+| `fx` | 700 | Effects |
+| `overlay` | 800 | Captions and labels, in screen space, unaffected by the camera |
+
+An object that names no layer goes on `characters_front` if it is a character, otherwise on `characters_back`.
+
+An object with opacity below 1 is drawn to an offscreen image first, so its parts do not show through each other. Compositing is premultiplied sRGB, 8 bits per channel. Sprites drawn below half size use a prebuilt half-size chain to avoid shimmer.
+
+## 5. Project file
+
+Schema: `project.schema.json`. Main rules beyond the schema:
+
+- Object IDs are unique across the project **and** its environments. `camera` is reserved. Agents refer to objects by ID only.
+- An object is either in one or more `stages` or has a `parent`, never both. An object in two stages has the same state in both.
+- A stage is a use of an environment. `transform.mark` names a position from it, such as `left_default`.
+- `assets` pins each asset to a version, so a later library change cannot alter an old project.
+- `animation_presets` are reusable groups of tweens with offsets, applied with a `preset` clip.
+- Unknown fields are errors everywhere.
+- All paths are relative, use forward slashes and stay inside the project folder.
+
+- A shape with neither `fill` nor `stroke` gets the theme's `panel` as fill, or `text` as stroke if it is a line or polyline. `stroke_width` defaults to 4 for those two, otherwise 2.
+- Environment artwork is used only when the project pins its asset. Otherwise the placeholder box is drawn.
+- Coordinates, sizes and angles must be between -1000000 and 1000000. Parents may be nested 32 deep, JSON 64 deep, and a JSON file may be 16 MB.
+- A repeated key in a JSON object is an error (`E_JSON_SYNTAX`).
+
+Object types: `sprite`, `shape`, `text`, `group`, `character`, `component`.
+
+### 5.1 Common properties
+
+| Property | Type | Default | After a clip ends |
+|---|---|---|---|
+| `position`, `position.x`, `position.y` | vec2, number | 0, 0 | hold |
+| `rotation` | angle | 0 | hold |
+| `scale` | vec2 | 1, 1 | hold |
+| `opacity` | number 0..1 | 1 | hold |
+| `visible` | boolean | true | hold |
+| `fill`, `stroke`, `color`, `tint` | color | per type | hold |
+| `stroke_width`, `size`, `corner_radius` | per type | per type | hold |
+| `trim_start`, `trim_end` (shapes, connectors) | number 0..1 | 0, 1 | hold |
+| `text`, `reveal` (0..1 of characters shown) | string, number | -, 1 | hold |
+| `frame` (sprites) | number, discrete | 0 | hold |
+
+A clip on `position` conflicts with one on `position.x`.
+
+### 5.2 Versions and migration
+
+`schema_version` is `major.minor`. An engine reads its own major version and any minor up to its own. A minor version only adds optional fields. A major version ships with a migration, `migrate_N_to_N+1`, a pure JSON-to-JSON function with fixture tests. `project migrate` writes a new folder and never changes the original.
+
+## 6. Timeline
+
+Schema: `timeline.schema.json`.
+
+- **Chunks** cover `[0, duration_ms)` with no gaps or overlaps. They matter for retry and caching, not for looks.
+- **Shots** are also contiguous. Each names a stage and a preset, and lasts until the next shot starts.
+- **Clips** change properties or run actions.
+- **Audio** holds dialogue, SFX and music items.
+
+### 6.1 Start times
+
+Every item has exactly one of `start_ms` and `start_ref`. A reference takes the `start` or `end` of another item, or of one word in a dialogue line, plus `offset_ms`. References are resolved once, before rendering. A loop is an error. This keeps gestures on the right word when a voice line is regenerated. `timeline resolve` prints the final millisecond of every item, so timestamps are always inspectable.
+
+### 6.2 Clip types
+
+| Type | Meaning |
+|---|---|
+| `tween` | One property from `from` to `to`. Without `from`, it starts at the property's value at that time. |
+| `keyframes` | Several values with an easing on each segment |
+| `set` | An instant change |
+| `action` | A named high-level action of a character, component or the camera |
+| `preset` | A project-defined group of tweens |
+| `effect` | A visual effect: `particles_pop`, `glow_pulse`, `spotlight`, `vignette` |
+
+### 6.3 Value of a property at time t
+
+1. **Compile.** Actions and presets expand to primitive clips named `<clip id>/<part>`. The result is sorted, immutable and shared by all workers.
+2. Find the latest clip on that property that starts at or before *t*, by binary search.
+3. If it is still running, `p = (t - start) / duration` and `value = mix(from, to, ease(p))`.
+4. If it has ended, the value is `to` for `hold` properties. `release` properties, such as limb angles, blend back over 150 ms.
+5. With no clip, use the object's own value, then the default.
+
+Two clips on the same property must not overlap (`E_CLIP_OVERLAP`). Touching is fine: at the shared instant the later clip wins.
+
+### 6.4 Easing and interpolation
+
+Easing maps progress: `linear` p; `ease_in` p³; `ease_out` 1-(1-p)³; `ease_in_out` 4p³ below one half, else 1-(2-2p)³/2; `smooth_step` 3p²-2p³; `step` 0 until p = 1; `cubic_bezier` [x1, y1, x2, y2] as in CSS, solved with 8 Newton steps then 20 bisection steps if needed.
+
+Interpolation mixes values: `linear` for numbers, vectors and points; `oklab` for colors; `shortest_angle` for angles on request (plain angles are linear, so a 720° spin works); `discrete` for enums, strings and booleans, switching at the start of the clip. `auto` picks these defaults. Point lists must have equal lengths.
+
+### 6.5 Events
+
+An action emits events at known times, such as `footstep`, `landed` or `line_revealed`. Any clip can emit one through `on_complete`. All event times are known at compile time. Their use is sound: `audio_mix.event_sounds` maps an event name to an asset. They never run code. To start one clip after another, use `start_ref` with `edge: "end"`.
+
+## 7. Characters
+
+Schema: `rig.schema.json`. A rig is a tree of parts plus channels, expressions and anchors. Every rig has the anchors `head`, `face`, `center`, `feet` and `hand_left`/`hand_right` or `tentacle_tip_1..8`.
+
+### 7.1 Channels and layers
+
+Actions claim channels. Two actions on one character may overlap only if their channels differ (`E_CHANNEL_CONFLICT`), so Balthazar can walk, talk and look at something at once.
+
+| Character | Channels |
+|---|---|
+| Balthazar | `root`, `body`, `legs`, `arm_left`, `arm_right`, `head`, `face`, `eyes`, `mouth` |
+| Octopus | `root`, `body`, `face`, `eyes`, `mouth`, `mood`, `tentacle_1` .. `tentacle_8` |
+
+A pose is built in this order: idle (only on unclaimed channels), actions with blend-in and blend-out (default 150 ms), direct clips on part properties, then secondary motion added on top.
+
+### 7.2 Actions in v1
+
+Parameters in brackets are optional. "Arms" means the arm channels not otherwise claimed.
+
+| Action | Who | Parameters | Channels | Events |
+|---|---|---|---|---|
+| `walk_to`, `run_to` | B | `mark` or `position` | root, body, legs, arms | `footstep` |
+| `float_to` | O | `mark` or `position` | root, body | - |
+| `walk`, `run` | B | [`speed`] (in place) | body, legs, arms | `footstep` |
+| `float` | O | [`amplitude`, `period_ms`] | root, body | - |
+| `idle` | both | - | unclaimed | - |
+| `talk` | both | `line` | mouth | - |
+| `express` | both | `expression`, [`intensity`] | face | - |
+| `set_mood` | O | `mood` | mood | - |
+| `look_at` | both | `at` (object, anchor or point) | eyes, head (B) | - |
+| `point` | both | `at`, [`arm` or `tentacle`] | one arm or tentacle | - |
+| `wave` | both | [`arm` or `tentacle`] | one arm or tentacle | - |
+| `explain` | O | `line`, [`energy`] | body, tentacles 1, 2, 7, 8 | - |
+| `gesture` | B | [`arm`, `energy`] | one or both arms | - |
+| `shrug` | B | - | body, arms, head | - |
+| `think` | both | - | one arm or tentacle, head or body | - |
+| `jump` | both | [`height`] | root, body, legs (B) | `landed` |
+| `react` | both | `kind`: `surprised`, `annoyed`, `delighted`, `confused` | body, head (B), arms or tentacles 3 to 6 | - |
+| `check_watch` | B | - | arm_left, head, eyes | - |
+| `sit`, `lean` | B | `mark` | root, body, legs | - |
+
+- `run_to` derives the step count from distance and stride (B: walk 130 units, run 230 units per step) and fits it to the duration, so feet do not slide. Speeds outside 150 to 1400 units per second give `W_UNNATURAL_SPEED`.
+- `walk_to`, `run_to` and `float_to` write to `position` and follow its overlap rule. Direction of travel sets `facing`.
+- Pointing uses two-bone inverse kinematics solved directly, so it needs no iteration.
+
+### 7.3 Faces and speech
+
+Expressions. Balthazar: `neutral`, `confused`, `worried`, `excited`, `angry`, `surprised`, `exhausted`, `smug`, `panicked`. Octopus: `neutral`, `happy`, `excited`, `smug`, `annoyed`, `confused`, `focused`, `shocked`, `satisfied`.
+
+Separate animatable properties: `face.expression`, `face.intensity` (0..1), `eyes.shape`, `eyes.direction` (vec2, -1..1), `eyes.open` (0..1.5), `mouth.shape`, `mouth.open`. An expression sets defaults for these, and changing it cross-fades over the clip's duration (default 250 ms).
+
+- **Blinking** is automatic. Time is cut into 4-second slots, each with one 140 ms blink at a position chosen by `noise`. About one slot in six gets a second blink.
+- **Mouth shapes**: `closed`, `small`, `open`, `wide`, `round`, `teeth_lip`, `tongue`, `rest`. `talk` uses phoneme times if the alignment has them. Otherwise it splits each word into letter groups and spreads them over the word. Openness follows the loudness of the audio, measured in 20 ms windows and stored at compile time. The mouth is at `rest` in pauses over 120 ms.
+
+### 7.4 Octopus colour
+
+`mood` is `red`, `yellow`, `purple` or `green`. `mood.color` is the animatable colour behind it, and `set_mood` is a tween on it, so the usual overlap rule applies. Parts marked `recolor` are painted from a greyscale base: dark, middle and light tones map to the mood's shade, base and light colours. Mood never changes the expression, and the expression never changes the mood.
+
+| Mood | Shade | Base | Light | Meaning |
+|---|---|---|---|---|
+| red | `#8E2A2A` | `#D0453F` | `#F08A7C` | Frustration, warning |
+| yellow | `#A8761A` | `#EDB93A` | `#FBE08A` | Excitement, curiosity |
+| purple | `#55308A` | `#8A4FD0` | `#BD93EE` | Confidence, explaining |
+| green | `#2B6E55` | `#4FB286` | `#97DDBC` | Calm, approval |
+
+### 7.5 Tentacles
+
+Each of the eight has a root on the body and six control points, exposed as `tentacle_N.root` and `tentacle_N.points`. A centripetal Catmull-Rom curve goes through the points, is sampled 24 times and is widened into a tapered outline with a round tip.
+
+Resting motion for control point k (0 to 5): `rest_k + normal × A × (k/5)^1.5 × sin(2π(t/T + phase) - 0.9k)`, with A = 14 units, T = 2.6 s ± 15% chosen by `noise`, and a different phase per tentacle.
+
+**Follow-through.** Point k lags the body: `offset_k(t) = Σ w_k(i) × (d(t - i·25 ms) - d(t))` for i = 0..23, where d is the root's world position before secondary motion and w_k are normalised samples of a damped spring response (2.2 Hz, damping 0.45, delay 30 ms × k). Before time 0, d is d(0). The cost is fixed and any frame can be evaluated alone. Balthazar's hair and sleeves use the same function.
+
+## 8. Camera and shots
+
+Camera state is `center`, `zoom` (1 shows the full canvas) and `rotation`.
+
+| Preset | Environment | Centre | Zoom |
+|---|---|---|---|
+| `studio_wide` | `technical_studio` | 960, 540 | 1 |
+| `studio_medium` | `technical_studio` | 960, 575 | 1.12 |
+| `character_closeup` | `technical_studio` | subject's `head` | 2 |
+| `monitor_closeup` | `technical_studio` | 960, 390 | 1.9 |
+| `concept_stage` | `concept_stage` | 960, 540 | 1 |
+| `floating_object_demo` | `floating_object_demo` | 960, 540 | 1 |
+
+- Each shot starts from its preset. Camera clips target `camera`, change it within the shot and must not cross into the next (`E_CAMERA_CROSSES_SHOT`).
+- Camera actions: `pan_to` (`at`), `zoom_to` (`zoom`), `focus` (`at`, [`margin`], fits an object or part), `follow` (`target`, [`smoothing_ms`]), `shake` ([`amplitude`, `frequency`]), `dramatic_zoom` ([`zoom`]), `reset`. `follow` averages the target's position over a trailing window, so it stays a pure function of time.
+- **Bounds.** After all camera motion, the visible rectangle, including rotation, must lie inside the environment's bounds. If it is too large, zoom rises just enough; then the centre is moved inside. Shake is applied before this step and uses the 5% margin.
+- Transitions: `cut`, `dissolve`, `fade_black`, `wipe_left`, `wipe_right`, `zoom_through`. During one, both shots are drawn. The outgoing shot keeps animating past its end.
+
+## 9. Technical visuals
+
+A component is a parameterised object that draws itself, exposes parts and has its own actions. Parts are addressed as `object#part`, for example `memory_diagram#block_a`, and can be the target of arrows, pointing and camera focus.
+
+Each component is one C++ class registered with: ID, property schema, parts, anchors, animatable properties, actions, events, one example and a validation function. Registration without a description and a working example must fail the build's test step.
+
+### 9.1 Layout rules
+
+- Layout is computed from properties and is itself animated: when a block is added, others glide to their new places over the action's duration.
+- Theme colours and text styles come from `templates/theme.json`, created in Phase 1: background `#10151C`, panel `#1A222D`, line `#3A4757`, text `#E6EDF3`, muted `#8B9BAB`, accent `#5CC8FF`, ok `#4FB286`, warn `#EDB93A`, danger `#D0453F`.
+- Text must be at least 24 pixels high on the final frame while it is meant to be read, otherwise `W_TEXT_TOO_SMALL`. On the main monitor in `studio_wide`, that means a size of 40 or more in screen units.
+- Text and diagrams must stay within a safe area 5% inside the frame (`W_OUTSIDE_SAFE_AREA`).
+
+### 9.2 Catalogue
+
+"Phase" is when a component is due. Phase 4+ components can be added without changing any schema.
+
+| Component | Key properties | Actions | Phase |
+|---|---|---|---|
+| `code.window` | `language`, `source`, `title`, `width`, `font_size`, `line_numbers` | `reveal_lines`, `type_lines`, `highlight_lines`, `clear_highlight`, `scroll_to`, `replace_lines` | 4 |
+| `code.terminal` | `prompt`, `lines`, `width` | `type_command`, `print_output`, `clear` | 4 |
+| `diagram.box` | `label`, `width`, `height`, `style` | `appear`, `disappear`, `highlight`, `pulse` | 4 |
+| `diagram.connector` | `from`, `to`, `label`, `route` (`straight`, `curved`, `elbow`), `arrow` | `draw`, `retract`, `flow`, `highlight` | 4 |
+| `diagram.flowchart` | `nodes`, `edges`, `direction` | `reveal_node`, `reveal_all`, `walk_path` | 4 |
+| `diagram.table` | `columns`, `rows` | `reveal_row`, `highlight_cell`, `set_cell` | 4 |
+| `diagram.graph` | `nodes`, `edges`, `layout` (`layered`, `circle`, `manual`) | `reveal`, `visit`, `highlight_path` | 4 |
+| `diagram.chart` | `kind` (`line`, `bar`), `series`, `axes` | `draw`, `highlight_point` | 4 |
+| `diagram.steps` | `items` | `reveal_step`, `complete_step` | 4 |
+| `diagram.math` | `latex` (listed subset) | `reveal`, `highlight_term` | 4 |
+| `memory.stack_heap` | `stack_frames`, `width`, `height`, `show_addresses` | `push_frame`, `pop_frame`, `add_variable`, `set_value`, `allocate`, `free`, `connect_pointer`, `disconnect_pointer`, `dereference`, `highlight`, `move_object`, `mark_leaked` | 4 |
+| `memory.blocks` | `cells`, `start_address`, `cell_bytes` | `fill`, `clear`, `highlight_range` | 4 |
+| `data.array` | `values`, `labels` | `compare`, `swap`, `set_value`, `highlight`, `insert`, `remove` | 4 |
+| `cpp.class_diagram`, `cpp.call_stack`, `cpp.compile_pipeline`, `cpp.template_expansion` | per component | per component | 4+ |
+| `net.topology` | `nodes` (`client`, `server`, `router`), `links`, `boundaries` | `send_packet`, `request`, `respond`, `drop_packet` | 4+ |
+| `ai.neural_network`, `ai.tokens`, `ai.attention`, `ai.embeddings`, `ai.pipeline` | per component | per component | 4+ |
+| `system.architecture` | `nodes` (`database`, `load_balancer`, `queue`, `cache`, `service`), `links` | `route_request`, `replicate`, `shard`, `enqueue`, `dequeue`, `fail_node`, `recover_node` | 4+ |
+
+Math supports numbers, letters, operators, Greek letters, `\frac`, `\sqrt`, `\sum`, `\int`, `\log`, superscripts, subscripts, parentheses and `\text`. Anything else is `E_MATH_UNSUPPORTED`.
+
+### 9.3 Worked example
+
+A pointer to a heap block takes four clips. The component draws the frame, variable, address, block and arrow.
+
+```json
+{ "id": "m_variable", "type": "action", "target": "memory_diagram", "action": "add_variable",
+  "start_ms": 5000, "duration_ms": 500, "params": { "frame": "main", "id": "p", "type": "int*", "label": "p" } }
+{ "id": "m_alloc", "type": "action", "target": "memory_diagram", "action": "allocate",
+  "start_ref": { "ref": "line_02", "edge": "start", "word": 6 }, "duration_ms": 700,
+  "params": { "id": "block_a", "label": "int", "value": "42", "address": "0x5A10" } }
+{ "id": "m_connect", "type": "action", "target": "memory_diagram", "action": "connect_pointer",
+  "start_ref": { "ref": "m_alloc", "edge": "end" }, "duration_ms": 700, "params": { "from": "p", "to": "block_a" } }
+{ "id": "m_deref", "type": "action", "target": "memory_diagram", "action": "dereference",
+  "start_ref": { "ref": "line_03", "edge": "start", "word": 2 }, "duration_ms": 1500, "params": { "pointer": "p" } }
+```
+
+The component checks meaning as well as shape. Dereferencing a freed block is `E_COMPONENT_STATE` unless the clip sets `"allow_invalid": true`, which draws it as an error. That lets a video teach the mistake on purpose.
+
+## 10. Engine interfaces
+
+### 10.1 One registry
+
+Every operation is registered once in C++ with its name, parameter schema, result schema, access class, description and example. The CLI, the JSON-RPC API, the manifest and the MCP tool list are all produced from that registry.
+
+| Operation | CLI | MCP tool | Access |
+|---|---|---|---|
+| `engine.info` | `animator info` | `get_engine_info` | read |
+| `engine.capabilities` | `animator capabilities [--section S]` | `get_capabilities` | read |
+| `schema.export` | `animator schema export <kind>` | - | read |
+| `scene.list` | `animator scene list` | `list_scenes` | read |
+| `character.actions` | `animator character actions <id>` | `get_character_actions` | read |
+| `assets.list`, `assets.inspect` | `animator assets list`, `... inspect <id>` | `list_assets` | read |
+| `project.create` | `animator project create <dir> [--template T]` | `create_project` | write_project |
+| `project.inspect` | `animator project inspect <dir>` | `inspect_project` | read |
+| `project.validate` | `animator project validate <dir>` | `validate_project` | read |
+| `project.migrate` | `animator project migrate <dir> <new_dir>` | - | write_project |
+| `project.package` | `animator project package <dir>` | - | write_project |
+| `timeline.validate` | `animator timeline validate <file>` | - | read |
+| `timeline.resolve` | `animator timeline resolve <dir>` | - | read |
+| `scene.preview` | `animator scene preview <dir> --at <ms>` (one PNG) | `preview_frame` | render |
+| `render.preview` | `animator render preview <dir> [--chunk C]` | `render_preview` | render |
+| `render.final` | `animator render final <dir>` | `render_final` | render |
+| `render.regenerate_chunk` | `animator render chunk <dir> <chunk>` | `regenerate_chunk` | render |
+| `render.inspect` | `animator render inspect <dir> [--render R]` | `inspect_render` | read |
+| `render.cancel` | `animator render cancel <dir> <render>` | - | render |
+
+`get_job_status` and `get_logs` come from the orchestrator (section 13).
+
+### 10.2 CLI behaviour
+
+- `scene preview` takes `--profile` (section 12) and `--out`, a PNG path inside the project; the default is `previews/frame_<ms>.png`. `--window` opens the preview window instead: arrow keys step in time, R reloads, Esc closes.
+- `--home` names the folder with `templates/` and `assets/`. By default it is found by walking up from the program. Without `--workspace`, each project folder is its own workspace.
+- Standard output is exactly one JSON document matching `result.schema.json`. `--human` prints readable text instead.
+- Standard error is one JSON log object per line, including progress.
+- Exit codes: 0 success, 1 internal error, 2 bad usage, 3 validation failed, 4 not found, 5 render failed, 6 file error, 7 FFmpeg or other tool failed, 8 not permitted, 9 cancelled.
+
+### 10.3 API behaviour
+
+`animator serve` reads JSON-RPC 2.0 messages from standard input, one per line. The method is the operation name and the result is the same envelope as the CLI. A failed operation is a normal result with `ok: false`; JSON-RPC errors are only for malformed calls. Render calls return a `render_id` at once and send `render.progress` notifications at most four times a second. One process serves one client. Render state is on disk (`render_status.schema.json`), so another process can inspect it.
+
+### 10.4 Diagnostics
+
+Each error or warning has `code`, `severity` and `message`, plus whichever apply of `file`, `pointer`, `line`, `column`, `object_id`, `chunk_id`, `clip_id`, `time_ms`, `allowed_values` and `suggestion`. Validation reports every problem it finds, up to 100, rather than stopping at the first. Unknown names suggest the closest known one by edit distance.
+
+```json
+{ "code": "E_REF_UNKNOWN", "severity": "error", "message": "No object is called \"baltazar\".",
+  "file": "timeline/timeline.json", "pointer": "/clips/0/target", "line": 63, "column": 17,
+  "clip_id": "b_run_in", "suggestion": "Use \"balthazar\"." }
+```
+
+| Group | Codes |
+|---|---|
+| Format | `E_JSON_SYNTAX`, `E_SCHEMA`, `E_SCHEMA_VERSION` |
+| Names | `E_ID_DUPLICATE`, `E_REF_UNKNOWN`, `E_PROPERTY_UNKNOWN`, `E_ACTION_UNKNOWN`, `E_COMPONENT_UNKNOWN`, `E_PARENT_CYCLE` |
+| Values | `E_VALUE_TYPE`, `E_VALUE_RANGE`, `E_PARAMS`, `E_COMPONENT_STATE`, `E_MATH_UNSUPPORTED` |
+| Time | `E_TIME_REF_CYCLE`, `E_CLIP_OUT_OF_RANGE`, `E_CLIP_OVERLAP`, `E_CHANNEL_CONFLICT`, `E_CHUNK_COVERAGE`, `E_SHOT_COVERAGE`, `E_CAMERA_CROSSES_SHOT`, `E_PRESET_STAGE_MISMATCH`, `E_DURATION_LIMIT` |
+| Media | `E_ASSET_UNKNOWN`, `E_ASSET_MISSING`, `E_ASSET_HASH`, `E_ASSET_FORMAT`, `E_AUDIO_DURATION`, `E_DIALOGUE_OVERLAP`, `E_GLYPH_MISSING` |
+| Running | `E_PATH_FORBIDDEN`, `E_NOT_PERMITTED`, `E_IO`, `E_FFMPEG`, `E_VERIFY`, `E_CANCELLED`, `E_INTERNAL` |
+| Warnings | `W_TEXT_TOO_SMALL`, `W_OUTSIDE_SAFE_AREA`, `W_UNNATURAL_SPEED`, `W_CHARACTER_COVERS_CONTENT`, `W_AUDIO_CLIPPING`, `W_ASSET_DEPRECATED`, `W_LONG_STILL` |
+
+### 10.5 Capability manifest
+
+`engine.capabilities` returns a document matching `capabilities.schema.json`, built at run time from the registries. It carries a full parameter schema for every operation, action, component and effect. Nothing in it is written by hand. A test must run every `example` it contains.
+
+### 10.6 Permissions
+
+Access classes are `read`, `write_project`, `render`, `assets` and `admin`. The engine takes `--workspace <dir>` and `--allow <classes>`; the default allows the first three. Every path is resolved to its real location and must be inside the workspace or the read-only asset library, which also covers links, drive letters, network paths and Windows device names such as `NUL`. No operation can run a command, load a plugin or write to engine source. Changing the engine is a separate activity in the repository, never part of making a video.
+
+## 11. Assets
+
+Schema: `asset_manifest.schema.json`. Production art is PNG, sRGB, 8-bit with alpha. Audio is 48 kHz WAV or OGG.
+
+- IDs are dotted: `character.balthazar.head`, `environment.technical_studio.desk`, `prop.coffee_cup`, `sfx.footstep_soft`, `music.calm_loop_01`.
+- An approved version is never changed. A new image under the same ID gets `version` + 1 and a new file, `<name>.v2.png`. Old projects keep the old one.
+- `scale` maps artwork pixels to world units. Draw characters and props at twice their on-screen size, so 2× close-ups stay sharp.
+
+**Import**, done by the orchestrator: file lands in `assets/inbox/` → decode check → type, size and alpha check → name check → duplicate check (SHA-256, then a perceptual hash) → contact sheet beside the character reference → approval → copy into the library → manifest updated by writing a temporary file and renaming it. Failures stay in the inbox with a `<file>.report.json`. Likeness to the reference is a score for a reviewer, not an automatic rejection.
+
+**Art needed.** For Balthazar: head, torso, two upper arms, two forearms, four hand poses, two upper legs, two lower legs, two feet, and separate eyes, brows and mouths, each with rounded, overlapping joints. For the octopus: greyscale body, eyes, brows and mouths, plus an optional tentacle texture. Image models rarely produce clean separated parts, so plan for one careful manual or semi-automatic cutting session per character. It is a one-time cost, and D12 keeps it off the critical path.
+
+## 12. Audio and export
+
+Voice files are matched to their alignment by a hash of the samples, not of the file, because some storage services add metadata to media files.
+
+**Audio.** The engine mixes offline to 48 kHz stereo in 32-bit float. Dialogue, SFX and music are separate buses. Music drops by `duck_db` while anyone speaks, using fades computed from the dialogue times. The mix is measured to ITU-R BS.1770, one gain brings it to -14 LUFS, and a limiter holds true peak at -1 dBTP. The mix is also saved as WAV.
+
+**Frames.** Each worker thread draws whole frames, with Blend2D in single-thread mode. A bounded queue puts them in order for FFmpeg as raw `bgra`. Working memory is capped at about 8 MB × 3 per worker plus the cache.
+
+**Speed goal.** At most 40 ms per frame per core on average. A 60-second video has 1800 frames, so four workers would take about 18 seconds plus encoding.
+
+| Profile | Size | Encoding |
+|---|---|---|
+| `draft` | 640 × 360 | CRF 30, `ultrafast` |
+| `preview` | 960 × 540 | CRF 26, `veryfast` |
+| `final` | 1920 × 1080, 30 fps | H.264 High, CRF 16, `slow`, `yuv420p`, BT.709 tagged, closed GOPs, fixed thread count, AAC 192 kb/s, faststart |
+
+Lower profiles render the same scene at a smaller scale. They do not change layout or timing.
+
+**Chunks and cache.** Each chunk is encoded as its own segment under `.animator/cache/`. The cache key is a SHA-256 of the engine build, the profile, the project seed, the resolved clips and objects that can affect the chunk, and the hashes of the assets it uses. `render final` reuses matching segments, joins them without re-encoding, then adds the audio. `regenerate_chunk` drops one segment and repeats that. An interrupted render continues from finished segments.
+
+**Verification.** The output is written to a temporary name and renamed only after FFprobe confirms its size, frame rate, exact frame count, both streams, and an audio length within 50 ms. A render that fails this has failed.
+
+**Subtitles.** SRT and VTT from the alignments, at most two lines of 42 characters.
+
+## 13. Orchestrator
+
+Python package `orchestrator`, FastAPI on `127.0.0.1:8090`. One process owns the queue and is the only writer to the database.
+
+### 13.1 Stages
+
+| Stage | Main output | Done when |
+|---|---|---|
+| `topic` | `brief/brief.json` | Defaults applied |
+| `research` | `brief/fact_sheet.json` | Schema valid, every concept has a source |
+| `script` | `script/script.json` | Schema valid, 105 to 130 words, known expressions and moods |
+| `script_review` | `script/script_review.json` | Verdict is `approved`, otherwise back to `script` |
+| `segmentation` | `script/story_chunks.json` | Every line used once, in order; 5 to 8 chunks |
+| `voice` | `audio/*.wav`, `*.alignment.json` | Total speech fits; if over the limit, back to `script`, never sped up |
+| `visual_planning` | `storyboard/storyboard.json` | All names exist in the manifest |
+| `timeline` | `timeline/`, `project.json` | `project validate` passes |
+| `scene_construction` | Resolved timeline | Engine compiles it and all assets load |
+| `animation` | Contact sheet, one frame per second | No engine warnings above the limit |
+| `audio_mix` | `audio/mix.wav` | Loudness and peak in range |
+| `preview_render` | `previews/` | Verified file |
+| `preview_qa` | `reports/preview_qa.json` | Checks pass; a failure names its chunk |
+| `final_render` | `final/video.mp4` | Verified file |
+| `final_qa` | `reports/final_qa.json` | Checks pass |
+| `packaging` | `reports/production_report.json`, `final/thumbnail.png` | All files present with hashes |
+
+- A stage reads files and writes files. It writes to a temporary folder that is renamed on success, so a crash never leaves half a result.
+- `input_hash` covers all inputs, the prompt version and the model name. If it is unchanged, the stage is skipped on resume. If it changed, later stages run again.
+- Attempts default to 3. The errors from a failed attempt go into the next prompt. Script and review loop at most 3 times, then the job fails with the reasons.
+- The model writes the storyboard. **Ordinary code, not the model, turns it into the timeline**, using word references. The model is only asked to fix specific errors.
+- Pausing takes effect between stages, or between chunks of a render.
+
+### 13.2 Quality checks
+
+Each result goes in a report with the measured value, the expected value and the chunk. A failed check sends only that chunk back.
+
+| Group | Check | How | Passes when |
+|---|---|---|---|
+| Technical | File, size, frame rate, streams | FFprobe | Matches the profile |
+| Technical | Duration | FFprobe | 40 to 60 s |
+| Technical | Black or frozen picture | Frame hashes and mean brightness | No unplanned black frame; no identical frames for over 1.5 s |
+| Technical | Audio level | Engine mix report | -14 ± 1 LUFS, true peak at most -1 dBTP |
+| Animation | Camera bounds, safe area, text size, characters over content | Engine warnings, sampled every 100 ms | None |
+| Animation | Speech sync | Mouth clips against alignments | Within 1 frame |
+| Animation | Unfinished transition or action | Resolved timeline | None at the end |
+| Content | All lines spoken once, in order | Script against timeline | Exact match |
+| Content | Terms and claims | Reviewer model against the fact sheet | No contradiction |
+| Content | Conclusion | Last chunk has a complete spoken line ending 0.3 s or more before the end | Yes |
+
+### 13.3 Providers
+
+Each external service sits behind an interface with a fake for tests: `LlmProvider.generate_json(role, prompt, schema)`, `TtsProvider.synthesize(text, voice)` returning audio and an alignment, `ImageProvider.generate(prompt, size)`.
+
+- **LLM**: any OpenAI-compatible local endpoint, with Ollama's address as the default. Output is constrained by schema where the server supports it and is always validated.
+- **TTS**: Kokoro through a local Kokoro-FastAPI server. Its code and model weights are Apache 2.0, and `/dev/captioned_speech` returns word times. The route sits under `/dev`, so it may change: pin the server's version. A provider without word times uses a forced aligner.
+- **Secrets** live in Windows Credential Manager, through Python's `keyring`. Config files hold only the entry's name.
+
+### 13.4 REST API
+
+All routes start with `/api/v1` and return the envelope in `result.schema.json`.
+
+| Route | Purpose |
+|---|---|
+| `POST /jobs`, `GET /jobs`, `GET /jobs/{id}` | Submit, list, inspect |
+| `POST /jobs/{id}/pause`, `/resume`, `/cancel` | Control |
+| `POST /jobs/{id}/stages/{stage}/retry` | Retry from a stage |
+| `POST /jobs/{id}/chunks/{chunk}/regenerate` | Redo one chunk |
+| `POST /jobs/{id}/rerender` | Render an existing project again |
+| `POST /jobs/{id}/approvals/{checkpoint}` | Approve or reject |
+| `GET /jobs/{id}/files`, `/files/{path}` | Read-only project files, with range requests for video |
+| `GET /logs`, `GET /events` | Filtered logs; live events (SSE) that resume from `Last-Event-ID` |
+| `GET /assets`, `GET /assets/inbox`, `POST /assets/inbox/{id}/approve`, `/reject` | Library and staging |
+| `GET /config`, `PATCH /config` | Settings, never secret values |
+| `GET /system` | CPU, memory, GPU, disk, active model requests |
+
+The same actions are available as `python -m orchestrator job submit|list|show|pause|resume|cancel|retry` and as MCP tools.
+
+### 13.5 Database
+
+SQLite in WAL mode. Tables: `jobs`, `stages` (one row per job and stage), `attempts`, `events` (append-only: time, severity, component, job, stage, message, data), `approvals`, `asset_reviews`, `schema_migrations`. On start, a stage left `running` by a dead process returns to `pending`. Job files remain the authority on content; the database records only status.
+
+### 13.6 Security
+
+Both servers bind to `127.0.0.1` only. The orchestrator creates a random token at first start, readable only by the current user, and requires it on every request that changes something. It also checks `Host` and `Origin`, so a web page open in the browser cannot send it commands. External programs are started from configured absolute paths with argument lists, never through a shell. Text from models is data: it can fill schema fields but cannot name programs or paths outside the job.
+
+## 14. Dashboard
+
+ASP.NET Core with Razor Pages and small plain JavaScript modules. It has no database and no engine access, only the REST API and SSE stream. It holds the token on the server side.
+
+Pages: Overview, Job (pipeline, chunks, preview player, files, logs), New video, Assets with staging, Settings. A stage shows its status and its `activity`, which tells "waiting for the model" from "rendering frames". Progress is shown only when a real count exists (frames, chunks, lines). Otherwise the page shows elapsed time.
+
+Every preview is kept under a numbered name, so the player can compare two versions. "Open project folder" is a request to the orchestrator, which opens only that job's own folder. Raw model reasoning is not shown or stored.
+
+## 15. Repository and documentation
+
+The layout follows section 14 of the blueprint, with these details:
+
+```
+engine/src/{core,compile,render,rig,visuals,audio,export,registry,cli,rpc}   engine/tests/
+CMakeLists.txt, CMakePresets.json, cmake/
+orchestrator/{agents,pipeline,providers,assets,api,mcp}   dashboard/
+schemas/  templates/{scenes,characters,theme.json}  examples/  tests/golden/  tools/  documentation/
+```
+
+`jobs/`, `database/`, build output and `.animator/` are not committed. Large media uses Git LFS.
+
+Module rule: `core` depends on nothing, `compile` on `core`, `render` on `compile`, and nothing depends on `cli` or `rpc`. SDL appears only in `engine/src/cli/preview_window`.
+
+| Document | Source |
+|---|---|
+| `AGENTS.md` | By hand, covering the 12 points in blueprint section 7.5. CI runs every command in it. |
+| `documentation/reference/*` (operations, actions, components, properties, errors) | **Generated** from the manifest by `tools/gen_docs.py`. CI fails if it is out of date. |
+| `documentation/{getting_started,architecture,animation,character_system,camera,audio,technical_visuals,assets,dashboard}.md` | By hand, linking to the reference instead of repeating values |
+| `documentation/cookbook/*` | Each recipe is a project in `examples/` that CI validates and renders |
+
+## 16. Tests
+
+- **Unit**: easing, time conversion, noise, property evaluation, camera bounds, inverse kinematics.
+- **Conformance**: the engine must accept the sample and return the listed code for each case in `tests/invalid_cases.json`.
+- **Golden**: the ten projects in blueprint section 16. Each keeps hashes for about ten chosen frames plus small reference PNGs. A deliberate change needs `tools/bless_golden.py` and a reviewed image diff.
+- **Determinism**: each golden project rendered with 1 and N workers, and in random frame order.
+- **Fuzz**: the JSON loader and the validator must never crash on malformed input.
+- **Recovery**: kill a render and a job at each stage, restart, and compare with an uninterrupted run.
+
+## 17. Phases and exit checks
+
+A phase is finished when its check passes in CI on Windows.
+
+| Phase | Build | Exit check |
+|---|---|---|
+| 1 Rendering | Build system, `core/math`, loader, both validation passes, environments, shapes, sprites, text, layers, parents, preview window. Minimal CLI: `info`, `project validate`, `scene preview` | All invalid cases give the right code. A studio frame with ten objects matches its golden image, and 1 and N threads give equal hashes. |
+| 2 Animation | Time references, all clip types, easing, presets, events, `timeline resolve` | `sprite_movement` frames are equal forward, reversed and at random |
+| 3 Characters | Rigs, channels, all v1 actions, faces, mouth shapes, moods, tentacles, follow-through | Balthazar runs in, speaks and reacts while the octopus floats and explains, with placeholder art |
+| 4 Visuals and camera | Camera, shots, transitions, all "Phase 4" components | `pointer_demo` renders and reads clearly on the monitor and concept stage |
+| 5 Audio and video | Mixer, ducking, loudness, chunk cache, FFmpeg, verification, subtitles | A hand-written 40 to 60 second video with real voices, plus kill-and-resume |
+| 6 Agent interface | Full registry, `serve`, manifest, generated docs, MCP, `AGENTS.md` | A coding agent with no source access makes, checks and renders a new project |
+| 7 Orchestration | Stages, providers, storyboard compiler, QA | One topic in, one finished video out, three topics in a row |
+| 8 Dashboard | Section 14 | A full job is watched, paused, resumed and approved in a browser. The same job also completes with the dashboard off. |
+| 9 Production | Retries, regression suite, version tracking, recovery | Ten jobs in a row, including forced interruptions, with no manual repair |
+
+Two changes to the blueprint's order: a minimal CLI arrives in Phase 1, because headless rendering needs an entry point, and voice files for the Phase 5 video come from a small standalone script, before the TTS provider exists.
+
+## 18. Still open
+
+| Question | Needed by | Until then |
+|---|---|---|
+| The octopus's name | Phase 7 scripts | The ID is `octopus` permanently. The name will be display text only. |
+| Which image model makes the artwork | Before final art; Phases 1 to 5 use placeholders | `provider: "none"` |
+| Which local language model, and how much GPU memory it has | Phase 7 | Set in `config.json` |
+| Final voices for the two characters | Phase 5 | Two Kokoro stock voices |

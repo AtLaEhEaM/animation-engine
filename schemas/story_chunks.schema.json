@@ -1,0 +1,95 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://animation-engine.local/schemas/v1/story_chunks.schema.json",
+  "title": "Story chunks",
+  "description": "Speaker, dialogue and annotation are not copied here; they are read from the script through line_ids.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "script_revision",
+    "chunks"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/definitions/schema_version"
+    },
+    "kind": {
+      "const": "story_chunks"
+    },
+    "script_revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "chunks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "line_ids",
+          "estimated_duration_ms",
+          "visual_concept",
+          "preset",
+          "required_assets",
+          "required_components"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/definitions/object_id"
+          },
+          "line_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/definitions/object_id"
+            },
+            "minItems": 1
+          },
+          "estimated_duration_ms": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 15000
+          },
+          "visual_concept": {
+            "type": "string",
+            "minLength": 1
+          },
+          "preset": {
+            "$ref": "common.schema.json#/definitions/preset_name"
+          },
+          "camera_note": {
+            "type": "string",
+            "minLength": 1
+          },
+          "required_assets": {
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/definitions/asset_id"
+            }
+          },
+          "required_components": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "effects": {
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/definitions/object_id"
+            }
+          },
+          "transition": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "minItems": 3,
+      "maxItems": 12
+    }
+  }
+}

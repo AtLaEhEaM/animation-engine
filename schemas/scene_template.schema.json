@@ -1,0 +1,241 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://animation-engine.local/schemas/v1/scene_template.schema.json",
+  "title": "Environment template",
+  "description": "One reusable place, with its layers, named positions, screens and camera framings.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "id",
+    "title",
+    "bounds",
+    "layers",
+    "marks",
+    "objects",
+    "framings",
+    "variants"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/definitions/schema_version"
+    },
+    "kind": {
+      "const": "scene_template"
+    },
+    "id": {
+      "$ref": "common.schema.json#/definitions/object_id"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "bounds": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y",
+        "width",
+        "height"
+      ],
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "height": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "description": "Area that has artwork. The camera never shows anything outside it."
+    },
+    "layers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "order",
+          "space"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/definitions/object_id"
+          },
+          "order": {
+            "type": "integer"
+          },
+          "space": {
+            "type": "string",
+            "enum": [
+              "world",
+              "screen"
+            ]
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "marks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "position",
+          "description"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/definitions/object_id"
+          },
+          "position": {
+            "$ref": "common.schema.json#/definitions/vec2"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "objects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "role",
+          "placeholder_color",
+          "layer",
+          "z",
+          "box"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/definitions/object_id"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "background",
+              "prop",
+              "screen",
+              "decoration"
+            ]
+          },
+          "asset": {
+            "$ref": "common.schema.json#/definitions/asset_id"
+          },
+          "placeholder_color": {
+            "$ref": "common.schema.json#/definitions/color"
+          },
+          "layer": {
+            "$ref": "common.schema.json#/definitions/object_id"
+          },
+          "z": {
+            "type": "integer"
+          },
+          "box": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "x",
+              "y",
+              "width",
+              "height"
+            ],
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "width": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "height": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            }
+          },
+          "screen": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "virtual_width",
+              "virtual_height"
+            ],
+            "properties": {
+              "virtual_width": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "virtual_height": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          "optional": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "framings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "preset",
+          "zoom"
+        ],
+        "properties": {
+          "preset": {
+            "$ref": "common.schema.json#/definitions/preset_name"
+          },
+          "center": {
+            "$ref": "common.schema.json#/definitions/vec2"
+          },
+          "zoom": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 8
+          },
+          "subject_anchor": {
+            "allOf": [
+              {
+                "$ref": "common.schema.json#/definitions/object_id"
+              }
+            ],
+            "description": "If set, the framing centres on this anchor of the shot's subject."
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "variants": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/definitions/object_id"
+      }
+    }
+  }
+}

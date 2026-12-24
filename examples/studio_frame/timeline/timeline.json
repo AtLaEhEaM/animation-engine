@@ -1,0 +1,39 @@
+{
+  "schema_version": "1.0",
+  "kind": "timeline",
+  "project_id": "studio_frame",
+  "duration_ms": 3000,
+  "chunks": [
+    {
+      "id": "chunk_01",
+      "start_ms": 0,
+      "end_ms": 3000
+    }
+  ],
+  "shots": [
+    {
+      "id": "wide",
+      "stage": "studio",
+      "preset": "studio_wide",
+      "start_ms": 0
+    },
+    {
+      "id": "medium",
+      "stage": "studio",
+      "preset": "studio_medium",
+      "start_ms": 1000
+    },
+    {
+      "id": "monitor",
+      "stage": "studio",
+      "preset": "monitor_closeup",
+      "start_ms": 2000
+    }
+  ],
+  "clips": [],
+  "audio": {
+    "dialogue": [],
+    "sfx": [],
+    "music": []
+  }
+}

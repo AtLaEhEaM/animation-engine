@@ -1,0 +1,257 @@
+#include "registry/operations.h"
+
+#include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <ctime>
+#include <random>
+
+#include "build_id.h"
+#include "core/hash.h"
+
+namespace ae {
+namespace {
+
+constexpr const char* kApiVersion = "1.0";
+
+struct Profile {
+    const char* name;
+    int width;
+    int height;
+};
+constexpr Profile kProfiles[] = {{"draft", 640, 360}, {"preview", 960, 540}, {"final", 1920, 1080}};
+
+const char* access_name(Access access) {
+    switch (access) {
+        case Access::read: return "read";
+        case Access::write_project: return "write_project";
+        case Access::render: return "render";
+    }
+    return "";
+}
+
+Outcome& fail(Outcome& outcome, int exit_code, const std::string& code, const std::string& message) {
+    outcome.exit_code = exit_code;
+    outcome.diagnostics.add(code, message);
+    return outcome;
+}
+
+int exit_code_for(const Diagnostics& diagnostics) {
+    const auto all = [&](std::string_view code) {
+        return std::all_of(diagnostics.errors().begin(), diagnostics.errors().end(), [&](const Diagnostic& d) { return d.code == code; });
+    };
+    return all("E_IO") ? Exit::file_error : all("E_PATH_FORBIDDEN") ? Exit::not_permitted : Exit::invalid;
+}
+
+struct OpenedProject {
+    Library library;
+    ValidProject valid;
+    std::shared_ptr<const CompiledProject> compiled;
+    std::shared_ptr<const Resources> resources;
+};
+
+// Loads, validates and compiles a project, and loads its fonts and images.
+std::optional<OpenedProject> open(const Session& session, const std::string& folder_name, Outcome& outcome) {
+    const fs::path folder = path_from_utf8(folder_name);
+    std::error_code error;
+    if (!fs::is_directory(folder, error)) {
+        fail(outcome, Exit::not_found, "E_IO", "There is no folder called \"" + folder_name + "\".");
+        return std::nullopt;
+    }
+    if (session.workspace && !is_inside(*session.workspace, folder)) {
+        fail(outcome, Exit::not_permitted, "E_PATH_FORBIDDEN", "\"" + folder_name + "\" is outside the workspace.");
+        return std::nullopt;
+    }
+    auto library = Library::load(session.home, session.assets, outcome.diagnostics);
+    std::optional<ValidProject> valid;
+    if (library) valid = validate_project(folder, *library, outcome.diagnostics);
+    if (!valid) {
+        outcome.exit_code = exit_code_for(outcome.diagnostics);
+        return std::nullopt;
+    }
+    outcome.project_id = valid->files.project.value()["id"].get<std::string>();
+    auto compiled = compile_project(*valid, *library);
+    auto resources = Resources::load(*compiled, valid->files.project, outcome.diagnostics);
+    if (!resources) {
+        outcome.exit_code = exit_code_for(outcome.diagnostics);
+        return std::nullopt;
+    }
+    return OpenedProject{std::move(*library), std::move(*valid), std::move(compiled), std::move(resources)};
+}
+
+Outcome info(const Session& session, const Json&) {
+    Outcome out;
+    const auto library = Library::load(session.home, session.assets, out.diagnostics);
+    if (!library) {
+        out.exit_code = exit_code_for(out.diagnostics);
+        return out;
+    }
+    BLRuntimeBuildInfo blend2d{};
+    BLRuntime::query_build_info(&blend2d);
+    out.data["engine"] = {{"version", AE_VERSION},
+                          {"build_id", AE_BUILD_ID},
+                          {"renderer", "Blend2D " + std::to_string(blend2d.major_version) + "." + std::to_string(blend2d.minor_version) + "." + std::to_string(blend2d.patch_version)},
+                          {"api_version", kApiVersion}};
+    out.data["home"] = path_to_utf8(library->home());
+    out.data["assets_folder"] = path_to_utf8(library->assets_folder());
+    out.data["environments"] = Json::array();
+    for (const auto& [id, unused] : library->environments()) out.data["environments"].push_back(id);
+    out.data["schemas"] = Json::array();
+    for (const auto& [kind, unused] : library->schemas().all()) out.data["schemas"].push_back(kind);
+    out.data["asset_count"] = library->assets().size();
+    out.data["operations"] = Json::array();
+    for (const Operation& operation : operations())
+        out.data["operations"].push_back({{"name", operation.name}, {"cli", operation.cli}, {"access", access_name(operation.access)}, {"description", operation.description}});
+    return out;
+}
+
+Outcome validate(const Session& session, const Json& params) {
+    Outcome out;
+    const auto opened = open(session, params["project"].get<std::string>(), out);
+    if (!opened) return out;
+    const Json& project = opened->valid.files.project.value();
+    const Json& timeline = opened->valid.files.timeline.value();
+    out.data = {{"valid", true},
+                {"duration_ms", opened->compiled->duration_ms},
+                {"frames", opened->compiled->frames},
+                {"objects", project["objects"].size()},
+                {"shots", timeline["shots"].size()},
+                {"clips", timeline["clips"].size()},
+                // Said openly, so nobody takes "valid" to cover more than it does.
+                {"not_checked", {"action parameters", "component props", "action channel conflicts", "properties of character parts and components"}}};
+    return out;
+}
+
+Outcome preview(const Session& session, const Json& params) {
+    Outcome out;
+    const auto profile_name = params["profile"].get<std::string>();
+    const auto* profile = std::find_if(std::begin(kProfiles), std::end(kProfiles), [&](const Profile& p) { return p.name == profile_name; });
+    if (profile == std::end(kProfiles)) return fail(out, Exit::bad_usage, "E_PARAMS", "The profile must be draft, preview or final.");
+
+    const auto folder_name = params["project"].get<std::string>();
+    const auto renderer = open_project(session, folder_name, out);
+    if (!renderer) return out;
+    const CompiledProject& project = renderer->project();
+    const auto at = params["at_ms"].get<std::int64_t>();
+    if (at < 0 || at >= project.duration_ms)
+        return fail(out, Exit::bad_usage, "E_PARAMS", "The time must be from 0 to " + std::to_string(project.duration_ms - 1) + " ms.");
+    const std::int64_t frame = frame_at(at, project.fps);
+
+    std::string name = params.value("out", "");
+    if (name.empty()) name = "previews/frame_" + std::to_string(at) + (profile_name == "final" ? "" : "_" + profile_name) + ".png";
+    const fs::path folder = path_from_utf8(folder_name);
+    const fs::path relative = path_from_utf8(name);
+    const fs::path target = folder / relative;
+    if (relative.has_root_path() || has_reserved_name(path_to_utf8(relative)) || !is_inside(folder, target) || relative.extension() != ".png")
+        return fail(out, Exit::not_permitted, "E_PATH_FORBIDDEN", "The output must be a .png file inside the project folder.");
+
+    const BLImage image = renderer->render(frame, profile->width, profile->height);
+    const std::vector<std::byte> png = encode_png(image);
+    if (!write_file_atomic(target, png)) return fail(out, Exit::file_error, "E_IO", "Cannot write \"" + name + "\".");
+
+    const Shot& shot = project.shot_at(frame_time(frame, project.fps));
+    out.data = {{"frame", frame},
+                {"at_ms", at},
+                {"width", profile->width},
+                {"height", profile->height},
+                {"shot", shot.id},
+                {"stage", project.stages[shot.stage].id},
+                {"frame_hash", frame_hash(image)},
+                {"placeholders", project.placeholders},
+                {"clips_applied", false}};
+    out.outputs.push_back({{"kind", "frame"}, {"path", path_to_utf8(relative)}, {"bytes", png.size()}, {"sha256", sha256_hex(png)}});
+    return out;
+}
+
+std::string timestamp(std::chrono::system_clock::time_point time) {
+    const std::time_t seconds = std::chrono::system_clock::to_time_t(time);
+    std::tm parts{};
+#ifdef _WIN32
+    gmtime_s(&parts, &seconds);
+#else
+    gmtime_r(&seconds, &parts);
+#endif
+    char text[32];
+    std::strftime(text, sizeof text, "%Y-%m-%dT%H:%M:%SZ", &parts);
+    return text;
+}
+
+Result wrap(const std::string& name, Outcome outcome, std::chrono::system_clock::time_point started_at, std::chrono::steady_clock::time_point started) {
+    static constexpr char digits[] = "0123456789abcdef";
+    std::random_device random;
+    std::string request_id = "req_";
+    for (int i = 0; i < 12; ++i) request_id += digits[random() % 16];
+
+    Json envelope = {{"ok", outcome.diagnostics.ok()},
+                     {"operation", name},
+                     {"api_version", kApiVersion},
+                     {"engine_version", AE_VERSION},
+                     {"request_id", request_id},
+                     {"outputs", std::move(outcome.outputs)},
+                     {"warnings", Json::array()},
+                     {"timing",
+                      {{"started_at", timestamp(started_at)},
+                       {"duration_ms", std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count()}}}};
+    if (!outcome.project_id.empty()) envelope["project_id"] = outcome.project_id;
+    for (const Diagnostic& warning : outcome.diagnostics.warnings()) envelope["warnings"].push_back(warning.to_json());
+    if (outcome.diagnostics.ok()) {
+        envelope["data"] = std::move(outcome.data);
+    } else {
+        envelope["errors"] = Json::array();
+        for (const Diagnostic& error : outcome.diagnostics.errors()) envelope["errors"].push_back(error.to_json());
+    }
+    return {outcome.exit_code, std::move(envelope)};
+}
+
+}  // namespace
+
+const std::vector<Operation>& operations() {
+    static const std::vector<Operation> all = {
+        {"engine.info", "animator info", Access::read, "Shows the engine's version, folders, environments and operations.", info},
+        {"project.validate", "animator project validate <dir>", Access::read, "Checks a project and reports every problem found, with file, line and a suggestion.", validate},
+        {"scene.preview", "animator scene preview <dir> --at <ms>", Access::render, "Draws one moment of a project as a PNG.", preview}};
+    return all;
+}
+
+std::optional<Renderer> open_project(const Session& session, const std::string& folder, Outcome& outcome) {
+    auto opened = open(session, folder, outcome);
+    if (!opened) return std::nullopt;
+    return Renderer(std::move(opened->compiled), std::move(opened->resources));
+}
+
+Result run_operation(const Session& session, const std::string& name, const Json& params) {
+    return run_custom(session, name, [&](Outcome& outcome) {
+        for (const Operation& operation : operations())
+            if (operation.name == name) outcome = operation.run(session, params);
+    });
+}
+
+Result run_custom(const Session& session, const std::string& name, const std::function<void(Outcome&)>& body) {
+    const auto started_at = std::chrono::system_clock::now();
+    const auto started = std::chrono::steady_clock::now();
+    const auto operation = std::find_if(operations().begin(), operations().end(), [&](const Operation& o) { return o.name == name; });
+    Outcome outcome;
+    if (operation == operations().end()) {
+        fail(outcome, Exit::bad_usage, "E_PARAMS", "There is no operation called \"" + name + "\".");
+    } else if (std::find(session.allowed.begin(), session.allowed.end(), operation->access) == session.allowed.end()) {
+        fail(outcome, Exit::not_permitted, "E_NOT_PERMITTED", "\"" + name + "\" needs the access class \"" + access_name(operation->access) + "\", which --allow leaves out.");
+    } else {
+        try {
+            body(outcome);
+        } catch (const std::exception& error) {
+            outcome = {};
+            fail(outcome, Exit::internal_error, "E_INTERNAL", error.what());
+        }
+    }
+    return wrap(name, std::move(outcome), started_at, started);
+}
+
+Result usage_error(const std::string& message) {
+    Outcome outcome;
+    fail(outcome, Exit::bad_usage, "E_PARAMS", message);
+    return wrap("cli", std::move(outcome), std::chrono::system_clock::now(), std::chrono::steady_clock::now());
+}
+
+const char* engine_version() { return AE_VERSION; }
+
+}  // namespace ae

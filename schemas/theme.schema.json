@@ -1,0 +1,126 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://animation-engine.local/schemas/v1/theme.schema.json",
+  "title": "Theme",
+  "description": "Colours, fonts and text styles shared by every project.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "colors",
+    "fonts",
+    "text_styles"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/definitions/schema_version"
+    },
+    "kind": {
+      "const": "theme"
+    },
+    "colors": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "background",
+        "panel",
+        "line",
+        "text",
+        "muted",
+        "accent",
+        "ok",
+        "warn",
+        "danger"
+      ],
+      "properties": {
+        "background": {
+          "$ref": "common.schema.json#/definitions/color"
+        },
+        "panel": {
+          "$ref": "common.schema.json#/definitions/color"
+        },
+        "line": {
+          "$ref": "common.schema.json#/definitions/color"
+        },
+        "text": {
+          "$ref": "common.schema.json#/definitions/color"
+        },
+        "muted": {
+          "$ref": "common.schema.json#/definitions/color"
+        },
+        "accent": {
+          "$ref": "common.schema.json#/definitions/color"
+        },
+        "ok": {
+          "$ref": "common.schema.json#/definitions/color"
+        },
+        "warn": {
+          "$ref": "common.schema.json#/definitions/color"
+        },
+        "danger": {
+          "$ref": "common.schema.json#/definitions/color"
+        }
+      }
+    },
+    "fonts": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]*$"
+      },
+      "additionalProperties": {
+        "$ref": "common.schema.json#/definitions/rel_path"
+      },
+      "description": "Font ID to file, relative to the assets folder."
+    },
+    "text_styles": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "font",
+          "size",
+          "line_height",
+          "color"
+        ],
+        "properties": {
+          "font": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "description": "A key of fonts."
+          },
+          "size": {
+            "type": "number",
+            "minimum": 4,
+            "maximum": 400
+          },
+          "line_height": {
+            "type": "number",
+            "minimum": 0.5,
+            "maximum": 4,
+            "description": "Multiple of size."
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "background",
+              "panel",
+              "line",
+              "text",
+              "muted",
+              "accent",
+              "ok",
+              "warn",
+              "danger"
+            ],
+            "description": "A key of colors."
+          }
+        }
+      }
+    }
+  }
+}

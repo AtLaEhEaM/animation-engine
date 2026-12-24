@@ -1,0 +1,51 @@
+{
+  "schema_version": "1.0",
+  "kind": "alignment",
+  "line_id": "line_01",
+  "audio_sha256": "e19d750c09c65857034cb57d3021349141c001da44d8e310a5281090f9b1f78a",
+  "duration_ms": 2700,
+  "granularity": "word",
+  "method": "manual",
+  "words": [
+    {
+      "text": "Wait,",
+      "start_ms": 100,
+      "end_ms": 437
+    },
+    {
+      "text": "where",
+      "start_ms": 457,
+      "end_ms": 794
+    },
+    {
+      "text": "does",
+      "start_ms": 814,
+      "end_ms": 1151
+    },
+    {
+      "text": "this",
+      "start_ms": 1171,
+      "end_ms": 1508
+    },
+    {
+      "text": "pointer",
+      "start_ms": 1528,
+      "end_ms": 1865
+    },
+    {
+      "text": "actually",
+      "start_ms": 1885,
+      "end_ms": 2222
+    },
+    {
+      "text": "go?",
+      "start_ms": 2242,
+      "end_ms": 2579
+    }
+  ],
+  "voice": {
+    "provider": "silent_stand_in",
+    "voice_id": "balthazar",
+    "settings": {}
+  }
+}

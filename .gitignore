@@ -1,0 +1,8 @@
+/build/
+/engine/bin/
+/jobs/
+/database/
+.animator/
+previews/
+__pycache__/
+/tests/golden/diff/

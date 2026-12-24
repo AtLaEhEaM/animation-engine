@@ -1,0 +1,74 @@
+"""Runs the real program and checks its output contract (SPEC.md section 10.2).
+
+Usage: python cli_test.py <animator>
+"""
+import hashlib, json, os, shutil, subprocess, sys, tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+PROGRAM = sys.argv[1]
+
+
+def run(*args, code=0):
+    done = subprocess.run([PROGRAM, "--home", str(ROOT), *map(str, args)], capture_output=True, timeout=120)
+    assert done.returncode == code, f"{args}: exit {done.returncode}, expected {code}\n{done.stdout.decode()}\n{done.stderr.decode()}"
+    result = json.loads(done.stdout.decode("utf-8"))  # Exactly one document.
+    required = {"ok", "operation", "api_version", "engine_version", "request_id", "outputs", "warnings", "timing"}
+    assert required <= set(result), result
+    assert result["ok"] == (code == 0) and ("data" in result) == result["ok"] and ("errors" in result) != result["ok"], result
+    try:
+        from jsonschema import Draft7Validator
+        from referencing import Registry, Resource
+    except ImportError:
+        return result
+    schemas = [json.loads(p.read_text("utf-8")) for p in (ROOT / "schemas").glob("*.schema.json")]
+    registry = Registry().with_resources([(s["$id"], Resource.from_contents(s)) for s in schemas])
+    envelope = next(s for s in schemas if s["$id"].endswith("/result.schema.json"))
+    Draft7Validator(envelope, registry=registry).validate(result)
+    return result
+
+
+def first_code(result):
+    return result["errors"][0]["code"]
+
+
+with tempfile.TemporaryDirectory() as temporary:
+    work = Path(temporary) / "work space \u0627\u0631\u062f\u0648"  # Spaces and Urdu letters must work.
+    project = work / "studio"
+    shutil.copytree(ROOT / "examples/studio_frame", project, ignore=shutil.ignore_patterns("previews"))
+
+    assert [o["name"] for o in run("info")["data"]["operations"]] == ["engine.info", "project.validate", "scene.preview"]
+    assert run("project", "validate", project)["data"]["frames"] == 90
+
+    shown = run("scene", "preview", project, "--at", 1500)
+    image = project / shown["outputs"][0]["path"]
+    assert image.read_bytes()[:4] == b"\x89PNG" and shown["data"]["shot"] == "medium"
+    assert hashlib.sha256(image.read_bytes()).hexdigest() == shown["outputs"][0]["sha256"]
+    assert run("scene", "preview", project, "--at", 1500)["data"]["frame_hash"] == shown["data"]["frame_hash"]
+    assert run("scene", "preview", project, "--profile", "draft", "--out", "small.png")["data"]["width"] == 640
+
+    # Bad usage
+    assert first_code(run(code=2)) == "E_PARAMS"
+    assert first_code(run("project", "destroy", project, code=2)) == "E_PARAMS"
+    assert first_code(run("scene", "preview", project, "--at", 3000, code=2)) == "E_PARAMS"
+    assert first_code(run("scene", "preview", project, "--at", -1, code=2)) == "E_PARAMS"
+    assert first_code(run("scene", "preview", project, "--profile", "huge", code=2)) == "E_PARAMS"
+    # Not found, and files
+    assert first_code(run("project", "validate", work / "missing", code=4)) == "E_IO"
+    assert first_code(run("project", "validate", work, code=6)) == "E_IO"
+    # Permissions
+    run("--workspace", work, "project", "validate", project)
+    assert first_code(run("--workspace", project, "project", "validate", ROOT / "examples/pointer_demo", code=8)) == "E_PATH_FORBIDDEN"
+    assert first_code(run("--allow", "read", "scene", "preview", project, code=8)) == "E_NOT_PERMITTED"
+    for bad in ("../outside.png", "sub/../../outside.png", str(work / "outside.png"), "picture.exe", "nul.png", "project.json"):
+        assert first_code(run("scene", "preview", project, "--out", bad, code=8)) == "E_PATH_FORBIDDEN", bad
+    assert sorted(os.listdir(work)) == ["studio"]
+    # Validation, with a position in the file
+    text = (project / "project.json").read_text("utf-8")
+    (project / "project.json").write_text(text.replace('"style": "title"', '"style": "titel"'), encoding="utf-8")
+    error = run("project", "validate", project, code=3)["errors"][0]
+    assert error["code"] == "E_REF_UNKNOWN" and error["suggestion"] == 'Use "title".' and error["line"] > 1 and error["object_id"] == "monitor_title", error
+    (project / "project.json").write_text(text[:-20], encoding="utf-8")
+    assert first_code(run("project", "validate", project, code=3)) == "E_JSON_SYNTAX"
+
+print("ok")

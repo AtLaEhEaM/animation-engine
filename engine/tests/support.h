@@ -1,0 +1,55 @@
+#pragma once
+
+#include <set>
+#include <string>
+
+#include "compile/project.h"
+#include "render/renderer.h"
+
+namespace ae::test {
+
+inline const fs::path kRoot = AE_SOURCE_DIR;
+
+inline Json read_json(const fs::path& path) {
+    const auto bytes = read_file(path);
+    if (!bytes) throw std::runtime_error("cannot read " + path_to_utf8(path));
+    return Json::parse(as_text(*bytes));
+}
+
+inline const Library& library() {
+    static const Library loaded = [] {
+        Diagnostics diagnostics;
+        auto library = Library::load(kRoot, {}, diagnostics);
+        if (!library) throw std::runtime_error(diagnostics.errors().front().message);
+        return std::move(*library);
+    }();
+    return loaded;
+}
+
+// Runs both validation passes on documents in memory, with media read from `folder`.
+inline std::optional<ValidProject> check(Json project, Json timeline, const fs::path& folder, Diagnostics& diagnostics) {
+    ProjectFiles files{folder, JsonDoc::from_value(std::move(project), "project.json"), JsonDoc::from_value(std::move(timeline), "timeline/timeline.json")};
+    if (!check_structure(files, library(), diagnostics)) return std::nullopt;
+    return check_meaning(std::move(files), library(), diagnostics);
+}
+
+inline std::set<std::string> error_codes(const Diagnostics& diagnostics) {
+    std::set<std::string> out;
+    for (const Diagnostic& error : diagnostics.errors()) out.insert(error.code);
+    return out;
+}
+
+inline Renderer renderer_for(Json project, Json timeline, const fs::path& folder = kRoot / "examples/studio_frame") {
+    Diagnostics diagnostics;
+    const auto valid = check(std::move(project), std::move(timeline), folder, diagnostics);
+    if (!valid) throw std::runtime_error(diagnostics.errors().front().code + ": " + diagnostics.errors().front().message);
+    auto compiled = compile_project(*valid, library());
+    auto resources = Resources::load(*compiled, valid->files.project, diagnostics);
+    if (!resources) throw std::runtime_error(diagnostics.errors().front().code + ": " + diagnostics.errors().front().message);
+    return Renderer(std::move(compiled), std::move(resources));
+}
+
+inline Json studio_project() { return read_json(kRoot / "examples/studio_frame/project.json"); }
+inline Json studio_timeline() { return read_json(kRoot / "examples/studio_frame/timeline/timeline.json"); }
+
+}  // namespace ae::test

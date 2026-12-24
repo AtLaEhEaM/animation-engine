@@ -1,0 +1,332 @@
+{
+  "schema_version": "1.0",
+  "kind": "scene_template",
+  "id": "technical_studio",
+  "title": "The Technical Studio",
+  "bounds": {
+    "x": -96,
+    "y": -54,
+    "width": 2112,
+    "height": 1188
+  },
+  "layers": [
+    {
+      "id": "background",
+      "order": 0,
+      "space": "world"
+    },
+    {
+      "id": "wall",
+      "order": 100,
+      "space": "world"
+    },
+    {
+      "id": "screens",
+      "order": 200,
+      "space": "world"
+    },
+    {
+      "id": "characters_back",
+      "order": 300,
+      "space": "world"
+    },
+    {
+      "id": "desk",
+      "order": 400,
+      "space": "world"
+    },
+    {
+      "id": "characters_front",
+      "order": 500,
+      "space": "world"
+    },
+    {
+      "id": "foreground",
+      "order": 600,
+      "space": "world"
+    },
+    {
+      "id": "fx",
+      "order": 700,
+      "space": "world"
+    },
+    {
+      "id": "overlay",
+      "order": 800,
+      "space": "screen"
+    }
+  ],
+  "marks": [
+    {
+      "id": "left_default",
+      "position": [
+        250,
+        1010
+      ],
+      "description": "Balthazar's home. Feet position, left of the desk."
+    },
+    {
+      "id": "left_near_monitor",
+      "position": [
+        420,
+        1010
+      ],
+      "description": "Close to the main monitor, just inside the desk's left edge."
+    },
+    {
+      "id": "left_offscreen",
+      "position": [
+        -260,
+        1010
+      ],
+      "description": "Fully outside the frame on the left."
+    },
+    {
+      "id": "right_offscreen",
+      "position": [
+        2180,
+        1010
+      ],
+      "description": "Fully outside the frame on the right."
+    },
+    {
+      "id": "right_default",
+      "position": [
+        1640,
+        620
+      ],
+      "description": "The octopus's home. Body centre, floating."
+    },
+    {
+      "id": "right_near_monitor",
+      "position": [
+        1520,
+        470
+      ],
+      "description": "Beside the main monitor, for pointing at it."
+    },
+    {
+      "id": "right_offscreen_float",
+      "position": [
+        2180,
+        620
+      ],
+      "description": "Fully outside the frame on the right, floating."
+    },
+    {
+      "id": "center_front",
+      "position": [
+        960,
+        1040
+      ],
+      "description": "In front of the desk."
+    }
+  ],
+  "objects": [
+    {
+      "id": "wall_back",
+      "role": "background",
+      "placeholder_color": "#232B36",
+      "layer": "background",
+      "z": 0,
+      "box": {
+        "x": -96,
+        "y": -54,
+        "width": 2112,
+        "height": 1004
+      }
+    },
+    {
+      "id": "floor",
+      "role": "background",
+      "placeholder_color": "#1A2029",
+      "layer": "background",
+      "z": 1,
+      "box": {
+        "x": -96,
+        "y": 950,
+        "width": 2112,
+        "height": 184
+      }
+    },
+    {
+      "id": "acoustic_panels",
+      "role": "decoration",
+      "placeholder_color": "#2A3441",
+      "layer": "wall",
+      "z": 0,
+      "box": {
+        "x": -60,
+        "y": 20,
+        "width": 520,
+        "height": 110
+      }
+    },
+    {
+      "id": "shelf_left",
+      "role": "decoration",
+      "placeholder_color": "#33404F",
+      "layer": "wall",
+      "z": 1,
+      "box": {
+        "x": 40,
+        "y": 340,
+        "width": 150,
+        "height": 24
+      },
+      "optional": true
+    },
+    {
+      "id": "shelf_right",
+      "role": "decoration",
+      "placeholder_color": "#33404F",
+      "layer": "wall",
+      "z": 1,
+      "box": {
+        "x": 1730,
+        "y": 340,
+        "width": 150,
+        "height": 24
+      },
+      "optional": true
+    },
+    {
+      "id": "main_monitor",
+      "role": "screen",
+      "placeholder_color": "#0E1217",
+      "layer": "screens",
+      "z": 1,
+      "box": {
+        "x": 480,
+        "y": 120,
+        "width": 960,
+        "height": 540
+      },
+      "screen": {
+        "virtual_width": 1600,
+        "virtual_height": 900
+      }
+    },
+    {
+      "id": "left_monitor",
+      "role": "screen",
+      "placeholder_color": "#0E1217",
+      "layer": "screens",
+      "z": 0,
+      "box": {
+        "x": 110,
+        "y": 150,
+        "width": 300,
+        "height": 169
+      },
+      "screen": {
+        "virtual_width": 800,
+        "virtual_height": 450
+      }
+    },
+    {
+      "id": "right_monitor",
+      "role": "screen",
+      "placeholder_color": "#0E1217",
+      "layer": "screens",
+      "z": 0,
+      "box": {
+        "x": 1510,
+        "y": 150,
+        "width": 300,
+        "height": 169
+      },
+      "screen": {
+        "virtual_width": 800,
+        "virtual_height": 450
+      }
+    },
+    {
+      "id": "desk",
+      "role": "prop",
+      "placeholder_color": "#3B2F2A",
+      "layer": "desk",
+      "z": 0,
+      "box": {
+        "x": 440,
+        "y": 800,
+        "width": 1040,
+        "height": 200
+      }
+    },
+    {
+      "id": "keyboard",
+      "role": "prop",
+      "placeholder_color": "#4A5563",
+      "layer": "desk",
+      "z": 1,
+      "box": {
+        "x": 820,
+        "y": 782,
+        "width": 280,
+        "height": 24
+      }
+    },
+    {
+      "id": "mouse",
+      "role": "prop",
+      "placeholder_color": "#4A5563",
+      "layer": "desk",
+      "z": 1,
+      "box": {
+        "x": 1130,
+        "y": 784,
+        "width": 44,
+        "height": 22
+      }
+    },
+    {
+      "id": "coffee_cup",
+      "role": "prop",
+      "placeholder_color": "#C9D1DA",
+      "layer": "desk",
+      "z": 1,
+      "box": {
+        "x": 1300,
+        "y": 740,
+        "width": 48,
+        "height": 62
+      },
+      "optional": true
+    }
+  ],
+  "framings": [
+    {
+      "preset": "studio_wide",
+      "center": [
+        960,
+        540
+      ],
+      "zoom": 1
+    },
+    {
+      "preset": "studio_medium",
+      "center": [
+        960,
+        575
+      ],
+      "zoom": 1.12
+    },
+    {
+      "preset": "character_closeup",
+      "zoom": 2,
+      "subject_anchor": "head"
+    },
+    {
+      "preset": "monitor_closeup",
+      "center": [
+        960,
+        390
+      ],
+      "zoom": 1.9
+    }
+  ],
+  "variants": [
+    "default"
+  ]
+}

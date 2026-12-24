@@ -1,0 +1,1116 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://animation-engine.local/schemas/v1/project.schema.json",
+  "title": "Animation project",
+  "description": "What exists: canvas, stages, objects, audio mix and export settings. What happens over time is in the timeline file.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "id",
+    "title",
+    "seed",
+    "canvas",
+    "stages",
+    "assets",
+    "objects",
+    "audio_mix",
+    "timeline",
+    "export"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/definitions/schema_version"
+    },
+    "kind": {
+      "const": "project"
+    },
+    "id": {
+      "$ref": "common.schema.json#/definitions/object_id"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295,
+      "description": "Root seed for every procedural effect."
+    },
+    "canvas": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "width",
+        "height",
+        "fps",
+        "background"
+      ],
+      "properties": {
+        "width": {
+          "const": 1920
+        },
+        "height": {
+          "const": 1080
+        },
+        "fps": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "num",
+            "den"
+          ],
+          "properties": {
+            "num": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 120000
+            },
+            "den": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1001
+            }
+          }
+        },
+        "background": {
+          "$ref": "common.schema.json#/definitions/color"
+        }
+      }
+    },
+    "stages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "environment"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/definitions/object_id"
+          },
+          "environment": {
+            "allOf": [
+              {
+                "$ref": "common.schema.json#/definitions/object_id"
+              }
+            ],
+            "description": "Environment template ID."
+          },
+          "variant": {
+            "$ref": "common.schema.json#/definitions/object_id"
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/definitions/asset_id"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "description": "Every asset the project uses, pinned to a version."
+    },
+    "objects": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/object"
+      }
+    },
+    "animation_presets": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/animation_preset"
+      }
+    },
+    "audio_mix": {
+      "$ref": "#/definitions/audio_mix"
+    },
+    "timeline": {
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/definitions/rel_path"
+        }
+      ],
+      "description": "Path of the timeline file, relative to this file."
+    },
+    "export": {
+      "$ref": "#/definitions/export"
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "job_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "created_by": {
+          "type": "string",
+          "minLength": 1
+        },
+        "created_at": {
+          "$ref": "common.schema.json#/definitions/timestamp"
+        },
+        "engine_version": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  },
+  "definitions": {
+    "object": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "sprite",
+            "shape",
+            "text",
+            "group",
+            "character",
+            "component"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "sprite"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/sprite"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "shape"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/shape"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "text"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/text"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "group"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/group"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "character"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/character"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "component"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/component"
+          }
+        }
+      ]
+    },
+    "sprite": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "asset"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/definitions/object_id"
+        },
+        "type": {
+          "const": "sprite"
+        },
+        "stages": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/definitions/object_id"
+          },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Stages in which the object exists."
+        },
+        "parent": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/object_ref"
+            }
+          ],
+          "description": "Parent object, or a slot such as main_monitor#screen. Coordinates become local to it."
+        },
+        "layer": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/object_id"
+            }
+          ],
+          "description": "Layer name from the environment. Not allowed when parent is set."
+        },
+        "z": {
+          "type": "integer",
+          "minimum": -1000,
+          "maximum": 1000,
+          "description": "Order within the layer or parent. Ties break by id."
+        },
+        "transform": {
+          "$ref": "common.schema.json#/definitions/transform"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "asset": {
+          "$ref": "common.schema.json#/definitions/asset_id"
+        },
+        "frame": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tint": {
+          "$ref": "common.schema.json#/definitions/color"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "stages"
+          ],
+          "not": {
+            "required": [
+              "parent"
+            ]
+          }
+        },
+        {
+          "required": [
+            "parent"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "stages"
+                ]
+              },
+              {
+                "required": [
+                  "layer"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "shape": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "shape"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/definitions/object_id"
+        },
+        "type": {
+          "const": "shape"
+        },
+        "stages": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/definitions/object_id"
+          },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Stages in which the object exists."
+        },
+        "parent": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/object_ref"
+            }
+          ],
+          "description": "Parent object, or a slot such as main_monitor#screen. Coordinates become local to it."
+        },
+        "layer": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/object_id"
+            }
+          ],
+          "description": "Layer name from the environment. Not allowed when parent is set."
+        },
+        "z": {
+          "type": "integer",
+          "minimum": -1000,
+          "maximum": 1000,
+          "description": "Order within the layer or parent. Ties break by id."
+        },
+        "transform": {
+          "$ref": "common.schema.json#/definitions/transform"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "shape": {
+          "type": "string",
+          "enum": [
+            "rect",
+            "ellipse",
+            "line",
+            "polyline",
+            "path"
+          ]
+        },
+        "size": {
+          "$ref": "common.schema.json#/definitions/vec2"
+        },
+        "points": {
+          "$ref": "common.schema.json#/definitions/points"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "SVG path data, absolute commands M L C Q Z only."
+        },
+        "corner_radius": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2000
+        },
+        "fill": {
+          "$ref": "common.schema.json#/definitions/color"
+        },
+        "stroke": {
+          "$ref": "common.schema.json#/definitions/color"
+        },
+        "stroke_width": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 200
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "stages"
+          ],
+          "not": {
+            "required": [
+              "parent"
+            ]
+          }
+        },
+        {
+          "required": [
+            "parent"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "stages"
+                ]
+              },
+              {
+                "required": [
+                  "layer"
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "shape": {
+                "enum": [
+                  "rect",
+                  "ellipse"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "size"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "shape": {
+                "enum": [
+                  "line",
+                  "polyline"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "points"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "shape": {
+                "const": "path"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "path"
+            ]
+          }
+        }
+      ]
+    },
+    "text": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "text",
+        "style"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/definitions/object_id"
+        },
+        "type": {
+          "const": "text"
+        },
+        "stages": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/definitions/object_id"
+          },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Stages in which the object exists."
+        },
+        "parent": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/object_ref"
+            }
+          ],
+          "description": "Parent object, or a slot such as main_monitor#screen. Coordinates become local to it."
+        },
+        "layer": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/object_id"
+            }
+          ],
+          "description": "Layer name from the environment. Not allowed when parent is set."
+        },
+        "z": {
+          "type": "integer",
+          "minimum": -1000,
+          "maximum": 1000,
+          "description": "Order within the layer or parent. Ties break by id."
+        },
+        "transform": {
+          "$ref": "common.schema.json#/definitions/transform"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "style": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/object_id"
+            }
+          ],
+          "description": "Text style from the theme, such as title, body, label or code."
+        },
+        "size": {
+          "type": "number",
+          "minimum": 4,
+          "maximum": 400
+        },
+        "color": {
+          "$ref": "common.schema.json#/definitions/color"
+        },
+        "align": {
+          "type": "string",
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ]
+        },
+        "max_width": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 4000
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "stages"
+          ],
+          "not": {
+            "required": [
+              "parent"
+            ]
+          }
+        },
+        {
+          "required": [
+            "parent"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "stages"
+                ]
+              },
+              {
+                "required": [
+                  "layer"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "group": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/definitions/object_id"
+        },
+        "type": {
+          "const": "group"
+        },
+        "stages": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/definitions/object_id"
+          },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Stages in which the object exists."
+        },
+        "parent": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/object_ref"
+            }
+          ],
+          "description": "Parent object, or a slot such as main_monitor#screen. Coordinates become local to it."
+        },
+        "layer": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/object_id"
+            }
+          ],
+          "description": "Layer name from the environment. Not allowed when parent is set."
+        },
+        "z": {
+          "type": "integer",
+          "minimum": -1000,
+          "maximum": 1000,
+          "description": "Order within the layer or parent. Ties break by id."
+        },
+        "transform": {
+          "$ref": "common.schema.json#/definitions/transform"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "stages"
+          ],
+          "not": {
+            "required": [
+              "parent"
+            ]
+          }
+        },
+        {
+          "required": [
+            "parent"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "stages"
+                ]
+              },
+              {
+                "required": [
+                  "layer"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "character": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "character"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/definitions/object_id"
+        },
+        "type": {
+          "const": "character"
+        },
+        "stages": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/definitions/object_id"
+          },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Stages in which the object exists."
+        },
+        "parent": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/object_ref"
+            }
+          ],
+          "description": "Parent object, or a slot such as main_monitor#screen. Coordinates become local to it."
+        },
+        "layer": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/object_id"
+            }
+          ],
+          "description": "Layer name from the environment. Not allowed when parent is set."
+        },
+        "z": {
+          "type": "integer",
+          "minimum": -1000,
+          "maximum": 1000,
+          "description": "Order within the layer or parent. Ties break by id."
+        },
+        "transform": {
+          "$ref": "common.schema.json#/definitions/transform"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "character": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/object_id"
+            }
+          ],
+          "description": "Character ID from the capability manifest."
+        },
+        "facing": {
+          "type": "string",
+          "enum": [
+            "left",
+            "right"
+          ]
+        },
+        "expression": {
+          "$ref": "common.schema.json#/definitions/object_id"
+        },
+        "mood": {
+          "$ref": "common.schema.json#/definitions/mood"
+        },
+        "auto_idle": {
+          "type": "boolean",
+          "description": "Adds idle motion and blinking on channels no action uses. Default true."
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "stages"
+          ],
+          "not": {
+            "required": [
+              "parent"
+            ]
+          }
+        },
+        {
+          "required": [
+            "parent"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "stages"
+                ]
+              },
+              {
+                "required": [
+                  "layer"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "component": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "component",
+        "props"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/definitions/object_id"
+        },
+        "type": {
+          "const": "component"
+        },
+        "stages": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/definitions/object_id"
+          },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Stages in which the object exists."
+        },
+        "parent": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/object_ref"
+            }
+          ],
+          "description": "Parent object, or a slot such as main_monitor#screen. Coordinates become local to it."
+        },
+        "layer": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/object_id"
+            }
+          ],
+          "description": "Layer name from the environment. Not allowed when parent is set."
+        },
+        "z": {
+          "type": "integer",
+          "minimum": -1000,
+          "maximum": 1000,
+          "description": "Order within the layer or parent. Ties break by id."
+        },
+        "transform": {
+          "$ref": "common.schema.json#/definitions/transform"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "component": {
+          "type": "string",
+          "pattern": "^[a-z_]+\\.[a-z0-9_]+$",
+          "description": "Technical visual, such as memory.heap."
+        },
+        "props": {
+          "type": "object",
+          "description": "Checked in the semantic pass against the parameter schema published in the capability manifest."
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "stages"
+          ],
+          "not": {
+            "required": [
+              "parent"
+            ]
+          }
+        },
+        {
+          "required": [
+            "parent"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "stages"
+                ]
+              },
+              {
+                "required": [
+                  "layer"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "animation_preset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "duration_ms",
+        "clips"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/definitions/object_id"
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "clips": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "property",
+              "offset_ms",
+              "duration_ms",
+              "to"
+            ],
+            "properties": {
+              "property": {
+                "$ref": "common.schema.json#/definitions/property_path"
+              },
+              "offset_ms": {
+                "$ref": "common.schema.json#/definitions/time_ms"
+              },
+              "duration_ms": {
+                "$ref": "common.schema.json#/definitions/time_ms"
+              },
+              "from": {
+                "$ref": "common.schema.json#/definitions/value"
+              },
+              "to": {
+                "$ref": "common.schema.json#/definitions/value"
+              },
+              "easing": {
+                "$ref": "common.schema.json#/definitions/easing"
+              },
+              "interpolation": {
+                "$ref": "common.schema.json#/definitions/interpolation"
+              }
+            }
+          },
+          "minItems": 1
+        }
+      }
+    },
+    "audio_mix": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sample_rate",
+        "loudness_lufs",
+        "true_peak_db",
+        "duck_db",
+        "duck_attack_ms",
+        "duck_release_ms",
+        "event_sounds"
+      ],
+      "properties": {
+        "sample_rate": {
+          "const": 48000
+        },
+        "loudness_lufs": {
+          "type": "number",
+          "minimum": -30,
+          "maximum": -9
+        },
+        "true_peak_db": {
+          "type": "number",
+          "minimum": -9,
+          "maximum": 0
+        },
+        "duck_db": {
+          "type": "number",
+          "minimum": -40,
+          "maximum": 0,
+          "description": "Music gain while anyone speaks."
+        },
+        "duck_attack_ms": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2000
+        },
+        "duck_release_ms": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5000
+        },
+        "event_sounds": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "common.schema.json#/definitions/asset_id"
+          },
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "description": "Sound played for each action event, such as footstep."
+        }
+      }
+    },
+    "export": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "profile",
+        "min_duration_ms",
+        "max_duration_ms",
+        "subtitles"
+      ],
+      "properties": {
+        "profile": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "preview",
+            "final"
+          ]
+        },
+        "min_duration_ms": {
+          "$ref": "common.schema.json#/definitions/time_ms"
+        },
+        "max_duration_ms": {
+          "$ref": "common.schema.json#/definitions/time_ms"
+        },
+        "subtitles": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

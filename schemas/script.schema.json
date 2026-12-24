@@ -1,0 +1,103 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://animation-engine.local/schemas/v1/script.schema.json",
+  "title": "Script",
+  "description": "expression, mood and actions must be names from the capability manifest (semantic check).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "revision",
+    "title",
+    "central_idea",
+    "word_count",
+    "lines"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/definitions/schema_version"
+    },
+    "kind": {
+      "const": "script"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "central_idea": {
+      "type": "string",
+      "minLength": 1
+    },
+    "word_count": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "lines": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "speaker",
+          "text",
+          "annotation",
+          "expression",
+          "actions"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/definitions/object_id"
+          },
+          "speaker": {
+            "$ref": "common.schema.json#/definitions/speaker"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "annotation": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The parenthetical text, exactly as written."
+          },
+          "expression": {
+            "$ref": "common.schema.json#/definitions/object_id"
+          },
+          "mood": {
+            "$ref": "common.schema.json#/definitions/mood"
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/definitions/object_id"
+            }
+          },
+          "intensity": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "if": {
+          "properties": {
+            "speaker": {
+              "const": "octopus"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "mood"
+          ]
+        }
+      },
+      "minItems": 2
+    }
+  }
+}

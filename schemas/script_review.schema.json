@@ -1,0 +1,94 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://animation-engine.local/schemas/v1/script_review.schema.json",
+  "title": "Script review",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "script_revision",
+    "verdict",
+    "checks",
+    "required_changes"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/definitions/schema_version"
+    },
+    "kind": {
+      "const": "script_review"
+    },
+    "script_revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "verdict": {
+      "type": "string",
+      "enum": [
+        "approved",
+        "revise"
+      ]
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "passed"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "accuracy",
+              "dialogue",
+              "personality",
+              "repetition",
+              "clarity",
+              "word_count",
+              "duration",
+              "opening",
+              "completeness"
+            ]
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "notes": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "minItems": 9,
+      "maxItems": 9
+    },
+    "required_changes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "problem",
+          "instruction"
+        ],
+        "properties": {
+          "line_id": {
+            "$ref": "common.schema.json#/definitions/object_id"
+          },
+          "problem": {
+            "type": "string",
+            "minLength": 1
+          },
+          "instruction": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

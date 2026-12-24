@@ -1,0 +1,81 @@
+#include "compile/library.h"
+
+#include "compile/embedded_schemas.h"
+
+namespace ae {
+namespace {
+
+std::optional<JsonDoc> load_document(const fs::path& path, const std::string& name, const std::string& kind,
+                                     const SchemaSet& schemas, Diagnostics& diagnostics) {
+    const auto bytes = read_file(path);
+    if (!bytes) {
+        diagnostics.add("E_IO", "Cannot read the engine file " + path_to_utf8(path) + ".");
+        return std::nullopt;
+    }
+    auto doc = JsonDoc::parse(as_text(*bytes), name, diagnostics);
+    if (!doc || !schemas.validate(*doc, kind, diagnostics)) return std::nullopt;
+    return doc;
+}
+
+}  // namespace
+
+SchemaSet built_in_schemas() {
+    std::map<std::string, Json> schemas;
+    for (const EmbeddedFile& file : kEmbeddedSchemas) schemas.emplace(file.name, Json::parse(file.data, file.data + file.size));
+    return SchemaSet(std::move(schemas));
+}
+
+std::optional<fs::path> Library::find_home(fs::path start) {
+    std::error_code error;
+    start = fs::weakly_canonical(start, error);
+    for (;; start = start.parent_path()) {
+        if (fs::is_regular_file(start / "templates" / "theme.json", error)) return start;
+        if (!start.has_relative_path()) return std::nullopt;
+    }
+}
+
+std::optional<Library> Library::load(const fs::path& home, const fs::path& assets, Diagnostics& diagnostics) {
+    Library library(built_in_schemas());
+    library.home_ = home;
+    library.assets_folder_ = assets.empty() ? home / "assets" : assets;
+
+    auto theme = load_document(home / "templates" / "theme.json", "templates/theme.json", "theme", library.schemas_, diagnostics);
+    if (!theme) return std::nullopt;
+    library.theme_ = theme->value();
+    for (const auto& [name, style] : library.theme_["text_styles"].items())
+        if (!library.theme_["fonts"].contains(style["font"].get<std::string>()))
+            diagnostics.add(theme->at("/text_styles/" + name + "/font", "E_REF_UNKNOWN", "The theme has no font with this ID."));
+
+    std::error_code error;
+    for (const auto& item : fs::directory_iterator(home / "templates" / "scenes", error)) {
+        if (item.path().extension() != ".json") continue;
+        const std::string name = "templates/scenes/" + path_to_utf8(item.path().filename());
+        if (auto doc = load_document(item.path(), name, "scene_template", library.schemas_, diagnostics))
+            library.environments_.emplace(doc->value()["id"].get<std::string>(), doc->value());
+    }
+    if (error) diagnostics.add("E_IO", "Cannot list " + path_to_utf8(home / "templates" / "scenes") + ".");
+
+    const fs::path manifest_path = library.assets_folder_ / "manifest.json";
+    if (fs::exists(manifest_path, error)) {
+        if (auto manifest = load_document(manifest_path, "assets/manifest.json", "asset_manifest", library.schemas_, diagnostics)) {
+            const Json& entries = manifest->value()["assets"];
+            for (std::size_t i = 0; i < entries.size(); ++i) {
+                const Json& entry = entries[i];
+                const auto id = entry["id"].get<std::string>();
+                const auto version = entry["version"].get<double>();
+                const std::string at = "/assets/" + std::to_string(i);
+                if (version > 1'000'000) {
+                    diagnostics.add(manifest->at(at + "/version", "E_VALUE_RANGE", "Asset versions stop at 1000000."));
+                    continue;
+                }
+                AssetVersion asset{entry, library.assets_folder_ / path_from_utf8(entry["path"].get<std::string>())};
+                if (!library.assets_[id].emplace(static_cast<int>(version), std::move(asset)).second)
+                    diagnostics.add(manifest->at(at, "E_ID_DUPLICATE", "Asset \"" + id + "\" lists this version twice."));
+            }
+        }
+    }
+    if (!diagnostics.ok()) return std::nullopt;
+    return library;
+}
+
+}  // namespace ae

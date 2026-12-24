@@ -1,0 +1,397 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://animation-engine.local/schemas/v1/rig.schema.json",
+  "title": "Character rig",
+  "description": "Skeleton, artwork, expressions and channels of one character.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "id",
+    "title",
+    "version",
+    "height",
+    "parts",
+    "anchors",
+    "channels",
+    "expressions",
+    "mouth_shapes",
+    "actions"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/definitions/schema_version"
+    },
+    "kind": {
+      "const": "rig"
+    },
+    "id": {
+      "$ref": "common.schema.json#/definitions/object_id"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "height": {
+      "type": "number",
+      "description": "Standing height in world units at scale 1."
+    },
+    "parts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "position",
+          "pivot",
+          "z"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/definitions/object_id"
+          },
+          "parent": {
+            "$ref": "common.schema.json#/definitions/object_id"
+          },
+          "asset": {
+            "$ref": "common.schema.json#/definitions/asset_id"
+          },
+          "placeholder": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "shape",
+              "size",
+              "color"
+            ],
+            "properties": {
+              "shape": {
+                "type": "string",
+                "enum": [
+                  "rect",
+                  "ellipse",
+                  "capsule"
+                ]
+              },
+              "size": {
+                "$ref": "common.schema.json#/definitions/vec2"
+              },
+              "color": {
+                "$ref": "common.schema.json#/definitions/color"
+              }
+            }
+          },
+          "position": {
+            "allOf": [
+              {
+                "$ref": "common.schema.json#/definitions/vec2"
+              }
+            ],
+            "description": "Joint position in the parent's space."
+          },
+          "pivot": {
+            "allOf": [
+              {
+                "$ref": "common.schema.json#/definitions/vec2"
+              }
+            ],
+            "description": "Joint position in the artwork, in artwork pixels."
+          },
+          "art_scale": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "z": {
+            "type": "integer"
+          },
+          "rotation_limits": {
+            "$ref": "common.schema.json#/definitions/vec2"
+          },
+          "recolor": {
+            "type": "boolean",
+            "description": "Painted through the mood palette."
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "tentacles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "root",
+          "rest_points",
+          "width_root",
+          "width_tip",
+          "z",
+          "phase"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^tentacle_[1-8]$"
+          },
+          "root": {
+            "$ref": "common.schema.json#/definitions/vec2"
+          },
+          "rest_points": {
+            "allOf": [
+              {
+                "$ref": "common.schema.json#/definitions/points"
+              }
+            ],
+            "description": "Six control points relative to root."
+          },
+          "width_root": {
+            "type": "number"
+          },
+          "width_tip": {
+            "type": "number"
+          },
+          "z": {
+            "type": "integer"
+          },
+          "phase": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "minItems": 8,
+      "maxItems": 8,
+      "description": "Exactly eight, when present."
+    },
+    "anchors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "part",
+          "position"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/definitions/object_id"
+          },
+          "part": {
+            "$ref": "common.schema.json#/definitions/object_id"
+          },
+          "position": {
+            "$ref": "common.schema.json#/definitions/vec2"
+          }
+        }
+      }
+    },
+    "ik_chains": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "upper",
+          "lower",
+          "end",
+          "bend"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/definitions/object_id"
+          },
+          "upper": {
+            "$ref": "common.schema.json#/definitions/object_id"
+          },
+          "lower": {
+            "$ref": "common.schema.json#/definitions/object_id"
+          },
+          "end": {
+            "$ref": "common.schema.json#/definitions/object_id"
+          },
+          "bend": {
+            "type": "string",
+            "enum": [
+              "positive",
+              "negative"
+            ]
+          }
+        }
+      }
+    },
+    "channels": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "$ref": "common.schema.json#/definitions/object_id"
+        }
+      },
+      "description": "Channel name to the parts it drives."
+    },
+    "expressions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "eye_shape",
+          "mouth_shape",
+          "brow",
+          "eye_open"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/definitions/object_id"
+          },
+          "eye_shape": {
+            "$ref": "common.schema.json#/definitions/object_id"
+          },
+          "mouth_shape": {
+            "$ref": "common.schema.json#/definitions/object_id"
+          },
+          "brow": {
+            "type": "number",
+            "minimum": -1,
+            "maximum": 1
+          },
+          "eye_open": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1.5
+          }
+        }
+      }
+    },
+    "mouth_shapes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/definitions/object_id"
+          },
+          "asset": {
+            "$ref": "common.schema.json#/definitions/asset_id"
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "mood_palette": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "red",
+        "yellow",
+        "purple",
+        "green"
+      ],
+      "properties": {
+        "red": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "base",
+            "shade",
+            "light"
+          ],
+          "properties": {
+            "base": {
+              "$ref": "common.schema.json#/definitions/color"
+            },
+            "shade": {
+              "$ref": "common.schema.json#/definitions/color"
+            },
+            "light": {
+              "$ref": "common.schema.json#/definitions/color"
+            }
+          }
+        },
+        "yellow": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "base",
+            "shade",
+            "light"
+          ],
+          "properties": {
+            "base": {
+              "$ref": "common.schema.json#/definitions/color"
+            },
+            "shade": {
+              "$ref": "common.schema.json#/definitions/color"
+            },
+            "light": {
+              "$ref": "common.schema.json#/definitions/color"
+            }
+          }
+        },
+        "purple": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "base",
+            "shade",
+            "light"
+          ],
+          "properties": {
+            "base": {
+              "$ref": "common.schema.json#/definitions/color"
+            },
+            "shade": {
+              "$ref": "common.schema.json#/definitions/color"
+            },
+            "light": {
+              "$ref": "common.schema.json#/definitions/color"
+            }
+          }
+        },
+        "green": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "base",
+            "shade",
+            "light"
+          ],
+          "properties": {
+            "base": {
+              "$ref": "common.schema.json#/definitions/color"
+            },
+            "shade": {
+              "$ref": "common.schema.json#/definitions/color"
+            },
+            "light": {
+              "$ref": "common.schema.json#/definitions/color"
+            }
+          }
+        }
+      }
+    },
+    "actions": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/definitions/object_id"
+      },
+      "uniqueItems": true,
+      "description": "Actions this rig supports."
+    }
+  }
+}

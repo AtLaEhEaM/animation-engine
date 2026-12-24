@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  specs:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - run: pip install jsonschema
+      - run: python tools/check_specs.py
+
+  # A phase is finished when its exit check passes here.
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - run: pip install jsonschema
+      - name: Configure and build
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          cmake --preset windows || exit /b 1
+          cmake --build --preset windows || exit /b 1
+      - run: ctest --preset windows
+      - name: Show frame hashes
+        run: build/windows/engine/engine_tests.exe "frames match the approved images"
+      - name: Package
+        shell: bash
+        run: |
+          mkdir -p package/engine/bin
+          cp engine/bin/animator.exe package/engine/bin/
+          cp -r templates assets examples README.md package/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: animator-windows-x64
+          path: package
+          retention-days: 30
+
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [linux, linux-sanitize]
+    steps:
+      - uses: actions/checkout@v6
+      - run: sudo apt-get install -y ninja-build && pip install jsonschema
+      - run: cmake --preset ${{ matrix.preset }}
+      - run: cmake --build --preset ${{ matrix.preset }}
+      - run: ctest --preset ${{ matrix.preset }} -j4

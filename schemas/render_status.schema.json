@@ -1,0 +1,148 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://animation-engine.local/schemas/v1/render_status.schema.json",
+  "title": "Render status",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "render_id",
+    "project_id",
+    "profile",
+    "state",
+    "frames_total",
+    "frames_done",
+    "started_at",
+    "updated_at",
+    "pid",
+    "chunks",
+    "errors",
+    "warnings",
+    "outputs"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/definitions/schema_version"
+    },
+    "kind": {
+      "const": "render_status"
+    },
+    "render_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "project_id": {
+      "$ref": "common.schema.json#/definitions/object_id"
+    },
+    "profile": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "preview",
+        "final"
+      ]
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "queued",
+        "compiling",
+        "rendering",
+        "mixing",
+        "encoding",
+        "verifying",
+        "completed",
+        "failed",
+        "cancelled"
+      ]
+    },
+    "frames_total": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "frames_done": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "started_at": {
+      "$ref": "common.schema.json#/definitions/timestamp"
+    },
+    "updated_at": {
+      "$ref": "common.schema.json#/definitions/timestamp"
+    },
+    "pid": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "chunks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "cache_key",
+          "state",
+          "first_frame",
+          "frame_count"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/definitions/object_id"
+          },
+          "cache_key": {
+            "$ref": "common.schema.json#/definitions/sha256"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "cached",
+              "rendering",
+              "completed",
+              "failed"
+            ]
+          },
+          "first_frame": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "frame_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "frames_hash": {
+            "allOf": [
+              {
+                "$ref": "common.schema.json#/definitions/sha256"
+              }
+            ],
+            "description": "SHA-256 over the frame hashes, in order."
+          },
+          "segment": {
+            "$ref": "common.schema.json#/definitions/rel_path"
+          }
+        }
+      }
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/definitions/diagnostic"
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/definitions/diagnostic"
+      }
+    },
+    "outputs": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/definitions/output_file"
+      }
+    }
+  }
+}

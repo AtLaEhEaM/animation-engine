@@ -1,0 +1,119 @@
+{
+  "schema_version": "1.0",
+  "kind": "project",
+  "id": "pointer_demo",
+  "title": "A pointer and its heap block",
+  "description": "Twelve-second format sample. Uses placeholder art and silent stand-in audio.",
+  "seed": 421337,
+  "canvas": {
+    "width": 1920,
+    "height": 1080,
+    "fps": {
+      "num": 30,
+      "den": 1
+    },
+    "background": "#10151C"
+  },
+  "stages": [
+    {
+      "id": "studio",
+      "environment": "technical_studio"
+    },
+    {
+      "id": "concept",
+      "environment": "concept_stage"
+    }
+  ],
+  "assets": [],
+  "objects": [
+    {
+      "id": "balthazar",
+      "type": "character",
+      "character": "balthazar",
+      "stages": [
+        "studio"
+      ],
+      "layer": "characters_front",
+      "facing": "right",
+      "expression": "neutral",
+      "transform": {
+        "mark": "left_offscreen"
+      }
+    },
+    {
+      "id": "octopus",
+      "type": "character",
+      "character": "octopus",
+      "stages": [
+        "studio"
+      ],
+      "layer": "characters_front",
+      "facing": "left",
+      "expression": "neutral",
+      "mood": "green",
+      "transform": {
+        "mark": "right_default"
+      }
+    },
+    {
+      "id": "code",
+      "type": "component",
+      "component": "code.window",
+      "parent": "main_monitor#screen",
+      "transform": {
+        "position": [
+          800,
+          450
+        ]
+      },
+      "props": {
+        "language": "cpp",
+        "title": "main.cpp",
+        "source": "int main() {\n    int* p = new int(42);\n    std::cout << *p;\n    delete p;\n}",
+        "width": 1480,
+        "font_size": 56
+      }
+    },
+    {
+      "id": "memory_diagram",
+      "type": "component",
+      "component": "memory.stack_heap",
+      "stages": [
+        "concept"
+      ],
+      "layer": "characters_back",
+      "transform": {
+        "position": [
+          960,
+          540
+        ]
+      },
+      "props": {
+        "width": 1400,
+        "height": 760,
+        "stack_frames": [
+          {
+            "id": "main",
+            "label": "main()"
+          }
+        ]
+      }
+    }
+  ],
+  "audio_mix": {
+    "sample_rate": 48000,
+    "loudness_lufs": -14,
+    "true_peak_db": -1,
+    "duck_db": -14,
+    "duck_attack_ms": 120,
+    "duck_release_ms": 400,
+    "event_sounds": {}
+  },
+  "timeline": "timeline/timeline.json",
+  "export": {
+    "profile": "preview",
+    "min_duration_ms": 1000,
+    "max_duration_ms": 60000,
+    "subtitles": true
+  }
+}
