@@ -38,7 +38,7 @@ jobs:
         run: |
           for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
           cmake --preset windows || exit /b 1
-          cmake --build --preset windows || exit /b 1
+          cmake --build --preset windows -- -k 0 || exit /b 1
       - run: ctest --preset windows
       - name: Show frame hashes
         run: build/windows/engine/engine_tests.exe "frames match the approved images"
