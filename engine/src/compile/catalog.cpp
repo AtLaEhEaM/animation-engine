@@ -107,12 +107,12 @@ std::vector<Property> properties(std::string_view type, std::string_view charact
                                  {"rotation", angle, {}, {}, {}},  {"scale", vec2, {}, {}, {}},        {"opacity", number, 0.0, 1.0, {}},
                                  {"visible", boolean, {}, {}, {}}};
     const auto add = [&](std::vector<Property> more) { all.insert(all.end(), more.begin(), more.end()); };
-    if (type == "sprite") add({{"tint", color, {}, {}, {}}, {"frame", number, 0.0, {}, {}}});
+    if (type == "sprite") add({{"tint", color, {}, {}, {}}, {"frame", number, 0.0, {}, {}, 0, true}});
     if (type == "shape")
         add({{"fill", color, {}, {}, {}},
              {"stroke", color, {}, {}, {}},
              {"stroke_width", number, 0.0, 200.0, {}},
-             {"size", vec2, {}, {}, {}},
+             {"size", vec2, 0.0, {}, {}},
              {"corner_radius", number, 0.0, 2000.0, {}},
              {"points", points, {}, {}, {}},
              {"trim_start", number, 0.0, 1.0, {}},
@@ -136,6 +136,19 @@ std::vector<Property> properties(std::string_view type, std::string_view charact
             }
         }
     }
+    return all;
+}
+
+std::vector<Property> properties_of(const Json& object) {
+    const auto type = object["type"].get<std::string>();
+    std::vector<Property> all = properties(type, type == "character" ? object["character"].get<std::string>() : "");
+    if (type != "shape") return all;
+    const auto kind = object["shape"].get<std::string>();
+    const bool open = kind == "line" || kind == "polyline";
+    std::erase_if(all, [&](const Property& property) {
+        return (property.path == "size" && kind != "rect" && kind != "ellipse") || (property.path == "corner_radius" && kind != "rect") ||
+               (property.path == "points" && !open) || (property.path == "fill" && kind == "line");
+    });
     return all;
 }
 

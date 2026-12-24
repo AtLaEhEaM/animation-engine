@@ -13,6 +13,28 @@ double measure(const BLFont& font, const std::string& text) {
     return metrics.advance.x;
 }
 
+namespace {
+// In UTF-8, every byte but the first of a character looks like 10xxxxxx.
+bool starts_character(char c) { return (static_cast<unsigned char>(c) & 0xC0u) != 0x80u; }
+}  // namespace
+
+std::size_t shown_characters(const TextLayout& layout, double reveal) {
+    std::size_t count = 0;
+    for (const TextLine& line : layout.lines) count += static_cast<std::size_t>(std::count_if(line.text.begin(), line.text.end(), starts_character));
+    // The small addition keeps 0.3 of 10 characters at 3 despite rounding.
+    return static_cast<std::size_t>(std::clamp(reveal, 0.0, 1.0) * static_cast<double>(count) + 1.0e-9);
+}
+
+std::size_t bytes_of_characters(const std::string& line, std::size_t& left) {
+    std::size_t at = 0;
+    for (; at < line.size(); ++at) {
+        if (!starts_character(line[at])) continue;
+        if (left == 0) break;
+        --left;
+    }
+    return at;
+}
+
 TextLayout lay_out(const BLFont& font, const TextData& text) {
     TextLayout out;
     const auto add_line = [&](std::string line) {

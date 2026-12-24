@@ -43,6 +43,11 @@ int exit_code_for(const Diagnostics& diagnostics) {
     return all("E_IO") ? Exit::file_error : all("E_PATH_FORBIDDEN") ? Exit::not_permitted : Exit::invalid;
 }
 
+struct CheckedProject {
+    Library library;
+    ValidProject valid;
+};
+
 struct OpenedProject {
     Library library;
     ValidProject valid;
@@ -50,8 +55,8 @@ struct OpenedProject {
     std::shared_ptr<const Resources> resources;
 };
 
-// Loads, validates and compiles a project, and loads its fonts and images.
-std::optional<OpenedProject> open(const Session& session, const std::string& folder_name, Outcome& outcome) {
+// Loads and validates a project.
+std::optional<CheckedProject> check(const Session& session, const std::string& folder_name, Outcome& outcome) {
     const fs::path folder = path_from_utf8(folder_name);
     std::error_code error;
     if (!fs::is_directory(folder, error)) {
@@ -70,13 +75,21 @@ std::optional<OpenedProject> open(const Session& session, const std::string& fol
         return std::nullopt;
     }
     outcome.project_id = valid->files.project.value()["id"].get<std::string>();
-    auto compiled = compile_project(*valid, *library);
-    auto resources = Resources::load(*compiled, valid->files.project, outcome.diagnostics);
+    return CheckedProject{std::move(*library), std::move(*valid)};
+}
+
+// The same, then compiles the project and loads its fonts and images.
+std::optional<OpenedProject> open(const Session& session, const std::string& folder_name, Outcome& outcome) {
+    auto checked = check(session, folder_name, outcome);
+    if (!checked) return std::nullopt;
+    auto& [library, valid] = *checked;
+    auto compiled = compile_project(valid, library);
+    auto resources = Resources::load(*compiled, valid, outcome.diagnostics);
     if (!resources) {
         outcome.exit_code = exit_code_for(outcome.diagnostics);
         return std::nullopt;
     }
-    return OpenedProject{std::move(*library), std::move(*valid), std::move(compiled), std::move(resources)};
+    return OpenedProject{std::move(library), std::move(valid), std::move(compiled), std::move(resources)};
 }
 
 Outcome info(const Session& session, const Json&) {
@@ -122,6 +135,67 @@ Outcome validate(const Session& session, const Json& params) {
     return out;
 }
 
+// Every time in the timeline as plain milliseconds, with references followed and presets taken apart.
+Outcome resolve(const Session& session, const Json& params) {
+    Outcome out;
+    const auto checked = check(session, params["project"].get<std::string>(), out);
+    if (!checked) return out;
+    const ValidProject& valid = checked->valid;
+    const Json& project = valid.files.project.value();
+    const Json& timeline = valid.files.timeline.value();
+    const auto whole = [](const Json& number) { return static_cast<std::int64_t>(number.get<double>()); };
+    const std::int64_t duration = whole(timeline["duration_ms"]);
+    const FrameRate fps{whole(project["canvas"]["fps"]["num"]), whole(project["canvas"]["fps"]["den"])};
+    const auto span = [&](const Json& item) {
+        const auto id = item["id"].get<std::string>();
+        const std::int64_t start = valid.start_ms.at(id);
+        return Json{{"id", id}, {"start_ms", start}, {"end_ms", start + valid.length_ms.at(id)}};
+    };
+
+    out.data = {{"duration_ms", duration}, {"frames", frame_count(duration, fps)}, {"fps", project["canvas"]["fps"]}, {"chunks", timeline["chunks"]}};
+    out.data["shots"] = Json::array();
+    const Json& shots = timeline["shots"];
+    for (std::size_t i = 0; i < shots.size(); ++i) {
+        const std::int64_t end = i + 1 < shots.size() ? valid.start_ms.at(shots[i + 1]["id"].get<std::string>()) : duration;
+        out.data["shots"].push_back({{"id", shots[i]["id"]}, {"stage", shots[i]["stage"]}, {"preset", shots[i]["preset"]},
+                                     {"start_ms", valid.start_ms.at(shots[i]["id"].get<std::string>())}, {"end_ms", end}});
+    }
+
+    out.data["clips"] = Json::array();
+    for (const Json& clip : timeline["clips"]) {
+        Json item = span(clip);
+        for (const char* field : {"type", "target", "property", "action", "preset", "effect"})
+            if (clip.contains(field)) item[field] = clip[field];
+        if (clip["type"] == "preset") {
+            item["parts"] = Json::array();
+            for (const PrimitiveClip& part : valid.clips)
+                if (part.clip_id == item["id"].get_ref<const std::string&>()) item["parts"].push_back({{"id", part.id}, {"property", part.property}, {"start_ms", part.start_ms}, {"end_ms", part.end_ms}});
+        }
+        out.data["clips"].push_back(std::move(item));
+    }
+    const auto by_start = [](const Json& a, const Json& b) { return a["start_ms"].get<std::int64_t>() < b["start_ms"].get<std::int64_t>(); };
+    std::stable_sort(out.data["clips"].begin(), out.data["clips"].end(), by_start);
+
+    out.data["audio"] = Json::object();
+    for (const char* kind : {"dialogue", "sfx", "music"}) {
+        Json& list = out.data["audio"][kind] = Json::array();
+        for (const Json& item : timeline["audio"][kind]) {
+            list.push_back(span(item));
+            if (!item.contains("duration_ms")) list.back().erase("end_ms");  // A sound effect lasts as long as its file.
+        }
+        std::stable_sort(list.begin(), list.end(), by_start);
+    }
+
+    const Json& sounds = project["audio_mix"]["event_sounds"];
+    out.data["events"] = Json::array();
+    for (const Event& event : valid.events) {
+        Json item = {{"name", event.name}, {"time_ms", event.time_ms}, {"clip_id", event.clip_id}};
+        if (sounds.contains(event.name)) item["sound"] = sounds[event.name];
+        out.data["events"].push_back(std::move(item));
+    }
+    return out;
+}
+
 Outcome preview(const Session& session, const Json& params) {
     Outcome out;
     const auto profile_name = params["profile"].get<std::string>();
@@ -158,7 +232,7 @@ Outcome preview(const Session& session, const Json& params) {
                 {"stage", project.stages[shot.stage].id},
                 {"frame_hash", frame_hash(image)},
                 {"placeholders", project.placeholders},
-                {"clips_applied", false}};
+                {"clips_not_drawn", project.clips_not_drawn}};
     out.outputs.push_back({{"kind", "frame"}, {"path", path_to_utf8(relative)}, {"bytes", png.size()}, {"sha256", sha256_hex(png)}});
     return out;
 }
@@ -209,6 +283,7 @@ const std::vector<Operation>& operations() {
     static const std::vector<Operation> all = {
         {"engine.info", "animator info", Access::read, "Shows the engine's version, folders, environments and operations.", info},
         {"project.validate", "animator project validate <dir>", Access::read, "Checks a project and reports every problem found, with file, line and a suggestion.", validate},
+        {"timeline.resolve", "animator timeline resolve <dir>", Access::read, "Lists the final time of every shot, clip, audio item and event in milliseconds.", resolve},
         {"scene.preview", "animator scene preview <dir> --at <ms>", Access::render, "Draws one moment of a project as a PNG.", preview}};
     return all;
 }

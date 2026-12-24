@@ -83,22 +83,86 @@ BLPath outline(const ShapeData& shape) {
     return path;
 }
 
+// The path as short straight lines, cut to the part between two fractions of its total length.
+BLPath trimmed(const BLPath& path, double from, double to) {
+    constexpr int kSteps = 48;  // Per curve. Joins are round, so the corners do not show.
+    std::vector<std::vector<BLPoint>> figures;
+    const std::uint8_t* commands = path.command_data();
+    const BLPoint* v = path.vertex_data();
+    const auto curve = [&](const BLPoint& a, const BLPoint& b, const BLPoint& c, const BLPoint& d) {
+        for (int step = 1; step <= kSteps; ++step) {
+            const double t = static_cast<double>(step) / kSteps;
+            const double s = 1.0 - t;
+            const double w[] = {s * s * s, 3.0 * s * s * t, 3.0 * s * t * t, t * t * t};
+            figures.back().emplace_back(w[0] * a.x + w[1] * b.x + w[2] * c.x + w[3] * d.x, w[0] * a.y + w[1] * b.y + w[2] * c.y + w[3] * d.y);
+        }
+    };
+    for (std::size_t i = 0; i < path.size(); ++i) {
+        if (commands[i] == BL_PATH_CMD_MOVE) {
+            figures.push_back({v[i]});
+        } else if (commands[i] == BL_PATH_CMD_CLOSE) {
+            figures.back().push_back(BLPoint(figures.back().front()));
+        } else if (commands[i] == BL_PATH_CMD_ON) {
+            figures.back().push_back(v[i]);
+        } else if (commands[i] == BL_PATH_CMD_QUAD) {
+            const BLPoint start = figures.back().back();
+            const BLPoint& handle = v[i];
+            const BLPoint& end = v[i + 1];
+            curve(start, BLPoint((start.x + 2.0 * handle.x) / 3.0, (start.y + 2.0 * handle.y) / 3.0), BLPoint((end.x + 2.0 * handle.x) / 3.0, (end.y + 2.0 * handle.y) / 3.0), end);
+            i += 1;
+        } else if (commands[i] == BL_PATH_CMD_CUBIC) {
+            const BLPoint start = figures.back().back();
+            curve(start, v[i], v[i + 1], v[i + 2]);
+            i += 2;
+        }
+    }
+
+    const auto length = [](const BLPoint& a, const BLPoint& b) { return std::sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y)); };
+    double total = 0.0;
+    for (const auto& figure : figures)
+        for (std::size_t i = 1; i < figure.size(); ++i) total += length(figure[i - 1], figure[i]);
+    const double first = from * total;
+    const double last = to * total;
+    BLPath out;
+    double walked = 0.0;
+    for (const auto& figure : figures) {
+        bool drawing = false;
+        for (std::size_t i = 1; i < figure.size(); ++i) {
+            const double step = length(figure[i - 1], figure[i]);
+            const double begin = std::max(first - walked, 0.0);
+            const double end = std::min(last - walked, step);
+            walked += step;
+            if (!(step > 0.0) || begin >= end) continue;
+            const auto along = [&](double distance) {
+                const double t = distance / step;
+                return BLPoint(figure[i - 1].x + (figure[i].x - figure[i - 1].x) * t, figure[i - 1].y + (figure[i].y - figure[i - 1].y) * t);
+            };
+            if (!drawing) out.move_to(along(begin));
+            out.line_to(along(end));
+            drawing = true;
+        }
+    }
+    return out;
+}
+
 class Painter {
 public:
-    Painter(const Resources& resources, int width, int height) : resources_(resources), width_(width), height_(height) {}
+    Painter(const Resources& resources, int width, int height, Ticks time) : resources_(resources), width_(width), height_(height), time_(time) {}
 
     void draw_node(BLContext& ctx, const Stage& stage, const Node& node, const BLMatrix2D& parent) const {
-        const Transform& t = node.transform;
+        const NodeState state = node.at(time_);
+        const Transform& t = state.transform;
+        const NodeContent& content = state.changed ? *state.changed : node.content;
         if (!t.visible || t.opacity <= 0.0) return;
         const BLMatrix2D matrix = place(t, parent);
         if (!(std::fabs(matrix.determinant()) > 1.0e-12)) return;  // Squashed flat.
 
-        if (t.opacity >= 1.0) return draw_parts(ctx, stage, node, matrix);
+        if (t.opacity >= 1.0) return draw_parts(ctx, stage, node, content, matrix);
         // Draw at full strength on the side, then blend once, so overlapping parts do not show through.
         BLImage image(width_, height_, BL_FORMAT_PRGB32);
         BLContext side(image);
         side.clear_all();
-        draw_parts(side, stage, node, matrix);
+        draw_parts(side, stage, node, content, matrix);
         side.end();
         ctx.save();
         ctx.reset_transform();
@@ -108,15 +172,30 @@ public:
     }
 
 private:
-    void draw_parts(BLContext& ctx, const Stage& stage, const Node& node, const BLMatrix2D& matrix) const {
+    void draw_parts(BLContext& ctx, const Stage& stage, const Node& node, const NodeContent& content, const BLMatrix2D& matrix) const {
         const auto first_in_front = std::find_if(node.children.begin(), node.children.end(), [&](std::size_t child) { return stage.nodes[child].z >= 0; });
-        const auto* box = std::get_if<EnvironmentBox>(&node.content);
+        const auto* box = std::get_if<EnvironmentBox>(&content);
         if (box && box->screen.x > 0.0) {
-            draw_content(ctx, node, matrix);
+            draw_content(ctx, content, matrix);
             if (node.children.empty()) return;
             // The slot has its own coordinates, from its top left corner, and clips what is on it.
             BLMatrix2D slot(box->size.x / box->screen.x, 0.0, 0.0, box->size.y / box->screen.y, -box->size.x / 2.0, -box->size.y / 2.0);
             slot.post_transform(matrix);
+            if (slot.m01 != 0.0 || slot.m10 != 0.0) {
+                // Blend2D clips only to upright rectangles. Draw a turned screen on the side, then fill its outline with it.
+                BLImage image(width_, height_, BL_FORMAT_PRGB32);
+                BLContext side(image);
+                side.clear_all();
+                for (const std::size_t child : node.children) draw_node(side, stage, stage.nodes[child], slot);
+                side.end();
+                BLPoint corners[] = {{0.0, 0.0}, {box->screen.x, 0.0}, {box->screen.x, box->screen.y}, {0.0, box->screen.y}};
+                for (BLPoint& corner : corners) corner = slot.map_point(corner);
+                ctx.save();
+                ctx.reset_transform();
+                ctx.fill_polygon(corners, 4, BLPattern(image));
+                ctx.restore();
+                return;
+            }
             ctx.save();
             ctx.set_transform(slot);
             ctx.clip_to_rect(BLRect(0.0, 0.0, box->screen.x, box->screen.y));
@@ -125,11 +204,11 @@ private:
             return;
         }
         for (auto child = node.children.begin(); child != first_in_front; ++child) draw_node(ctx, stage, stage.nodes[*child], matrix);
-        draw_content(ctx, node, matrix);
+        draw_content(ctx, content, matrix);
         for (auto child = first_in_front; child != node.children.end(); ++child) draw_node(ctx, stage, stage.nodes[*child], matrix);
     }
 
-    void draw_content(BLContext& ctx, const Node& node, const BLMatrix2D& matrix) const {
+    void draw_content(BLContext& ctx, const NodeContent& content, const BLMatrix2D& matrix) const {
         ctx.save();
         ctx.set_transform(matrix);
         std::visit(Overload{[](const Group&) {},
@@ -138,7 +217,7 @@ private:
                             [&](const SpriteData& sprite) { draw_sprite(ctx, sprite, matrix); },
                             [&](const EnvironmentBox& box) { draw_box(ctx, box, matrix); },
                             [&](const Placeholder& stand_in) { draw_placeholder(ctx, stand_in); }},
-                   node.content);
+                   content);
         ctx.restore();
     }
 
@@ -150,7 +229,8 @@ private:
             ctx.set_stroke_width(shape.stroke_width);
             ctx.set_stroke_caps(BL_STROKE_CAP_ROUND);
             ctx.set_stroke_join(BL_STROKE_JOIN_ROUND);
-            ctx.stroke_path(path, BLRgba32(shape.stroke->argb));
+            const bool whole = shape.trim_start <= 0.0 && shape.trim_end >= 1.0;
+            ctx.stroke_path(whole ? path : trimmed(path, shape.trim_start, shape.trim_end), BLRgba32(shape.stroke->argb));
         }
     }
 
@@ -161,10 +241,12 @@ private:
         const BLFontMetrics& metrics = font.metrics();
         // The block is centred on the position. Within a line, ascent and descent are centred.
         double y = -layout.height / 2.0 + (text.line_height + metrics.ascent - metrics.descent) / 2.0;
+        std::size_t left = shown_characters(layout, text.reveal);
         for (const TextLine& line : layout.lines) {
+            const std::size_t bytes = bytes_of_characters(line.text, left);
             const double spare = layout.width - line.width;
             const double x = -layout.width / 2.0 + (text.align == TextData::Align::left ? 0.0 : text.align == TextData::Align::right ? spare : spare / 2.0);
-            if (!line.text.empty()) ctx.fill_utf8_text(BLPoint(x, y), font, line.text.data(), line.text.size(), BLRgba32(text.color.argb));
+            if (bytes > 0) ctx.fill_utf8_text(BLPoint(x, y), font, line.text.data(), bytes, BLRgba32(text.color.argb));
             y += text.line_height;
         }
     }
@@ -247,12 +329,14 @@ private:
     const Resources& resources_;
     int width_;
     int height_;
+    Ticks time_;
 };
 
 }  // namespace
 
 BLImage Renderer::render(std::int64_t frame, int width, int height) const {
-    const Shot& shot = project_->shot_at(frame_time(frame, project_->fps));
+    const Ticks time = frame_time(frame, project_->fps);
+    const Shot& shot = project_->shot_at(time);
     const Stage& stage = project_->stages[shot.stage];
 
     BLImage image(width, height, BL_FORMAT_XRGB32);
@@ -268,7 +352,7 @@ BLImage Renderer::render(std::int64_t frame, int width, int height) const {
     BLMatrix2D world(zoom, 0.0, 0.0, zoom, project_->width / 2.0 - shot.camera.center.x * zoom, project_->height / 2.0 - shot.camera.center.y * zoom);
     world.post_transform(screen);
 
-    const Painter painter(*resources_, width, height);
+    const Painter painter(*resources_, width, height, time);
     for (const Layer& layer : stage.layers)
         for (const std::size_t node : layer.nodes) painter.draw_node(ctx, stage, stage.nodes[node], layer.screen_space ? screen : world);
     if (ctx.end() != BL_SUCCESS) throw std::runtime_error("The frame could not be drawn.");

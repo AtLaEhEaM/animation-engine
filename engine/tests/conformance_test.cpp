@@ -20,7 +20,7 @@ void apply(Json& document, const Json& edit) {
 }  // namespace
 
 TEST_CASE("the sample projects are valid") {
-    for (const char* name : {"pointer_demo", "studio_frame"}) {
+    for (const char* name : {"pointer_demo", "studio_frame", "sprite_movement"}) {
         Diagnostics diagnostics;
         const auto valid = validate_project(kRoot / "examples" / name, library(), diagnostics);
         INFO(name << ": " << (diagnostics.ok() ? "" : diagnostics.errors().front().to_json().dump()));
@@ -55,7 +55,7 @@ TEST_CASE("cases only the engine checks give their code") {
         for (const Json& edit : test["edits"]) apply(edit["file"] == "project.json" ? project : timeline, edit);
         Diagnostics diagnostics;
         if (const auto valid = check(project, timeline, folder, diagnostics))
-            Resources::load(*compile_project(*valid, library()), valid->files.project, diagnostics);
+            Resources::load(*compile_project(*valid, library()), *valid, diagnostics);
         INFO(test["name"].get<std::string>());
         for (const Diagnostic& error : diagnostics.errors()) UNSCOPED_INFO(error.to_json().dump());
         CHECK(error_codes(diagnostics) == std::set<std::string>{test["expect"].get<std::string>()});

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <set>
 
 namespace ae {
 namespace {
@@ -53,7 +54,7 @@ BLImage half_size(const BLImage& image) {
     return out;
 }
 
-std::shared_ptr<const Resources> Resources::load(const CompiledProject& project, const JsonDoc& source, Diagnostics& diagnostics) {
+std::shared_ptr<const Resources> Resources::load(const CompiledProject& project, const ValidProject& valid, Diagnostics& diagnostics) {
     auto out = std::make_shared<Resources>();
     const auto fail = [&](const char* code, const std::string& message) { diagnostics.add(code, message); };
 
@@ -98,10 +99,9 @@ std::shared_ptr<const Resources> Resources::load(const CompiledProject& project,
         out->images_.emplace(id, std::move(levels));
     }
 
-    const Json& objects = source.value()["objects"];
-    for (std::size_t i = 0; i < objects.size(); ++i) {
-        if (objects[i]["type"] != "text") continue;
-        const auto id = objects[i]["id"].get<std::string>();
+    // Every text an object shows at any time must be in its font.
+    const auto check_glyphs = [&](const std::string& id, const std::string& shown, const JsonDoc& doc, const std::string& at) {
+        std::set<std::uint32_t> missing;
         for (const Stage& stage : project.stages)
             for (const Node& node : stage.nodes) {
                 const auto* text = node.id == id ? std::get_if<TextData>(&node.content) : nullptr;
@@ -109,12 +109,20 @@ std::shared_ptr<const Resources> Resources::load(const CompiledProject& project,
                 if (face == out->fonts_.end()) continue;
                 BLBitSet coverage;
                 face->second.get_character_coverage(&coverage);
-                for (const std::uint32_t code_point : code_points(text->text)) {
-                    if (code_point == '\n' || code_point == '\r' || code_point == '\t' || coverage.has_bit(code_point)) continue;
-                    diagnostics.add(source.at("/objects/" + std::to_string(i) + "/text", "E_GLYPH_MISSING",
-                                              "The font of this text has no glyph for " + code_point_name(code_point) + "."));
-                }
+                for (const std::uint32_t code_point : code_points(shown))
+                    if (code_point != '\n' && code_point != '\r' && code_point != '\t' && !coverage.has_bit(code_point)) missing.insert(code_point);
             }
+        for (const std::uint32_t code_point : missing)
+            diagnostics.add(doc.at(at, "E_GLYPH_MISSING", "The font of this text has no glyph for " + code_point_name(code_point) + "."));
+    };
+    const Json& objects = valid.files.project.value()["objects"];
+    for (std::size_t i = 0; i < objects.size(); ++i)
+        if (objects[i]["type"] == "text")
+            check_glyphs(objects[i]["id"].get<std::string>(), objects[i]["text"].get<std::string>(), valid.files.project, "/objects/" + std::to_string(i) + "/text");
+    for (const PrimitiveClip& clip : valid.clips) {
+        if (clip.property != "text") continue;
+        for (const PrimitiveClip::Key& key : clip.keys)
+            if (key.value && key.value->is_string()) check_glyphs(clip.target, key.value->get<std::string>(), valid.files.timeline, clip.pointer);
     }
     return diagnostics.ok() ? out : nullptr;
 }

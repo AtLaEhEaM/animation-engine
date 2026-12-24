@@ -1,5 +1,5 @@
 // The compiled form of a project: plain, sorted, immutable data that any number of threads may read.
-// Phase 1 holds the objects' own values. Phase 2 adds the clips that change them.
+// Nodes hold their objects' own values and the tracks that change them.
 #pragma once
 
 #include <map>
@@ -8,22 +8,12 @@
 #include <variant>
 #include <vector>
 
+#include "compile/animation.h"
 #include "compile/project.h"
 #include "compile/svg_path.h"
 #include "core/time.h"
 
 namespace ae {
-
-struct Vec2 {
-    double x = 0.0;
-    double y = 0.0;
-};
-
-struct Color {
-    std::uint32_t argb = 0xFF000000u;
-};
-// Accepts #RRGGBB and #RRGGBBAA. The text must already be valid.
-Color parse_color(const std::string& text);
 
 struct Transform {
     Vec2 position;
@@ -43,6 +33,8 @@ struct ShapeData {
     std::optional<Color> fill;
     std::optional<Color> stroke;
     double stroke_width = 0.0;
+    double trim_start = 0.0;  // The part of the outline that is stroked, as fractions of its length.
+    double trim_end = 1.0;
 };
 
 struct TextData {
@@ -54,11 +46,13 @@ struct TextData {
     Color color;
     Align align = Align::center;
     double max_width = 0.0;  // 0 means no wrapping.
+    double reveal = 1.0;     // Fraction of the characters shown.
 };
 
 struct SpriteData {
     std::string asset;
     int frame = 0;
+    int frames = 1;
     int columns = 1;
     int rows = 1;
     Vec2 pivot;          // Artwork pixels.
@@ -85,12 +79,29 @@ struct Placeholder {
 
 struct Group {};
 
+using NodeContent = std::variant<Group, ShapeData, TextData, SpriteData, EnvironmentBox, Placeholder>;
+
+struct Binding;  // How a property is read and written, see tracks.cpp.
+struct NodeTrack {
+    const Binding* binding = nullptr;
+    Track track;
+};
+
+// A node at one moment.
+struct NodeState {
+    Transform transform;
+    std::optional<NodeContent> changed;  // Set only if a track has changed the content.
+};
+
 struct Node {
     std::string id;
     int z = 0;
     Transform transform;
-    std::variant<Group, ShapeData, TextData, SpriteData, EnvironmentBox, Placeholder> content;
+    NodeContent content;
     std::vector<std::size_t> children;  // Sorted by z, then ID. Negative z draws behind this node.
+    std::vector<NodeTrack> tracks;
+
+    NodeState at(Ticks time) const;
 };
 
 struct Layer {
@@ -140,6 +151,7 @@ struct CompiledProject {
     std::map<std::string, std::string> fonts;      // Theme font ID to file, relative to the assets folder.
     fs::path assets_folder;
     std::vector<std::string> placeholders;         // IDs of objects drawn as stand-ins.
+    std::vector<std::string> clips_not_drawn;      // Clips that need a later phase, in file order.
 
     const Shot& shot_at(Ticks time) const;
 };

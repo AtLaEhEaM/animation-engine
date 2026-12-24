@@ -77,7 +77,7 @@ TEST_CASE("damaged values never crash validation or drawing") {
         const auto compiled = compile_project(*valid, library());
         // Loading fonts takes most of the time, so only some rounds draw.
         if (round % 8 != 0) continue;
-        const auto resources = Resources::load(*compiled, valid->files.project, diagnostics);
+        const auto resources = Resources::load(*compiled, *valid, diagnostics);
         if (!resources) continue;
         const Renderer renderer(compiled, resources);
         for (const Shot& shot : compiled->shots) renderer.render(frame_at(shot.start / kTicksPerMs, compiled->fps), 192, 108);

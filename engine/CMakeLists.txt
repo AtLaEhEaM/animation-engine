@@ -31,11 +31,11 @@ endif()
 
 find_package(Threads REQUIRED)
 
-add_library(ae_core STATIC src/core/diagnostics.cpp src/core/files.cpp src/core/hash.cpp src/core/json_doc.cpp src/core/math.cpp src/core/schema.cpp)
+add_library(ae_core STATIC src/core/diagnostics.cpp src/core/easing.cpp src/core/files.cpp src/core/hash.cpp src/core/json_doc.cpp src/core/math.cpp src/core/schema.cpp)
 target_include_directories(ae_core SYSTEM PRIVATE "${xxhash_SOURCE_DIR}")
 target_link_libraries(ae_core PUBLIC ae_options nlohmann_json::nlohmann_json)
 
-add_library(ae_compile STATIC src/compile/catalog.cpp src/compile/library.cpp src/compile/project.cpp src/compile/scene.cpp src/compile/svg_path.cpp
+add_library(ae_compile STATIC src/compile/animation.cpp src/compile/catalog.cpp src/compile/library.cpp src/compile/project.cpp src/compile/scene.cpp src/compile/svg_path.cpp src/compile/tracks.cpp
   "${generated}/embedded_schemas.cpp")
 target_link_libraries(ae_compile PUBLIC ae_core)
 
@@ -54,7 +54,7 @@ if(CMAKE_BUILD_TYPE STREQUAL "Release")
   set_target_properties(animator PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/bin")
 endif()
 
-add_executable(engine_tests tests/conformance_test.cpp tests/core_test.cpp tests/fuzz_test.cpp tests/golden_test.cpp tests/scene_test.cpp tests/schema_test.cpp)
+add_executable(engine_tests tests/animation_test.cpp tests/conformance_test.cpp tests/core_test.cpp tests/fuzz_test.cpp tests/golden_test.cpp tests/scene_test.cpp tests/schema_test.cpp)
 target_compile_definitions(engine_tests PRIVATE AE_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 target_link_libraries(engine_tests PRIVATE ae_registry Catch2::Catch2WithMain)
 

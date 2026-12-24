@@ -84,7 +84,7 @@ TEST_CASE("frames match the approved images") {
 }
 
 TEST_CASE("thread count and frame order do not change a pixel") {
-    for (const char* name : {"studio_frame", "pointer_demo"}) {
+    for (const char* name : {"studio_frame", "pointer_demo", "sprite_movement"}) {
         const Renderer renderer = open_example(name);
         std::vector<std::int64_t> frames;
         for (std::int64_t frame = 0; frame < renderer.project().frames; frame += 11) frames.push_back(frame);

@@ -1,7 +1,9 @@
 #include "compile/scene.h"
 
 #include <algorithm>
-#include <charconv>
+#include <set>
+
+#include "compile/tracks.h"
 
 namespace ae {
 namespace {
@@ -61,6 +63,7 @@ SpriteData sprite_data(const Json& object, const Json& asset) {
     out.asset = object["asset"].get<std::string>();
     out.frame = object.contains("frame") ? small_int(object["frame"]) : 0;
     if (asset.contains("frames")) {
+        out.frames = small_int(asset["frames"]["count"]);
         out.columns = small_int(asset["frames"]["columns"]);
         out.rows = small_int(asset["frames"]["rows"]);
     }
@@ -99,8 +102,8 @@ Transform transform_of(const Json& object, const Json& environment) {
 
 class StageBuilder {
 public:
-    StageBuilder(const Json& project, const Json& environment, const Library& library, CompiledProject& out)
-        : project_(project), environment_(environment), library_(library), out_(out) {}
+    StageBuilder(const ValidProject& valid, const Json& environment, const Library& library, CompiledProject& out, std::set<std::string>& used)
+        : valid_(valid), project_(valid.files.project.value()), environment_(environment), library_(library), out_(out), used_(used) {}
 
     Stage build(const std::string& id) {
         stage_.id = id;
@@ -165,6 +168,7 @@ private:
         node.z = small_int(box["z"]);
         node.transform.position = {area["x"].get<double>() + content.size.x / 2.0, area["y"].get<double>() + content.size.y / 2.0};
         node.content = content;
+        add_tracks(node, catalog::properties("group", ""), valid_.clips, used_);
         const std::size_t index = stage_.nodes.size();
         const std::string slot = node.id + "#screen";
         stage_.nodes.push_back(std::move(node));
@@ -189,6 +193,7 @@ private:
             node.content = placeholder(object);
             out_.placeholders.push_back(node.id);
         }
+        add_tracks(node, catalog::properties_of(object), valid_.clips, used_);
         const std::size_t index = stage_.nodes.size();
         const std::string id = node.id;
         stage_.nodes.push_back(std::move(node));
@@ -196,10 +201,12 @@ private:
         return index;
     }
 
+    const ValidProject& valid_;
     const Json& project_;
     const Json& environment_;
     const Library& library_;
     CompiledProject& out_;
+    std::set<std::string>& used_;
     Stage stage_;
 };
 
@@ -218,13 +225,6 @@ Vec2 find_subject(const Json& project, const std::string& ref, const Json& envir
 }
 
 }  // namespace
-
-Color parse_color(const std::string& text) {
-    std::uint32_t value = 0;
-    std::from_chars(text.data() + 1, text.data() + text.size(), value, 16);
-    if (text.size() == 9) return {(value >> 8) | (value << 24)};
-    return {0xFF000000u | value};
-}
 
 Camera keep_inside(Camera camera, const Bounds& bounds, double view_width, double view_height) {
     camera.zoom = std::max({camera.zoom, view_width / bounds.width, view_height / bounds.height});
@@ -256,14 +256,23 @@ std::shared_ptr<const CompiledProject> compile_project(const ValidProject& valid
     out->fonts.emplace("inter_semibold", library.theme()["fonts"].value("inter_semibold", "fonts/Inter-SemiBold.ttf"));
 
     std::map<std::string, std::size_t> stage_index;
+    std::set<std::string> used;  // IDs of the primitive clips some node has a track for.
     for (const Json& stage : project["stages"]) {
         const auto id = stage["id"].get<std::string>();
         const Json& environment = library.environments().at(stage["environment"].get<std::string>());
         stage_index[id] = out->stages.size();
-        out->stages.push_back(StageBuilder(project, environment, library, *out).build(id));
+        out->stages.push_back(StageBuilder(valid, environment, library, *out, used).build(id));
     }
     std::sort(out->placeholders.begin(), out->placeholders.end());
     out->placeholders.erase(std::unique(out->placeholders.begin(), out->placeholders.end()), out->placeholders.end());
+
+    std::set<std::string> drawn;
+    for (const PrimitiveClip& clip : valid.clips)
+        if (used.contains(clip.id)) drawn.insert(clip.clip_id);
+    for (const PrimitiveClip& clip : valid.clips)
+        if (!used.contains(clip.id)) drawn.erase(clip.clip_id);
+    for (const Json& clip : timeline["clips"])
+        if (!drawn.contains(clip["id"].get<std::string>())) out->clips_not_drawn.push_back(clip["id"].get<std::string>());
 
     for (const Json& shot : timeline["shots"]) {
         Shot each;

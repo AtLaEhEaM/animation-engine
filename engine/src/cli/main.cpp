@@ -74,6 +74,9 @@ int run(int argc, char** argv) {
     CLI::App* project_group = app.add_subcommand("project", "Work with a project folder")->require_subcommand(1);
     CLI::App* validate = project_group->add_subcommand("validate", "Check a project and report every problem");
     validate->add_option("dir", project, "Project folder")->required();
+    CLI::App* timeline_group = app.add_subcommand("timeline", "Work with a project's timeline")->require_subcommand(1);
+    CLI::App* resolve = timeline_group->add_subcommand("resolve", "Print the final time of every shot, clip, audio item and event");
+    resolve->add_option("dir", project, "Project folder")->required();
     CLI::App* scene_group = app.add_subcommand("scene", "Look at scenes")->require_subcommand(1);
     CLI::App* preview = scene_group->add_subcommand("preview", "Draw one moment of a project as a PNG");
     preview->add_option("dir", project, "Project folder")->required();
@@ -114,6 +117,7 @@ int run(int argc, char** argv) {
 
     if (info->parsed()) return finish(run_operation(session, "engine.info", Json::object()), human);
     if (validate->parsed()) return finish(run_operation(session, "project.validate", {{"project", project}}), human);
+    if (resolve->parsed()) return finish(run_operation(session, "timeline.resolve", {{"project", project}}), human);
     if (window) {
         return finish(run_custom(session, "scene.preview", [&](Outcome& outcome) { show_preview_window(session, project, at_ms, outcome); }), human);
     }
