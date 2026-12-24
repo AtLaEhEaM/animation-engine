@@ -100,8 +100,27 @@ struct Node {
     NodeContent content;
     std::vector<std::size_t> children;  // Sorted by z, then ID. Negative z draws behind this node.
     std::vector<NodeTrack> tracks;
+    std::optional<std::size_t> parent;
 
     NodeState at(Ticks time) const;
+};
+
+// An effect clip, with its parameters or their defaults.
+struct Effect {
+    enum class Kind { particles_pop, glow_pulse, spotlight, vignette };
+    Kind kind = Kind::vignette;
+    std::string id;
+    Ticks start = 0;
+    Ticks end = 0;
+    std::uint64_t seed = 0;
+    std::size_t target = 0;  // Index of a node. A vignette does not use it.
+    int count = 24;
+    double pulses = 1.0;
+    double spread = 260.0;
+    double size = 16.0;
+    double radius = 260.0;
+    double strength = 0.6;
+    Color color{0xFF5CC8FFu};
 };
 
 struct Layer {
@@ -123,6 +142,7 @@ struct Stage {
     Bounds bounds;
     std::vector<Layer> layers;  // Sorted by order.
     std::vector<Node> nodes;
+    std::vector<Effect> effects;  // Sorted by start, then ID.
 };
 
 struct Camera {

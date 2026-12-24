@@ -94,8 +94,13 @@ const std::vector<std::string>& camera_actions() {
     return all;
 }
 
-const std::vector<std::string>& effects() {
-    static const std::vector<std::string> all = {"particles_pop", "glow_pulse", "spotlight", "vignette"};
+const std::vector<Effect>& effects() {
+    using enum ValueType;
+    static const std::vector<Effect> all = {
+        {"particles_pop", true, {{"count", number, 1.0, 200.0, {}}, {"spread", number, 1.0, 2000.0, {}}, {"size", number, 1.0, 200.0, {}}, {"color", color, {}, {}, {}}}},
+        {"glow_pulse", true, {{"radius", number, 1.0, 2000.0, {}}, {"strength", number, 0.0, 1.0, {}}, {"pulses", number, 1.0, 100.0, {}}, {"color", color, {}, {}, {}}}},
+        {"spotlight", true, {{"radius", number, 1.0, 2000.0, {}}, {"strength", number, 0.0, 1.0, {}}}},
+        {"vignette", false, {{"strength", number, 0.0, 1.0, {}}}}};
     return all;
 }
 

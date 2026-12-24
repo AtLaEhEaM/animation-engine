@@ -1,6 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
 
+#include "core/hash.h"
 #include "render/text_layout.h"
 #include "support.h"
 
@@ -200,6 +201,35 @@ TEST_CASE("clips that need a later phase are listed, not hidden") {
     const auto moving = validate_project(kRoot / "examples/sprite_movement", library(), diagnostics);
     REQUIRE(moving);
     CHECK(compile_project(*moving, library())->clips_not_drawn.empty());
+}
+
+TEST_CASE("effects check their target and parameters") {
+    const auto effect = [](const char* name, Json more) {
+        Json clip = {{"id", "e"}, {"type", "effect"}, {"effect", name}, {"start_ms", 0}, {"duration_ms", 1000}};
+        clip.update(more);
+        return codes_for({clip});
+    };
+    const std::set<std::string> bad = {"E_PARAMS"};
+    CHECK(effect("vignette", Json::object()).empty());
+    CHECK(effect("spotlight", Json::object()) == bad);
+    CHECK(effect("spotlight", {{"target", "camera"}}) == bad);
+    CHECK(effect("spotlight", {{"target", "ball"}, {"params", {{"radius", 100}}}}).empty());
+    CHECK(effect("spotlight", {{"target", "ball"}, {"params", {{"radios", 100}}}}) == bad);
+    CHECK(effect("spotlight", {{"target", "ball"}, {"params", {{"strength", 2}}}}) == bad);
+    CHECK(effect("sparkle", Json::object()) == std::set<std::string>{"E_REF_UNKNOWN"});
+}
+
+TEST_CASE("noise depends on every input and nothing else") {
+    const double value = noise(1, "a", "s", 0);
+    CHECK(noise(1, "a", "s", 0) == value);
+    for (const double other : {noise(2, "a", "s", 0), noise(1, "b", "s", 0), noise(1, "a", "t", 0), noise(1, "a", "s", 1)}) CHECK(other != value);
+    double total = 0.0;
+    for (std::uint64_t i = 0; i < 10000; ++i) {
+        const double each = noise(421337, "octopus", "blink", i);
+        CHECK((each >= 0.0 && each < 1.0));
+        total += each;
+    }
+    CHECK(near(total / 10000.0, 0.5, 0.02));
 }
 
 TEST_CASE("reveal counts characters, not bytes, across lines") {

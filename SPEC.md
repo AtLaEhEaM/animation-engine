@@ -186,6 +186,17 @@ Every item has exactly one of `start_ms` and `start_ref`. A reference takes the 
 | `preset` | A project-defined group of tweens |
 | `effect` | A visual effect: `particles_pop`, `glow_pulse`, `spotlight`, `vignette` |
 
+Effects are drawn above the `fx` layer and below `overlay`. All parameters are optional, and sizes are in world units.
+
+| Effect | Target | Parameters and defaults |
+|---|---|---|
+| `particles_pop` | needed | `count` 24, `spread` 260, `size` 16, `color` `#5CC8FF` |
+| `glow_pulse` | needed | `radius` 260, `strength` 0.6, `pulses` 1, `color` `#5CC8FF` |
+| `spotlight` | needed | `radius` 260, `strength` 0.6: how dark it gets around the target |
+| `vignette` | none | `strength` 0.6 |
+
+They follow the target as it moves. `spotlight` and `vignette` fade in and out. An effect whose target is not on the current shot's stage is not drawn.
+
 ### 6.3 Value of a property at time t
 
 1. **Compile.** Actions and presets expand to primitive clips named `<clip id>/<part>`. The result is sorted, immutable and shared by all workers.

@@ -584,9 +584,7 @@ private:
             }
             const auto type = clip["type"].get<std::string>();
             if (type == "effect") {
-                const auto name = clip["effect"].get<std::string>();
-                if (std::find(catalog::effects().begin(), catalog::effects().end(), name) == catalog::effects().end())
-                    add_unknown(in_timeline(at + "/effect", "E_REF_UNKNOWN", "There is no effect called \"" + name + "\"."), name, catalog::effects());
+                check_effect(clip, at);
             }
             if (clip.contains("on_complete")) events_.push_back({clip["on_complete"].get<std::string>(), end, id});
             if (!clip.contains("target")) continue;
@@ -658,6 +656,25 @@ private:
                 add(std::move(problem));
                 break;
             }
+        }
+    }
+
+    void check_effect(const Json& clip, const std::string& at) {
+        const auto name = clip["effect"].get<std::string>();
+        const auto& all = catalog::effects();
+        const auto effect = std::find_if(all.begin(), all.end(), [&](const catalog::Effect& each) { return each.id == name; });
+        if (effect == all.end()) return add_unknown(in_timeline(at + "/effect", "E_REF_UNKNOWN", "There is no effect called \"" + name + "\"."), name, ids_of(all));
+        if (effect->needs_target && (!clip.contains("target") || clip["target"] == "camera"))
+            add(in_timeline(at, "E_PARAMS", "\"" + name + "\" needs an object as its \"target\"."));
+        if (!clip.contains("params")) return;
+        std::vector<std::string> names;
+        for (const catalog::Property& param : effect->params) names.push_back(param.path);
+        for (const auto& [key, value] : clip["params"].items()) {
+            const std::string where = at + "/params/" + pointer_escape(key);
+            const auto param = std::find_if(effect->params.begin(), effect->params.end(), [&](const catalog::Property& each) { return each.path == key; });
+            bool out_of_range = false;
+            if (param == effect->params.end()) add_unknown(in_timeline(where, "E_PARAMS", "\"" + name + "\" has no parameter called \"" + key + "\"."), key, names);
+            else if (const std::string problem = catalog::value_problem(*param, value, out_of_range); !problem.empty()) add(in_timeline(where, "E_PARAMS", problem));
         }
     }
 

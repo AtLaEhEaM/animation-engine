@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <set>
+#include <tuple>
 
 #include "compile/tracks.h"
 
@@ -118,6 +119,8 @@ public:
             if (object.contains("stages") && std::find(object["stages"].begin(), object["stages"].end(), Json(id)) != object["stages"].end())
                 layer(default_layer(object)).nodes.push_back(add_object(object));
 
+        add_effects();
+
         const auto in_order = [this](std::size_t a, std::size_t b) {
             const Node& x = stage_.nodes[a];
             const Node& y = stage_.nodes[b];
@@ -144,11 +147,42 @@ private:
         return nullptr;
     }
 
+    void add_effects() {
+        for (const Json& clip : valid_.files.timeline.value()["clips"]) {
+            if (clip["type"] != "effect") continue;
+            Effect out;
+            out.id = clip["id"].get<std::string>();
+            const auto name = clip["effect"].get<std::string>();
+            using enum Effect::Kind;
+            out.kind = name == "particles_pop" ? particles_pop : name == "glow_pulse" ? glow_pulse : name == "spotlight" ? spotlight : vignette;
+            if (out.kind != vignette) {
+                const std::string target = split_ref(clip["target"].get<std::string>()).first;
+                const auto node = std::find_if(stage_.nodes.begin(), stage_.nodes.end(), [&](const Node& each) { return each.id == target; });
+                if (node == stage_.nodes.end()) continue;  // On another stage.
+                out.target = static_cast<std::size_t>(node - stage_.nodes.begin());
+            }
+            out.start = ticks_from_ms(valid_.start_ms.at(out.id));
+            out.end = out.start + ticks_from_ms(valid_.length_ms.at(out.id));
+            out.seed = static_cast<std::uint64_t>((clip.contains("seed") ? clip["seed"] : project_["seed"]).get<double>());
+            const Json params = clip.value("params", Json::object());
+            out.count = params.contains("count") ? small_int(params["count"]) : out.count;
+            out.pulses = params.value("pulses", out.pulses);
+            out.spread = params.value("spread", out.spread);
+            out.size = params.value("size", out.size);
+            out.radius = params.value("radius", out.radius);
+            out.strength = params.value("strength", out.strength);
+            if (params.contains("color")) out.color = parse_color(params["color"].get<std::string>());
+            stage_.effects.push_back(std::move(out));
+        }
+        std::sort(stage_.effects.begin(), stage_.effects.end(), [](const Effect& a, const Effect& b) { return std::tie(a.start, a.id) < std::tie(b.start, b.id); });
+    }
+
     void add_children(std::size_t index, const std::string& parent) {
         for (const Json& object : project_["objects"]) {
             if (!object.contains("parent") || object["parent"] != parent) continue;
             const std::size_t child = add_object(object);
             stage_.nodes[index].children.push_back(child);
+            stage_.nodes[child].parent = index;
         }
     }
 
@@ -271,6 +305,8 @@ std::shared_ptr<const CompiledProject> compile_project(const ValidProject& valid
         if (used.contains(clip.id)) drawn.insert(clip.clip_id);
     for (const PrimitiveClip& clip : valid.clips)
         if (!used.contains(clip.id)) drawn.erase(clip.clip_id);
+    for (const Stage& stage : out->stages)
+        for (const Effect& effect : stage.effects) drawn.insert(effect.id);
     for (const Json& clip : timeline["clips"])
         if (!drawn.contains(clip["id"].get<std::string>())) out->clips_not_drawn.push_back(clip["id"].get<std::string>());
 

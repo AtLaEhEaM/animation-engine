@@ -27,7 +27,7 @@
     {
       "frame": 15,
       "hashes": {
-        "linux-gcc": "e6df32d63888845fc44d3fdb32a74f79"
+        "linux-gcc": "fdbf1fff8a2028bfcbb60c3ca4f60462"
       },
       "image": "sprite_movement_0015.png",
       "project": "sprite_movement"
@@ -35,7 +35,7 @@
     {
       "frame": 40,
       "hashes": {
-        "linux-gcc": "05fddd46e0924b6508d22ef7baf0f50a"
+        "linux-gcc": "53c9670ea377b49bb4bf50031f7e5f90"
       },
       "image": "sprite_movement_0040.png",
       "project": "sprite_movement"
@@ -43,7 +43,7 @@
     {
       "frame": 68,
       "hashes": {
-        "linux-gcc": "982bf605eced5f517e4c0efb76cc0692"
+        "linux-gcc": "5c52cdc8c8bcf90187e947e0743f0134"
       },
       "image": "sprite_movement_0068.png",
       "project": "sprite_movement"
@@ -59,9 +59,17 @@
     {
       "frame": 140,
       "hashes": {
-        "linux-gcc": "ed7d69a7eb2dcd3ee480a18cf9dde800"
+        "linux-gcc": "8ae78277755afd10a758a15ad65a49cb"
       },
       "image": "sprite_movement_0140.png",
+      "project": "sprite_movement"
+    },
+    {
+      "frame": 80,
+      "hashes": {
+        "linux-gcc": "13c3b9454a6517f9c881033d140bd55b"
+      },
+      "image": "sprite_movement_0080.png",
       "project": "sprite_movement"
     }
   ]

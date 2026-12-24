@@ -287,6 +287,50 @@
       "property": "visible",
       "start_ms": 4600,
       "value": false
+    },
+    {
+      "id": "arrive_pop",
+      "type": "effect",
+      "effect": "particles_pop",
+      "start_ref": {
+        "ref": "ball_right",
+        "edge": "end"
+      },
+      "duration_ms": 700,
+      "target": "ball",
+      "params": {
+        "color": "#FBE08A",
+        "count": 28
+      }
+    },
+    {
+      "id": "chip_glow",
+      "type": "effect",
+      "effect": "glow_pulse",
+      "start_ms": 1100,
+      "duration_ms": 1200,
+      "target": "chip",
+      "params": {
+        "radius": 320
+      }
+    },
+    {
+      "id": "ball_light",
+      "type": "effect",
+      "effect": "spotlight",
+      "start_ms": 3700,
+      "duration_ms": 1300,
+      "target": "ball",
+      "params": {
+        "radius": 240
+      }
+    },
+    {
+      "id": "edges",
+      "type": "effect",
+      "effect": "vignette",
+      "start_ms": 0,
+      "duration_ms": 1500
     }
   ],
   "audio": {

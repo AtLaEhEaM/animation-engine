@@ -39,7 +39,12 @@ const Character* find_character(std::string_view id);
 const std::vector<Component>& components();
 const Component* find_component(std::string_view id);
 const std::vector<std::string>& camera_actions();
-const std::vector<std::string>& effects();
+struct Effect {
+    std::string id;
+    bool needs_target;
+    std::vector<Property> params;  // All optional.
+};
+const std::vector<Effect>& effects();
 
 // Animatable properties of an object type ("sprite", "shape", ..., or "camera"). `character` matters
 // only for type "character".
