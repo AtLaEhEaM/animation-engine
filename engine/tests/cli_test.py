@@ -47,6 +47,18 @@ with tempfile.TemporaryDirectory() as temporary:
     assert run("scene", "preview", project, "--at", 1500)["data"]["frame_hash"] == shown["data"]["frame_hash"]
     assert run("scene", "preview", project, "--profile", "draft", "--out", "small.png")["data"]["width"] == 640
 
+    moving = work / "moving"
+    shutil.copytree(ROOT / "examples/sprite_movement", moving, ignore=shutil.ignore_patterns("previews"))
+    times = run("timeline", "resolve", moving)["data"]
+    clips = {c["id"]: c for c in times["clips"]}
+    assert (clips["ball_back"]["start_ms"], clips["ball_back"]["end_ms"]) == (2900, 4400), clips
+    assert [p["id"] for p in clips["chip_in"]["parts"]] == ["chip_in/0", "chip_in/1"]
+    assert [(e["name"], e["time_ms"]) for e in times["events"]] == [("chip_landed", 1100), ("counted", 2000), ("ball_arrived", 2500)]
+    assert run("timeline", "resolve", ROOT / "examples/pointer_demo")["data"]["shots"][0]["end_ms"] == 4531
+    early, late = (run("scene", "preview", moving, "--at", at, "--profile", "draft")["data"] for at in (500, 2000))
+    assert early["frame_hash"] != late["frame_hash"] and early["clips_not_drawn"] == []
+    shutil.rmtree(moving)
+
     # Bad usage
     assert first_code(run(code=2)) == "E_PARAMS"
     assert first_code(run("project", "destroy", project, code=2)) == "E_PARAMS"

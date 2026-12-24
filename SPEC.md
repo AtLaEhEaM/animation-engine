@@ -1,6 +1,6 @@
 # Animation Engine: technical specification
 
-Version 1.1, 24 December 2026 (Phase 0, updated by Phase 1). This turns the project blueprint into decisions that a coding agent can implement. Where the two differ, section 2 says so and this document wins. "Must" marks a requirement that a test has to cover.
+Version 1.1, 24 December 2026 (Phase 0, updated by Phases 1 and 2). This turns the project blueprint into decisions that a coding agent can implement. Where the two differ, section 2 says so and this document wins. "Must" marks a requirement that a test has to cover.
 
 Files that belong to this specification:
 
@@ -8,6 +8,7 @@ Files that belong to this specification:
 |---|---|
 | `schemas/*.schema.json` | 19 JSON Schemas. They are the authority on file shapes; this text explains meaning. |
 | `templates/scenes/*.json` | The studio, the concept stage and the floating object stage, with coordinates |
+| `examples/sprite_movement/` | Five seconds of tweens, keyframes, sets and a preset |
 | `examples/pointer_demo/` | A valid 12-second project using placeholder art and silent stand-in audio |
 | `tests/invalid_cases.json` | Edits that break the sample, with the error code each must produce |
 | `tests/invalid_cases_engine.json` | More of them, for rules that only the engine checks |
@@ -193,13 +194,21 @@ Every item has exactly one of `start_ms` and `start_ref`. A reference takes the 
 4. If it has ended, the value is `to` for `hold` properties. `release` properties, such as limb angles, blend back over 150 ms.
 5. With no clip, use the object's own value, then the default.
 
-Two clips on the same property must not overlap (`E_CLIP_OVERLAP`). Touching is fine: at the shared instant the later clip wins.
+Two clips on the same property must not overlap (`E_CLIP_OVERLAP`), which includes the parts of presets. Touching is fine: at the shared instant the later clip wins. "Later" is the one that starts later, then the one that ends later, then the one further down the file.
+
+Details that follow from this:
+
+- A clip on `position` drives `position.x` and `position.y`, which are what the engine stores.
+- Before its first clip a property has the object's own value, even if that clip has a `from`. To hide something until it is drawn on, add a `set` at 0.
+- A tween without `from` on a colour the object does not have, such as `fill` on an outline, fades in from transparent.
+- Parts of a preset are named `<clip id>/0`, `<clip id>/1` and so on. `time_scale` multiplies their offsets and durations, rounded down to whole milliseconds.
+- A clip the engine cannot draw yet is still checked, and `scene preview` lists it under `clips_not_drawn`.
 
 ### 6.4 Easing and interpolation
 
 Easing maps progress: `linear` p; `ease_in` p³; `ease_out` 1-(1-p)³; `ease_in_out` 4p³ below one half, else 1-(2-2p)³/2; `smooth_step` 3p²-2p³; `step` 0 until p = 1; `cubic_bezier` [x1, y1, x2, y2] as in CSS, solved with 8 Newton steps then 20 bisection steps if needed.
 
-Interpolation mixes values: `linear` for numbers, vectors and points; `oklab` for colors; `shortest_angle` for angles on request (plain angles are linear, so a 720° spin works); `discrete` for enums, strings and booleans, switching at the start of the clip. `auto` picks these defaults. Point lists must have equal lengths.
+Interpolation mixes values: `linear` for numbers, vectors and points; `oklab` for colors; `shortest_angle` for angles on request (plain angles are linear, so a 720° spin works); `discrete` for enums, strings, booleans and `frame`, switching at the start of the clip or, in `keyframes`, at each key. A tween on `frame` with `linear` plays the frames in between. `auto` picks these defaults. Point lists must have as many points as the object. Colors mix weighted by their alpha. The `y` handles of a `cubic_bezier` may be from -10 to 10, so a curve can overshoot, but the result stays inside the property's allowed range.
 
 ### 6.5 Events
 

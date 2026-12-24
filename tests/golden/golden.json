@@ -23,6 +23,46 @@
       },
       "image": "studio_frame_0075.png",
       "project": "studio_frame"
+    },
+    {
+      "frame": 15,
+      "hashes": {
+        "linux-gcc": "e6df32d63888845fc44d3fdb32a74f79"
+      },
+      "image": "sprite_movement_0015.png",
+      "project": "sprite_movement"
+    },
+    {
+      "frame": 40,
+      "hashes": {
+        "linux-gcc": "05fddd46e0924b6508d22ef7baf0f50a"
+      },
+      "image": "sprite_movement_0040.png",
+      "project": "sprite_movement"
+    },
+    {
+      "frame": 68,
+      "hashes": {
+        "linux-gcc": "982bf605eced5f517e4c0efb76cc0692"
+      },
+      "image": "sprite_movement_0068.png",
+      "project": "sprite_movement"
+    },
+    {
+      "frame": 100,
+      "hashes": {
+        "linux-gcc": "cf8076e66b1af5f4cb37cd264668f7e1"
+      },
+      "image": "sprite_movement_0100.png",
+      "project": "sprite_movement"
+    },
+    {
+      "frame": 140,
+      "hashes": {
+        "linux-gcc": "ed7d69a7eb2dcd3ee480a18cf9dde800"
+      },
+      "image": "sprite_movement_0140.png",
+      "project": "sprite_movement"
     }
   ]
 }

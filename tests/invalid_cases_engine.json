@@ -1,6 +1,39 @@
 {
   "cases": [
     {
+      "name": "bezier handle far out of reach",
+      "base": "examples/sprite_movement",
+      "edits": [
+        {
+          "file": "timeline/timeline.json",
+          "op": "replace",
+          "pointer": "/clips/0/easing",
+          "value": {
+            "cubic_bezier": [
+              0.5,
+              1e300,
+              0.5,
+              1
+            ]
+          }
+        }
+      ],
+      "expect": "E_VALUE_RANGE"
+    },
+    {
+      "name": "preset on an object without its properties",
+      "base": "examples/sprite_movement",
+      "edits": [
+        {
+          "file": "project.json",
+          "op": "replace",
+          "pointer": "/animation_presets/0/clips/0/property",
+          "value": "corner_radius"
+        }
+      ],
+      "expect": "E_PROPERTY_UNKNOWN"
+    },
+    {
       "name": "unknown environment",
       "base": "examples/studio_frame",
       "edits": [
