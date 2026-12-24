@@ -17,6 +17,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
       - run: pip install jsonschema
       - run: python tools/check_specs.py
 
@@ -26,6 +29,9 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
       - run: pip install jsonschema
       - name: Configure and build
         shell: cmd
@@ -57,6 +63,9 @@ jobs:
         preset: [linux, linux-sanitize]
     steps:
       - uses: actions/checkout@v6
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
       - run: sudo apt-get install -y ninja-build && pip install jsonschema
       - run: cmake --preset ${{ matrix.preset }}
       - run: cmake --build --preset ${{ matrix.preset }}
