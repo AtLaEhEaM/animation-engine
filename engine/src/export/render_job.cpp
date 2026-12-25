@@ -409,9 +409,22 @@ private:
     }
 
     void read_contents() {
+        const std::int64_t longest = 3 * static_cast<std::int64_t>(format_.fps.num) / (2 * static_cast<std::int64_t>(format_.fps.den));  // 1.5 s.
+        std::string last;
+        std::int64_t same = 0;
         for (Chunk& chunk : chunks_) {
             std::string all;
-            in_order(chunk.count, workers_, [&](std::int64_t i) { return renderer_.content_hash(chunk.first + i, format_.width, format_.height); }, [&](std::int64_t, std::string hash) { all += hash + "\n"; });
+            const auto take = [&](std::int64_t i, std::string hash) {
+                same = hash == last ? same + 1 : 0;
+                if (same == longest + 1) {
+                    Diagnostic still{.code = "W_LONG_STILL", .message = "The picture does not change for more than 1.5 seconds.", .file = {}, .pointer = {}, .object_id = {}, .chunk_id = chunk.id, .clip_id = {}, .time_ms = {}, .allowed_values = {}, .suggestion = "Add movement, such as a slow zoom_to of the camera."};
+                    still.time_ms = (chunk.first + i - same) * 1000 * format_.fps.den / format_.fps.num;
+                    diagnostics_.add(std::move(still));
+                }
+                all += hash + "\n";
+                last = std::move(hash);
+            };
+            in_order(chunk.count, workers_, [&](std::int64_t i) { return renderer_.content_hash(chunk.first + i, format_.width, format_.height); }, take);
             chunk.content = text_sha256(all);
             status_.check_cancelled();
         }
