@@ -3,9 +3,10 @@
 A deterministic 2D animation engine for videos made by AI agents. A project is a folder of JSON and media;
 the engine turns it into exactly the same frames every time. [SPEC.md](SPEC.md) describes the whole system.
 
-**Status: Phase 2 of 9.** The engine loads and checks projects and draws any moment of them: the studio,
-shapes, sprites, text, layers and parents, moved by tweens, keyframes, sets and presets. Characters and
-technical visuals appear as labelled boxes, and their actions and the camera do nothing, until Phases 3 and 4.
+**Status: Phase 3 of 9.** The engine loads and checks projects and draws any moment of them: the studio,
+shapes, sprites, text, layers and parents, moved by tweens, keyframes, sets and presets, and Balthazar and the
+octopus, who walk, float, talk, gesture and react. They are drawn with placeholder shapes. Technical visuals
+appear as labelled boxes, and the camera does nothing beyond framing each shot, until Phase 4.
 `scene preview` lists the clips it left out.
 
 ## Build on Windows
@@ -29,6 +30,7 @@ engine\bin\animator info
 engine\bin\animator project validate examples\studio_frame --human
 engine\bin\animator scene preview examples\studio_frame --at 0
 engine\bin\animator timeline resolve examples\sprite_movement
+engine\bin\animator scene preview examples\character_demo --at 6000
 engine\bin\animator scene preview examples\sprite_movement --window
 ```
 
@@ -40,10 +42,10 @@ files after an edit, and Esc closes it.
 
 | Folder | Contents |
 |---|---|
-| `engine/src` | `core`, `compile`, `render`, `registry`, `cli`. Each may use only those before it. |
+| `engine/src` | `core`, `compile` and `rig`, `render`, `registry`, `cli`. Each may use only those before it. |
 | `engine/tests`, `tests` | Unit, conformance, fuzz, golden image and command line tests |
-| `schemas`, `templates`, `assets` | File formats, environments and theme, fonts and placeholder sprites |
-| `examples` | `studio_frame` (every Phase 1 object type), `sprite_movement` (every Phase 2 clip type) and `pointer_demo` (a format sample for later phases) |
+| `schemas`, `templates`, `assets` | File formats, environments, character rigs and theme, fonts and placeholder sprites |
+| `examples` | `studio_frame` (every Phase 1 object type), `sprite_movement` (every Phase 2 clip type), `character_demo` (both characters acting and talking) and `pointer_demo` (a format sample for later phases) |
 | `tools` | `check_specs.py`, `bless_golden.py`, `make_placeholder_assets.py` |
 
 If you change how something looks on purpose, run `python tools/bless_golden.py image <engine_tests>` and look

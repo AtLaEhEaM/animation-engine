@@ -1,5 +1,6 @@
 #include "compile/library.h"
 
+#include "compile/catalog.h"
 #include "compile/embedded_schemas.h"
 
 namespace ae {
@@ -54,6 +55,13 @@ std::optional<Library> Library::load(const fs::path& home, const fs::path& asset
             library.environments_.emplace(doc->value()["id"].get<std::string>(), doc->value());
     }
     if (error) diagnostics.add("E_IO", "Cannot list " + path_to_utf8(home / "templates" / "scenes") + ".");
+    for (const catalog::Character& character : catalog::characters()) {
+        const std::string name = character.id + ".json";
+        auto doc = load_document(home / "templates" / "characters" / name, "templates/characters/" + name, "rig", library.schemas_, diagnostics);
+        if (!doc) continue;
+        if (doc->value()["id"] != character.id) diagnostics.add(doc->at("/id", "E_REF_UNKNOWN", "This file must hold the character \"" + character.id + "\"."));
+        else if (auto rig = read_rig(*doc, diagnostics)) library.rigs_.emplace(character.id, std::move(rig));
+    }
 
     const fs::path manifest_path = library.assets_folder_ / "manifest.json";
     if (fs::exists(manifest_path, error)) {

@@ -1,0 +1,41 @@
+{
+  "schema_version": "1.0",
+  "kind": "alignment",
+  "line_id": "line_03",
+  "audio_sha256": "151ff79f29e96d211576b9a2e3e78f518b26109916616945d50cdee82dd2ba8b",
+  "duration_ms": 1500,
+  "granularity": "word",
+  "method": "manual",
+  "words": [
+    {
+      "text": "An",
+      "start_ms": 100,
+      "end_ms": 240
+    },
+    {
+      "text": "address?",
+      "start_ms": 255,
+      "end_ms": 522
+    },
+    {
+      "text": "Like",
+      "start_ms": 624,
+      "end_ms": 861
+    },
+    {
+      "text": "a",
+      "start_ms": 876,
+      "end_ms": 1016
+    },
+    {
+      "text": "house?",
+      "start_ms": 1031,
+      "end_ms": 1298
+    }
+  ],
+  "voice": {
+    "provider": "silent_stand_in",
+    "voice_id": "balthazar",
+    "settings": {}
+  }
+}

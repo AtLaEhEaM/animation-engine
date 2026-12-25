@@ -1,0 +1,82 @@
+{
+  "schema_version": "1.0",
+  "kind": "project",
+  "id": "character_demo",
+  "title": "Balthazar meets the octopus",
+  "description": "Fourteen seconds with both characters and no technical visuals. Uses stand-in art and silent stand-in audio.",
+  "seed": 421337,
+  "canvas": {
+    "width": 1920,
+    "height": 1080,
+    "fps": {
+      "num": 30,
+      "den": 1
+    },
+    "background": "#10151C"
+  },
+  "stages": [
+    {
+      "id": "studio",
+      "environment": "technical_studio"
+    }
+  ],
+  "assets": [],
+  "objects": [
+    {
+      "id": "balthazar",
+      "type": "character",
+      "character": "balthazar",
+      "stages": [
+        "studio"
+      ],
+      "facing": "right",
+      "expression": "neutral",
+      "transform": {
+        "mark": "left_offscreen"
+      }
+    },
+    {
+      "id": "octopus",
+      "type": "character",
+      "character": "octopus",
+      "stages": [
+        "studio"
+      ],
+      "facing": "left",
+      "expression": "neutral",
+      "mood": "green",
+      "transform": {
+        "mark": "right_default"
+      }
+    },
+    {
+      "id": "title",
+      "type": "text",
+      "style": "title",
+      "text": "int* p",
+      "parent": "main_monitor#screen",
+      "transform": {
+        "position": [
+          800,
+          450
+        ]
+      }
+    }
+  ],
+  "audio_mix": {
+    "sample_rate": 48000,
+    "loudness_lufs": -14,
+    "true_peak_db": -1,
+    "duck_db": -14,
+    "duck_attack_ms": 120,
+    "duck_release_ms": 400,
+    "event_sounds": {}
+  },
+  "timeline": "timeline/timeline.json",
+  "export": {
+    "profile": "preview",
+    "min_duration_ms": 1000,
+    "max_duration_ms": 60000,
+    "subtitles": true
+  }
+}

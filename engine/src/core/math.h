@@ -18,6 +18,8 @@ SinCos sincos(double radians);
 SinCos sincos_degrees(double degrees);
 double sin(double radians);
 double cos(double radians);
+// The angle of the vector (x, y) from the x axis, from -pi to pi. atan2(0, 0) is 0.
+double atan2(double y, double x);
 double exp(double x);
 // x must be positive and finite; otherwise returns 0.
 double log(double x);

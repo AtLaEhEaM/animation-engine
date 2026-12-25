@@ -14,6 +14,7 @@
     "height",
     "parts",
     "anchors",
+    "face",
     "channels",
     "expressions",
     "mouth_shapes",
@@ -76,7 +77,8 @@
                 "enum": [
                   "rect",
                   "ellipse",
-                  "capsule"
+                  "capsule",
+                  "path"
                 ]
               },
               "size": {
@@ -84,8 +86,14 @@
               },
               "color": {
                 "$ref": "common.schema.json#/definitions/color"
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "description": "For the shape path: SVG path data with absolute M, L, C, Q and Z, measured from the top left corner of size."
               }
-            }
+            },
+            "description": "Stand-in artwork, in world units. pivot x art_scale is the joint, measured from its top left corner."
           },
           "position": {
             "allOf": [
@@ -115,7 +123,11 @@
           },
           "recolor": {
             "type": "boolean",
-            "description": "Painted through the mood palette."
+            "description": "Painted through the mood palette: black becomes the shade, middle grey the base and white the light colour."
+          },
+          "follow": {
+            "type": "number",
+            "description": "Follow-through: degrees the part turns for every 100 units that it lags behind. Default 0."
           }
         }
       },
@@ -191,6 +203,73 @@
           "position": {
             "$ref": "common.schema.json#/definitions/vec2"
           }
+        }
+      }
+    },
+    "face": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Where the features of the face are, relative to the face anchor. The engine draws them.",
+      "required": [
+        "eye",
+        "eye_size",
+        "pupil",
+        "brow_height",
+        "brow_width",
+        "brow_thickness",
+        "mouth",
+        "mouth_size",
+        "skin",
+        "line",
+        "iris"
+      ],
+      "properties": {
+        "eye": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/vec2"
+            }
+          ],
+          "description": "Centre of the right eye. The left one mirrors it."
+        },
+        "eye_size": {
+          "$ref": "common.schema.json#/definitions/vec2"
+        },
+        "pupil": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Radius."
+        },
+        "brow_height": {
+          "type": "number"
+        },
+        "brow_width": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "brow_thickness": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "mouth": {
+          "$ref": "common.schema.json#/definitions/vec2"
+        },
+        "mouth_size": {
+          "$ref": "common.schema.json#/definitions/vec2"
+        },
+        "skin": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/color"
+            }
+          ],
+          "description": "Of the eyelids. A character with a mood palette uses its mood instead."
+        },
+        "line": {
+          "$ref": "common.schema.json#/definitions/color"
+        },
+        "iris": {
+          "$ref": "common.schema.json#/definitions/color"
         }
       }
     },

@@ -194,8 +194,10 @@ TEST_CASE("clips that need a later phase are listed, not hidden") {
     REQUIRE(valid);
     const auto compiled = compile_project(*valid, library());
     const auto& missing = compiled->clips_not_drawn;
-    CHECK(std::find(missing.begin(), missing.end(), "b_run_in") != missing.end());
-    CHECK(std::find(missing.begin(), missing.end(), "o_purple") != missing.end());
+    CHECK(std::find(missing.begin(), missing.end(), "code_line") != missing.end());
+    CHECK(std::find(missing.begin(), missing.end(), "m_alloc") != missing.end());
+    CHECK(std::find(missing.begin(), missing.end(), "b_run_in") == missing.end());
+    CHECK(std::find(missing.begin(), missing.end(), "o_purple") == missing.end());
     CHECK(std::find(missing.begin(), missing.end(), "diagram_grow") == missing.end());
 
     const auto moving = validate_project(kRoot / "examples/sprite_movement", library(), diagnostics);

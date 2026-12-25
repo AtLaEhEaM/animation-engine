@@ -1,0 +1,521 @@
+{
+  "schema_version": "1.0",
+  "kind": "timeline",
+  "project_id": "character_demo",
+  "duration_ms": 14000,
+  "chunks": [
+    {
+      "id": "chunk_01",
+      "start_ms": 0,
+      "end_ms": 4800,
+      "title": "The question"
+    },
+    {
+      "id": "chunk_02",
+      "start_ms": 4800,
+      "end_ms": 10400,
+      "title": "The answer"
+    },
+    {
+      "id": "chunk_03",
+      "start_ms": 10400,
+      "end_ms": 14000,
+      "title": "The idea"
+    }
+  ],
+  "shots": [
+    {
+      "id": "wide",
+      "stage": "studio",
+      "preset": "studio_wide",
+      "start_ms": 0
+    },
+    {
+      "id": "closer",
+      "stage": "studio",
+      "preset": "character_closeup",
+      "subject": "octopus",
+      "start_ms": 4800
+    },
+    {
+      "id": "medium",
+      "stage": "studio",
+      "preset": "studio_medium",
+      "start_ms": 7000
+    },
+    {
+      "id": "face",
+      "stage": "studio",
+      "preset": "character_closeup",
+      "subject": "balthazar",
+      "start_ms": 8800
+    },
+    {
+      "id": "last",
+      "stage": "studio",
+      "preset": "studio_wide",
+      "start_ms": 10400
+    }
+  ],
+  "clips": [
+    {
+      "id": "b_run_in",
+      "type": "action",
+      "target": "balthazar",
+      "action": "run_to",
+      "duration_ms": 1100,
+      "start_ms": 100,
+      "params": {
+        "mark": "left_default"
+      }
+    },
+    {
+      "id": "b_excited",
+      "type": "action",
+      "target": "balthazar",
+      "action": "express",
+      "duration_ms": 250,
+      "start_ms": 0,
+      "params": {
+        "expression": "excited"
+      }
+    },
+    {
+      "id": "b_talk_1",
+      "type": "action",
+      "target": "balthazar",
+      "action": "talk",
+      "duration_ms": 3300,
+      "start_ref": {
+        "ref": "line_01",
+        "edge": "start",
+        "offset_ms": 0
+      },
+      "params": {
+        "line": "line_01"
+      }
+    },
+    {
+      "id": "b_gesture",
+      "type": "action",
+      "target": "balthazar",
+      "action": "gesture",
+      "duration_ms": 950,
+      "start_ms": 1500,
+      "params": {
+        "arm": "both",
+        "energy": 0.8
+      }
+    },
+    {
+      "id": "b_point",
+      "type": "action",
+      "target": "balthazar",
+      "action": "point",
+      "duration_ms": 1300,
+      "start_ref": {
+        "ref": "line_01",
+        "edge": "start",
+        "offset_ms": 0,
+        "word": 5
+      },
+      "params": {
+        "at": "main_monitor",
+        "arm": "right"
+      }
+    },
+    {
+      "id": "b_worried",
+      "type": "action",
+      "target": "balthazar",
+      "action": "express",
+      "duration_ms": 350,
+      "start_ref": {
+        "ref": "line_01",
+        "edge": "start",
+        "offset_ms": 0,
+        "word": 7
+      },
+      "params": {
+        "expression": "worried"
+      }
+    },
+    {
+      "id": "b_shrug",
+      "type": "action",
+      "target": "balthazar",
+      "action": "shrug",
+      "duration_ms": 1000,
+      "start_ref": {
+        "ref": "line_01",
+        "edge": "start",
+        "offset_ms": 150,
+        "word": 8
+      }
+    },
+    {
+      "id": "o_float",
+      "type": "action",
+      "target": "octopus",
+      "action": "float",
+      "duration_ms": 1300,
+      "start_ms": 0,
+      "params": {
+        "amplitude": 26,
+        "period_ms": 2300
+      }
+    },
+    {
+      "id": "o_float_2",
+      "type": "action",
+      "target": "octopus",
+      "action": "float",
+      "duration_ms": 2500,
+      "start_ms": 2200,
+      "params": {
+        "amplitude": 20,
+        "period_ms": 2300
+      }
+    },
+    {
+      "id": "o_look_1",
+      "type": "action",
+      "target": "octopus",
+      "action": "look_at",
+      "duration_ms": 4500,
+      "start_ms": 300,
+      "params": {
+        "at": "balthazar#head"
+      }
+    },
+    {
+      "id": "o_surprised",
+      "type": "action",
+      "target": "octopus",
+      "action": "react",
+      "duration_ms": 800,
+      "start_ref": {
+        "ref": "line_01",
+        "edge": "start",
+        "offset_ms": 0
+      },
+      "params": {
+        "kind": "surprised"
+      }
+    },
+    {
+      "id": "o_shocked",
+      "type": "action",
+      "target": "octopus",
+      "action": "express",
+      "duration_ms": 150,
+      "start_ref": {
+        "ref": "line_01",
+        "edge": "start",
+        "offset_ms": 0
+      },
+      "params": {
+        "expression": "shocked"
+      }
+    },
+    {
+      "id": "o_smug",
+      "type": "action",
+      "target": "octopus",
+      "action": "express",
+      "duration_ms": 400,
+      "start_ms": 2700,
+      "params": {
+        "expression": "smug"
+      }
+    },
+    {
+      "id": "o_purple",
+      "type": "action",
+      "target": "octopus",
+      "action": "set_mood",
+      "duration_ms": 700,
+      "start_ref": {
+        "ref": "line_02",
+        "edge": "start",
+        "offset_ms": -200,
+        "word": 0
+      },
+      "params": {
+        "mood": "purple"
+      }
+    },
+    {
+      "id": "o_happy",
+      "type": "action",
+      "target": "octopus",
+      "action": "express",
+      "duration_ms": 400,
+      "start_ref": {
+        "ref": "line_02",
+        "edge": "start",
+        "offset_ms": 0
+      },
+      "params": {
+        "expression": "excited"
+      }
+    },
+    {
+      "id": "o_talk_1",
+      "type": "action",
+      "target": "octopus",
+      "action": "talk",
+      "duration_ms": 3700,
+      "start_ref": {
+        "ref": "line_02",
+        "edge": "start",
+        "offset_ms": 0
+      },
+      "params": {
+        "line": "line_02"
+      }
+    },
+    {
+      "id": "o_explain_1",
+      "type": "action",
+      "target": "octopus",
+      "action": "explain",
+      "duration_ms": 3700,
+      "start_ref": {
+        "ref": "line_02",
+        "edge": "start",
+        "offset_ms": 0
+      },
+      "params": {
+        "line": "line_02",
+        "energy": 0.8
+      }
+    },
+    {
+      "id": "o_near",
+      "type": "action",
+      "target": "octopus",
+      "action": "float_to",
+      "duration_ms": 900,
+      "start_ms": 8750,
+      "params": {
+        "mark": "right_near_monitor"
+      }
+    },
+    {
+      "id": "b_look",
+      "type": "action",
+      "target": "balthazar",
+      "action": "look_at",
+      "duration_ms": 1700,
+      "start_ms": 5200,
+      "params": {
+        "at": "octopus#face"
+      }
+    },
+    {
+      "id": "b_smug",
+      "type": "action",
+      "target": "balthazar",
+      "action": "express",
+      "duration_ms": 400,
+      "start_ms": 6300,
+      "params": {
+        "expression": "neutral"
+      }
+    },
+    {
+      "id": "b_watch",
+      "type": "action",
+      "target": "balthazar",
+      "action": "check_watch",
+      "duration_ms": 1300,
+      "start_ms": 7100
+    },
+    {
+      "id": "b_confused",
+      "type": "action",
+      "target": "balthazar",
+      "action": "express",
+      "duration_ms": 300,
+      "start_ref": {
+        "ref": "line_03",
+        "edge": "start",
+        "offset_ms": 0
+      },
+      "params": {
+        "expression": "confused"
+      }
+    },
+    {
+      "id": "b_talk_2",
+      "type": "action",
+      "target": "balthazar",
+      "action": "talk",
+      "duration_ms": 1500,
+      "start_ref": {
+        "ref": "line_03",
+        "edge": "start",
+        "offset_ms": 0
+      },
+      "params": {
+        "line": "line_03"
+      }
+    },
+    {
+      "id": "b_scratch",
+      "type": "action",
+      "target": "balthazar",
+      "action": "react",
+      "duration_ms": 1700,
+      "start_ref": {
+        "ref": "line_03",
+        "edge": "start",
+        "offset_ms": 0
+      },
+      "params": {
+        "kind": "confused"
+      }
+    },
+    {
+      "id": "o_yellow",
+      "type": "action",
+      "target": "octopus",
+      "action": "set_mood",
+      "duration_ms": 600,
+      "start_ref": {
+        "ref": "line_04",
+        "edge": "start",
+        "offset_ms": 0
+      },
+      "params": {
+        "mood": "yellow"
+      }
+    },
+    {
+      "id": "o_smile",
+      "type": "action",
+      "target": "octopus",
+      "action": "express",
+      "duration_ms": 300,
+      "start_ref": {
+        "ref": "line_04",
+        "edge": "start",
+        "offset_ms": 0
+      },
+      "params": {
+        "expression": "happy"
+      }
+    },
+    {
+      "id": "o_talk_2",
+      "type": "action",
+      "target": "octopus",
+      "action": "talk",
+      "duration_ms": 3000,
+      "start_ref": {
+        "ref": "line_04",
+        "edge": "start",
+        "offset_ms": 0
+      },
+      "params": {
+        "line": "line_04"
+      }
+    },
+    {
+      "id": "o_point",
+      "type": "action",
+      "target": "octopus",
+      "action": "point",
+      "duration_ms": 2000,
+      "start_ref": {
+        "ref": "line_04",
+        "edge": "start",
+        "offset_ms": -100,
+        "word": 4
+      },
+      "params": {
+        "at": "main_monitor"
+      }
+    },
+    {
+      "id": "b_see",
+      "type": "action",
+      "target": "balthazar",
+      "action": "look_at",
+      "duration_ms": 1900,
+      "start_ms": 10900,
+      "params": {
+        "at": "main_monitor"
+      }
+    },
+    {
+      "id": "b_joy",
+      "type": "action",
+      "target": "balthazar",
+      "action": "express",
+      "duration_ms": 300,
+      "start_ms": 12300,
+      "params": {
+        "expression": "excited"
+      }
+    },
+    {
+      "id": "b_jump",
+      "type": "action",
+      "target": "balthazar",
+      "action": "jump",
+      "duration_ms": 900,
+      "start_ms": 12850,
+      "params": {
+        "height": 70
+      }
+    }
+  ],
+  "audio": {
+    "dialogue": [
+      {
+        "id": "line_01",
+        "speaker": "balthazar",
+        "text": "Quick question! What is a pointer, and why does everybody fear it?",
+        "audio": "audio/line_01.wav",
+        "alignment": "audio/line_01.alignment.json",
+        "start_ms": 1300,
+        "duration_ms": 3300,
+        "gain_db": 0
+      },
+      {
+        "id": "line_02",
+        "speaker": "octopus",
+        "text": "Oh, wonderful. A pointer is only a variable that holds an address.",
+        "audio": "audio/line_02.wav",
+        "alignment": "audio/line_02.alignment.json",
+        "start_ms": 4900,
+        "duration_ms": 3700,
+        "gain_db": 0
+      },
+      {
+        "id": "line_03",
+        "speaker": "balthazar",
+        "text": "An address? Like a house?",
+        "audio": "audio/line_03.wav",
+        "alignment": "audio/line_03.alignment.json",
+        "start_ms": 8800,
+        "duration_ms": 1500,
+        "gain_db": 0
+      },
+      {
+        "id": "line_04",
+        "speaker": "octopus",
+        "text": "Exactly like a house. Follow it, and you find the value.",
+        "audio": "audio/line_04.wav",
+        "alignment": "audio/line_04.alignment.json",
+        "start_ms": 10500,
+        "duration_ms": 3000,
+        "gain_db": 0
+      }
+    ],
+    "sfx": [],
+    "music": []
+  }
+}

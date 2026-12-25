@@ -80,6 +80,60 @@
       },
       "image": "sprite_movement_0080.png",
       "project": "sprite_movement"
+    },
+    {
+      "frame": 21,
+      "hashes": {
+        "linux-gcc": "2f8ad3abce7244d41910b1a9634279d1",
+        "windows-msvc": "2f8ad3abce7244d41910b1a9634279d1"
+      },
+      "image": "character_demo_0021.png",
+      "project": "character_demo"
+    },
+    {
+      "frame": 48,
+      "hashes": {
+        "linux-gcc": "be69f06c20556315c792da566fda7be0",
+        "windows-msvc": "be69f06c20556315c792da566fda7be0"
+      },
+      "image": "character_demo_0048.png",
+      "project": "character_demo"
+    },
+    {
+      "frame": 99,
+      "hashes": {
+        "linux-gcc": "13a730a0700303fbdb4c49bfde0330e9",
+        "windows-msvc": "13a730a0700303fbdb4c49bfde0330e9"
+      },
+      "image": "character_demo_0099.png",
+      "project": "character_demo"
+    },
+    {
+      "frame": 180,
+      "hashes": {
+        "linux-gcc": "706c044d7a369b0946da58aa2ac2c450",
+        "windows-msvc": "706c044d7a369b0946da58aa2ac2c450"
+      },
+      "image": "character_demo_0180.png",
+      "project": "character_demo"
+    },
+    {
+      "frame": 279,
+      "hashes": {
+        "linux-gcc": "43d86b8dfe1fcd2e2f264d4105d7f653",
+        "windows-msvc": "43d86b8dfe1fcd2e2f264d4105d7f653"
+      },
+      "image": "character_demo_0279.png",
+      "project": "character_demo"
+    },
+    {
+      "frame": 408,
+      "hashes": {
+        "linux-gcc": "0d1059a31765b1210b23c06869e2d6eb",
+        "windows-msvc": "0d1059a31765b1210b23c06869e2d6eb"
+      },
+      "image": "character_demo_0408.png",
+      "project": "character_demo"
     }
   ]
 }

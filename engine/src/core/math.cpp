@@ -43,6 +43,37 @@ SinCos rotate_quadrant(double x, std::int64_t quadrant) {
     }
 }
 
+// For x from 0 up.
+double atan_positive(double x) {
+    constexpr double high[] = {0.0, 4.63647609000806093515e-01, 7.85398163397448278999e-01, 9.82793723247329054082e-01, 1.57079632679489655800e+00};
+    constexpr double low[] = {0.0, 2.26987774529616870924e-17, 3.06161699786838301793e-17, 1.39033110312309984516e-17, 6.12323399573676603587e-17};
+    if (x > 1.0e18) return high[4] + low[4];
+    int base = 0;
+    if (x >= 2.4375) {
+        base = 4;
+        x = -1.0 / x;
+    } else if (x >= 1.1875) {
+        base = 3;
+        x = (x - 1.5) / (1.0 + 1.5 * x);
+    } else if (x >= 0.6875) {
+        base = 2;
+        x = (x - 1.0) / (x + 1.0);
+    } else if (x >= 0.4375) {
+        base = 1;
+        x = (2.0 * x - 1.0) / (2.0 + x);
+    }
+    const double z = x * x;
+    const double w = z * z;
+    const double odd = z * (3.33333333333329318027e-01 +
+                            w * (1.42857142725034663711e-01 +
+                                 w * (9.09088713343650656196e-02 +
+                                      w * (6.66107313738753120669e-02 + w * (4.97687799461593236017e-02 + w * 1.62858201153657823623e-02)))));
+    const double even = w * (-1.99999999998764832476e-01 +
+                             w * (-1.11111104054623557880e-01 +
+                                  w * (-7.69187620504482999495e-02 + w * (-5.83357013379057348645e-02 + w * -3.65315727442169155270e-02))));
+    return high[base] - ((x * (odd + even) - low[base]) - x);
+}
+
 double scale_by_power_of_two(double value, int exponent) {
     // Split in two so that results near the ends of the range do not overflow half way.
     const int half = exponent / 2;
@@ -70,6 +101,13 @@ SinCos sincos_degrees(double degrees) {
 
 double sin(double radians) { return sincos(radians).sin; }
 double cos(double radians) { return sincos(radians).cos; }
+
+double atan2(double y, double x) {
+    if (x != x || y != y || (x == 0.0 && y == 0.0)) return 0.0;
+    const double angle = x == 0.0 ? kPi / 2.0 : atan_positive(std::fabs(y / x));
+    const double turned = x < 0.0 ? kPi - angle : angle;
+    return y < 0.0 ? -turned : turned;
+}
 
 double exp(double x) {
     if (x != x) return 0.0;

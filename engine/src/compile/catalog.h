@@ -23,10 +23,31 @@ struct Property {
     bool discrete = false;             // Jumps between values unless a clip asks for something else.
 };
 
+struct Param {
+    // What the value names, which needs the project to check.
+    enum class Names { nothing, mark, line, place };
+    Property property;
+    bool required = false;
+    Json fallback = nullptr;  // Null if leaving it out means something of its own.
+    Names names = Names::nothing;
+    bool whole = false;
+};
+
+// An action of a character. Two actions of one character may overlap only if they claim different channels.
+struct Action {
+    std::string id;
+    std::vector<Param> params;
+    // "arm" and "tentacle" stand for the limbs chosen by the parameter of that name.
+    std::vector<std::string> channels;
+    // Moved only while no other action claims them.
+    std::vector<std::string> spare_channels;
+    std::int64_t blend_ms = 150;  // In and out, unless the clip says otherwise.
+};
+
 struct Character {
     std::string id;
     std::vector<std::string> expressions;
-    std::vector<std::string> actions;
+    std::vector<Action> actions;
 };
 
 struct Component {
@@ -36,6 +57,8 @@ struct Component {
 
 const std::vector<Character>& characters();
 const Character* find_character(std::string_view id);
+// Null if the character has no such action.
+const Action* find_action(const Character& character, std::string_view id);
 const std::vector<Component>& components();
 const Component* find_component(std::string_view id);
 const std::vector<std::string>& camera_actions();

@@ -1,6 +1,6 @@
 # Animation Engine: technical specification
 
-Version 1.1, 24 December 2026 (Phase 0, updated by Phases 1 and 2). This turns the project blueprint into decisions that a coding agent can implement. Where the two differ, section 2 says so and this document wins. "Must" marks a requirement that a test has to cover.
+Version 1.2, 25 December 2026 (Phase 0, updated by Phases 1 to 3). This turns the project blueprint into decisions that a coding agent can implement. Where the two differ, section 2 says so and this document wins. "Must" marks a requirement that a test has to cover.
 
 Files that belong to this specification:
 
@@ -9,6 +9,8 @@ Files that belong to this specification:
 | `schemas/*.schema.json` | 19 JSON Schemas. They are the authority on file shapes; this text explains meaning. |
 | `templates/scenes/*.json` | The studio, the concept stage and the floating object stage, with coordinates |
 | `examples/sprite_movement/` | Five seconds of tweens, keyframes, sets and a preset |
+| `templates/characters/*.json` | The rigs of Balthazar and the octopus, with their placeholder shapes |
+| `examples/character_demo/` | Fourteen seconds in which both characters act and talk, with silent stand-in audio |
 | `examples/pointer_demo/` | A valid 12-second project using placeholder art and silent stand-in audio |
 | `tests/invalid_cases.json` | Edits that break the sample, with the error code each must produce |
 | `tests/invalid_cases_engine.json` | More of them, for rules that only the engine checks |
@@ -227,7 +229,9 @@ An action emits events at known times, such as `footstep`, `landed` or `line_rev
 
 ## 7. Characters
 
-Schema: `rig.schema.json`. A rig is a tree of parts plus channels, expressions and anchors. Every rig has the anchors `head`, `face`, `center`, `feet` and `hand_left`/`hand_right` or `tentacle_tip_1..8`.
+Schema: `rig.schema.json`. A rig is a tree of parts plus channels, expressions and anchors. Every rig has the anchors `head`, `face`, `center`, `feet` and `hand_left`/`hand_right` or `tentacle_tip_1..8`. An object or effect attached to an anchor follows it as the character moves.
+
+The parts are drawn from the rig's placeholder shapes. Artwork named by a part's `asset` is **not drawn yet**, because none exists.
 
 ### 7.1 Channels and layers
 
@@ -238,7 +242,12 @@ Actions claim channels. Two actions on one character may overlap only if their c
 | Balthazar | `root`, `body`, `legs`, `arm_left`, `arm_right`, `head`, `face`, `eyes`, `mouth` |
 | Octopus | `root`, `body`, `face`, `eyes`, `mouth`, `mood`, `tentacle_1` .. `tentacle_8` |
 
-A pose is built in this order: idle (only on unclaimed channels), actions with blend-in and blend-out (default 150 ms), direct clips on part properties, then secondary motion added on top.
+A pose is built in this order: idle (only on unclaimed channels), actions, direct clips on part properties, then secondary motion added on top.
+
+- An action blends in from its start and blends out *after* its end. Both take 150 ms, or 300 ms for the gestures of an arm or tentacle, 200 ms for `look_at`, `shrug` and `react`, 250 ms for `float_to`, 350 ms for `sit` and `lean`, and 80 ms for `talk`.
+- Some actions use limbs only if nothing else claims them at the time: the arms in `walk`, `run`, `walk_to`, `run_to`, `shrug` and `react`, and the tentacles in `explain` and the octopus's `react`. They never cause a conflict over those limbs, so Balthazar can point while walking.
+- A clip on `eyes.*`, `mouth.*`, `mood.color` or `tentacle_N.*` holds its value and wins over actions from then on.
+- `express`, `set_mood` and travel become ordinary clips with names such as `<clip id>/position`, so section 6.3 applies to them.
 
 ### 7.2 Actions in v1
 
@@ -254,7 +263,7 @@ Parameters in brackets are optional. "Arms" means the arm channels not otherwise
 | `talk` | both | `line` | mouth | - |
 | `express` | both | `expression`, [`intensity`] | face | - |
 | `set_mood` | O | `mood` | mood | - |
-| `look_at` | both | `at` (object, anchor or point) | eyes, head (B) | - |
+| `look_at` | both | `at` (object, anchor, point or `camera`) | eyes, head (B) | - |
 | `point` | both | `at`, [`arm` or `tentacle`] | one arm or tentacle | - |
 | `wave` | both | [`arm` or `tentacle`] | one arm or tentacle | - |
 | `explain` | O | `line`, [`energy`] | body, tentacles 1, 2, 7, 8 | - |
@@ -264,20 +273,23 @@ Parameters in brackets are optional. "Arms" means the arm channels not otherwise
 | `jump` | both | [`height`] | root, body, legs (B) | `landed` |
 | `react` | both | `kind`: `surprised`, `annoyed`, `delighted`, `confused` | body, head (B), arms or tentacles 3 to 6 | - |
 | `check_watch` | B | - | arm_left, head, eyes | - |
-| `sit`, `lean` | B | `mark` | root, body, legs | - |
+| `sit`, `lean` | B | [`mark` or `position`] | root, body, legs | - |
 
 - `run_to` derives the step count from distance and stride (B: walk 130 units, run 230 units per step) and fits it to the duration, so feet do not slide. Speeds outside 150 to 1400 units per second give `W_UNNATURAL_SPEED`.
-- `walk_to`, `run_to` and `float_to` write to `position` and follow its overlap rule. Direction of travel sets `facing`.
+- `walk_to`, `run_to` and `float_to` write to `position` and follow its overlap rule. Direction of travel sets `facing`, which is also an ordinary property (`left` or `right`). A mark must exist on every stage the character is on; the first of them gives the position.
+- `sit` and `lean` first travel to the mark, if there is one, in at most half of the clip and at most 900 ms. A stool appears while Balthazar sits.
+- Looking or pointing at another character aims at where its anchor is at rest, so two characters that look at each other do not depend on each other. Its position and travel are followed.
 - Pointing uses two-bone inverse kinematics solved directly, so it needs no iteration.
 
 ### 7.3 Faces and speech
 
-Expressions. Balthazar: `neutral`, `confused`, `worried`, `excited`, `angry`, `surprised`, `exhausted`, `smug`, `panicked`. Octopus: `neutral`, `happy`, `excited`, `smug`, `annoyed`, `confused`, `focused`, `shocked`, `satisfied`.
+Expressions, defined in each rig. Balthazar: `neutral`, `confused`, `worried`, `excited`, `angry`, `surprised`, `exhausted`, `smug`, `panicked`. Octopus: `neutral`, `happy`, `excited`, `smug`, `annoyed`, `confused`, `focused`, `shocked`, `satisfied`.
 
 Separate animatable properties: `face.expression`, `face.intensity` (0..1), `eyes.shape`, `eyes.direction` (vec2, -1..1), `eyes.open` (0..1.5), `mouth.shape`, `mouth.open`. An expression sets defaults for these, and changing it cross-fades over the clip's duration (default 250 ms).
 
 - **Blinking** is automatic. Time is cut into 4-second slots, each with one 140 ms blink at a position chosen by `noise`. About one slot in six gets a second blink.
-- **Mouth shapes**: `closed`, `small`, `open`, `wide`, `round`, `teeth_lip`, `tongue`, `rest`. `talk` uses phoneme times if the alignment has them. Otherwise it splits each word into letter groups and spreads them over the word. Openness follows the loudness of the audio, measured in 20 ms windows and stored at compile time. The mouth is at `rest` in pauses over 120 ms.
+- **Eye shapes**: `round`, `wide`, `narrow`, `half`, `happy`, `angry`, `sad`, `doubtful`.
+- **Mouth shapes** for speech: `closed`, `small`, `open`, `wide`, `round`, `teeth_lip`, `tongue`, `rest`. Expressions also use `smile`, `grin`, `frown`, `smirk`, `gasp`, `grimace` and `wavy`. `talk` uses phoneme times if the alignment has them. Otherwise it splits each word into letter groups and spreads them over the word. Openness follows the loudness of the audio, measured in 20 ms windows and stored at compile time. The mouth is at `rest` in pauses over 120 ms. For a silent file, such as stand-in audio, openness is fixed for each shape.
 
 ### 7.4 Octopus colour
 
@@ -296,7 +308,7 @@ Each of the eight has a root on the body and six control points, exposed as `ten
 
 Resting motion for control point k (0 to 5): `rest_k + normal × A × (k/5)^1.5 × sin(2π(t/T + phase) - 0.9k)`, with A = 14 units, T = 2.6 s ± 15% chosen by `noise`, and a different phase per tentacle.
 
-**Follow-through.** Point k lags the body: `offset_k(t) = Σ w_k(i) × (d(t - i·25 ms) - d(t))` for i = 0..23, where d is the root's world position before secondary motion and w_k are normalised samples of a damped spring response (2.2 Hz, damping 0.45, delay 30 ms × k). Before time 0, d is d(0). The cost is fixed and any frame can be evaluated alone. Balthazar's hair and sleeves use the same function.
+**Follow-through.** Point k lags the body: `offset_k(t) = Σ w_k(i) × (d(t - i·25 ms) - d(t))` for i = 0..23, where d is the root's world position before secondary motion and w_k are normalised samples of a damped spring response (2.2 Hz, damping 0.45, delay 30 ms × k). Before time 0, d is d(0). The cost is fixed and any frame can be evaluated alone. Balthazar's hair and sleeves use the same function. The lag is limited smoothly to 130 units, so a very fast move does not tear a limb away.
 
 ## 8. Camera and shots
 
@@ -584,7 +596,7 @@ schemas/  templates/{scenes,characters,theme.json}  examples/  tests/golden/  to
 
 `jobs/`, `database/`, build output and `.animator/` are not committed. Large media uses Git LFS.
 
-Module rule: `core` depends on nothing, `compile` on `core`, `render` on `compile`, and nothing depends on `cli` or `rpc`. SDL appears only in `engine/src/cli/preview_window`.
+Module rule: `core` depends on nothing, `compile` and `rig` on `core` and each other, `render` on both, and nothing depends on `cli` or `rpc`. SDL appears only in `engine/src/cli/preview_window`.
 
 | Document | Source |
 |---|---|
@@ -598,6 +610,7 @@ Module rule: `core` depends on nothing, `compile` on `core`, `render` on `compil
 - **Unit**: easing, time conversion, noise, property evaluation, camera bounds, inverse kinematics.
 - **Conformance**: the engine must accept the sample and return the listed code for each case in `tests/invalid_cases.json`.
 - **Golden**: the ten projects in blueprint section 16. Each keeps hashes for about ten chosen frames plus small reference PNGs. A deliberate change needs `tools/bless_golden.py` and a reviewed image diff.
+- **Characters**: every action moves its character and gives the channels back, planted feet do not slide, and no point of a character jumps between moments 4 ms apart.
 - **Determinism**: each golden project rendered with 1 and N workers, and in random frame order.
 - **Fuzz**: the JSON loader and the validator must never crash on malformed input.
 - **Recovery**: kill a render and a job at each stage, restart, and compare with an uninterrupted run.

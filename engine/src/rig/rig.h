@@ -1,0 +1,90 @@
+// A character's skeleton, stand-in artwork and expressions, read from templates/characters/<id>.json.
+#pragma once
+
+#include <array>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "compile/shape.h"
+#include "core/json_doc.h"
+#include "rig/face.h"
+
+namespace ae {
+
+struct RigPart {
+    std::string id;
+    int parent = -1;  // Always an earlier part.
+    Vec2 position;    // Of the joint, in the parent's space.
+    int z = 0;
+    std::optional<ShapeData> art;
+    Vec2 art_offset;  // From the joint to where the shape's own origin goes.
+    bool recolor = false;
+    double follow = 0.0;  // Degrees of follow-through per 100 units of lag.
+    double lowest = -1.0e6;  // Limits of the rotation.
+    double highest = 1.0e6;
+};
+
+struct RigTentacle {
+    Vec2 root;
+    std::vector<Vec2> points;  // Six, from the root.
+    double width_root = 0.0;
+    double width_tip = 0.0;
+    int z = 0;
+    double phase = 0.0;
+};
+
+// Two bones and what hangs at their end, such as an arm.
+struct RigChain {
+    int upper = -1;
+    int lower = -1;
+    int end = -1;
+    double upper_length = 0.0;
+    double lower_length = 0.0;
+    double bend = 1.0;  // Which way the middle joint goes.
+};
+
+struct RigAnchor {
+    int part = 0;
+    Vec2 position;
+    Vec2 rest;  // In the character's space while nothing moves it.
+};
+
+struct MoodColors {
+    Color shade;
+    Color base;
+    Color light;
+};
+
+struct Rig {
+    std::string id;
+    std::vector<RigPart> parts;
+    std::vector<RigTentacle> tentacles;  // Eight or none.
+    std::map<std::string, RigAnchor> anchors;
+    std::map<std::string, FacePose> expressions;
+    std::map<std::string, MoodColors> moods;
+    FaceLayout face;
+    int body = -1;    // The part that leans.
+    int pelvis = -1;  // The part that carries the body and the legs, or the body itself.
+    int head = -1;    // None for the octopus.
+    std::array<RigChain, 2> arms;  // Left, right.
+    std::array<RigChain, 2> legs;
+    double ankle = 0.0;  // Height of the ankles above the ground.
+
+    bool walks() const { return legs[0].upper >= 0; }
+    int find_part(const std::string& name) const;  // -1 if there is none.
+    // Everything after the # of a reference: anchors and parts.
+    std::vector<std::string> places() const;
+    // Where an anchor or part rests. The name must be one of places(), or empty for the middle.
+    Vec2 rest_of(const std::string& place) const;
+};
+
+// Reports what the schema cannot check and returns null if there is anything.
+std::shared_ptr<const Rig> read_rig(const JsonDoc& doc, Diagnostics& diagnostics);
+
+// The colours of any mood colour. A named mood gives exactly its own three.
+MoodColors mood_colors(const Rig& rig, Color base);
+
+}  // namespace ae
