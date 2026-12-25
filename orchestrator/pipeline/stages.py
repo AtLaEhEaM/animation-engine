@@ -6,7 +6,7 @@ import os, re, shutil, subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ..agents import PROMPT_VERSION, director, illustrator, researcher, reviewer, writer
+from ..agents import PROMPT_VERSION, director, illustrator, researcher, reviewer, stylist, writer
 from ..documents import digest, file_digest, problems, read_json, require, write_json
 from ..engine import EngineError
 from ..providers import ProviderError
@@ -182,10 +182,10 @@ def visual_planning(ctx):
     lines, redo = {line["id"]: line for line in said["lines"]}, ctx.notes("visual_planning")
     folder, visuals = workshop(ctx, said), {}
     words = {id: each["words"] for id, each in alignments.items()}
-    before = None
+    before, look = None, chosen_look(ctx, said, story)
 
     def board():
-        return director.Director(said, story, visuals, words, starts, end).storyboard(ctx.brief)
+        return director.Director(said, story, visuals, words, starts, end, look).storyboard(ctx.brief)
 
     def attempt(chunk, visual):
         """Whether the engine accepts the video with this picture in it."""
@@ -252,6 +252,27 @@ def visual_planning(ctx):
     final["chunks"] = [{k: v for k, v in chunk.items() if k != "effects" or v} for chunk in final["chunks"]]
     write_json(ctx.out / "storyboard/storyboard.json", require(final, "storyboard"))
     shutil.rmtree(folder, ignore_errors=True)
+
+
+def chosen_look(ctx, said, story):
+    """The colours of the video and what moves behind its pictures. Kept, so that a repaired picture does not repaint the rest."""
+    kept = ctx.job / "state/looks" / (digest(said["title"], [chunk["visual_concept"] for chunk in story["chunks"]], ctx.llm.name, PROMPT_VERSION) + ".json")
+    if kept.exists():
+        return read_json(kept)
+    recent = []
+    for board in sorted(ctx.job.parent.glob("*/storyboard/storyboard.json"), key=lambda path: path.stat().st_mtime, reverse=True)[:6]:
+        if board.parent.parent != ctx.job:
+            recent.append(read_json(board).get("look", {}).get("scheme"))
+    try:
+        found = stylist.look(ctx.ask, said, story, recent)
+        ctx.log(f"Colours: {found['scheme']} ({found['mood']}).")
+    except ProviderError as error:
+        if error.permanent:
+            raise
+        ctx.log(f"The model chose no colours that can be used, so a ready scheme is taken: {error}")
+        found = stylist.fallback(said, story, recent)
+    write_json(kept, found)
+    return found
 
 
 def terms_key(terms):

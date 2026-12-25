@@ -16,6 +16,7 @@ namespace ae {
 namespace {
 
 constexpr double kBezel = 12.0;
+constexpr double kInk = 5.0;
 
 template <typename... Handlers>
 struct Overload : Handlers... {
@@ -438,15 +439,18 @@ private:
         switch (box.role) {
             case EnvironmentBox::Role::background: canvas.fill(matrix, area, color); break;
             case EnvironmentBox::Role::screen:
+                canvas.fill(matrix, BLRoundRect(area.x - kBezel - kInk, area.y - kBezel - kInk, area.w + 2.0 * (kBezel + kInk), area.h + 2.0 * (kBezel + kInk), kBezel + kInk), BLRgba32(box.ink.argb));
                 canvas.fill(matrix, BLRoundRect(area.x - kBezel, area.y - kBezel, area.w + 2.0 * kBezel, area.h + 2.0 * kBezel, kBezel), shade(box.color, 32));
                 canvas.fill(matrix, area, color);
                 break;
             default: {
+                if (!box.art.empty()) break;  // The art is all of it.
                 const double radius = std::min({8.0, area.w / 4.0, area.h / 4.0});
                 canvas.fill(matrix, BLRoundRect(area.x, area.y, area.w, area.h, radius), color);
                 canvas.fill(matrix, BLRoundRect(area.x, area.y, area.w, std::min(6.0, area.h / 4.0), radius / 2.0), shade(box.color, 18));
             }
         }
+        for (const PlacedArt& each : box.art) draw_shape(canvas, each.shape, within(matrix, each.at));
     }
 
     void draw_placeholder(Canvas& canvas, const Placeholder& stand_in, const BLMatrix2D& matrix) const {

@@ -96,6 +96,70 @@
         540
       ],
       "description": "Middle of the right content column."
+    },
+    {
+      "id": "left_default",
+      "position": [
+        250,
+        1010
+      ],
+      "description": "Balthazar's home. Feet position, left of the desk."
+    },
+    {
+      "id": "left_near_monitor",
+      "position": [
+        420,
+        1010
+      ],
+      "description": "Close to the main monitor, just inside the desk's left edge."
+    },
+    {
+      "id": "left_offscreen",
+      "position": [
+        -260,
+        1010
+      ],
+      "description": "Fully outside the frame on the left."
+    },
+    {
+      "id": "right_offscreen",
+      "position": [
+        2180,
+        1010
+      ],
+      "description": "Fully outside the frame on the right."
+    },
+    {
+      "id": "right_default",
+      "position": [
+        1640,
+        620
+      ],
+      "description": "The octopus's home. Body centre, floating."
+    },
+    {
+      "id": "right_near_monitor",
+      "position": [
+        1520,
+        470
+      ],
+      "description": "Beside the main monitor, for pointing at it."
+    },
+    {
+      "id": "right_offscreen_float",
+      "position": [
+        2180,
+        620
+      ],
+      "description": "Fully outside the frame on the right, floating."
+    },
+    {
+      "id": "center_front",
+      "position": [
+        960,
+        1040
+      ],
+      "description": "In front of the desk."
     }
   ],
   "objects": [
@@ -110,7 +174,8 @@
         "y": -54,
         "width": 2112,
         "height": 1188
-      }
+      },
+      "paint": "background"
     }
   ],
   "framings": [
@@ -121,6 +186,11 @@
         540
       ],
       "zoom": 1
+    },
+    {
+      "preset": "character_closeup",
+      "zoom": 2,
+      "subject_anchor": "head"
     }
   ],
   "variants": [

@@ -11,8 +11,36 @@ HOLDING = {"highlight", "highlight_cell", "highlight_range", "highlight_point", 
 TAKES = {"type_lines": 1200, "reveal_lines": 700, "replace_lines": 700, "draw": 1300, "walk_path": 1800, "highlight_path": 1600, "reveal_all": 1200, "reveal": 900, "type_command": 700, "print_output": 400, "pop": 220, "highlight_lines": 300, "set_value": 450}
 ACTS = {"gesture": 1500, "shrug": 1000, "think": 1500, "point": 1500, "check_watch": 1400, "react": 1000, "jump": 800, "wave": 1300, "look_at": 1200, "explain": 0}
 PUSH = {"studio_wide": 1.06, "studio_medium": 1.06, "character_closeup": 1.1, "monitor_closeup": 1.05, "concept_stage": 1.04, "floating_object_demo": 1.04}
-COLORS = {"white": "#E6EDF3", "yellow": "#EDB93A", "red": "#D0453F", "green": "#4FB286", "blue": "#5CC8FF"}
-GAINS = {"sfx.whoosh": -5, "sfx.click": -6, "sfx.pop": -3, "sfx.buzz": -4, "sfx.thud": -3, "sfx.ding": -3}
+COLORS = {"white": "text", "yellow": "warn", "red": "danger", "green": "ok", "blue": "accent"}  # Names of colours in the scheme.
+CHART = {"first": 0.08, "spread": 0.55, "rise": 0.3, "race": 0.87}  # When things happen while a chart is drawn, as in engine/src/visuals/chart.cpp.
+CHART_MS = 2200
+SPECIAL = {"spotlight": ("rays", 1), "shock": ("lines", 3)}  # Stages for one character: what moves behind, and how fast.
+GAINS = {"sfx.whoosh": -5, "sfx.click": -6, "sfx.pop": -3, "sfx.buzz": -4, "sfx.thud": -3, "sfx.ding": -3, "sfx.ticks": -5, "sfx.hit": -4, **{f"sfx.note_{step}": -4 for step in range(1, 9)}}
+
+
+def winner(props):
+    """The number of the point that lights up at the end of a chart, or None. As find_winner() in chart.cpp."""
+    kind = props.get("winner", "biggest")
+    values = [(value, i) for series in props["series"] for i, value in enumerate(series["values"])]
+    best = (max if kind == "biggest" else min)(value for value, _ in values)
+    found = [i for value, i in values if value == best]
+    return found[0] if kind != "none" and props["kind"] != "line" and len(found) == 1 and len(values) > 1 else None
+
+
+def chart_moments(props):
+    """When the bars of a chart rise and when its winner has landed, as shares of the clip that draws it."""
+    values = props["series"][0]["values"]
+    count, best = max(len(series["values"]) for series in props["series"]), winner(props)
+    if props["kind"] == "race":
+        lands = [CHART["first"] + CHART["race"] * value / max(max(values), 1e-9) for value in values]
+    else:
+        lands = [CHART["first"] + CHART["spread"] * i / count + CHART["rise"] for i in range(count)]
+    if props["kind"] == "race":
+        order = sorted(range(count), key=lambda i: lands[i])
+        steps = [(lands[i], n) for n, i in enumerate(order)]
+    else:
+        steps = [(lands[i] - CHART["rise"] * 0.7, i) for i in range(count)]
+    return steps, lands[best] if best is not None else None
 
 
 class Surface:
@@ -55,9 +83,9 @@ def sized(component, props, room, scale=1.0, later=()):
         columns = [longest(column) for column in zip(props["columns"], *[row + [""] * (len(props["columns"]) - len(row)) for row in props["rows"]])]
         out.update(width=round(width), font_size=fit(60, width * 0.86 / (sum(columns) + 2 * len(columns)) / 0.58, height / (len(props["rows"]) + 1) / 2))
     elif component == "diagram.chart":
-        out.update(width=round(width * 0.92), height=round(height), font_size=fit(44, width / 26))
+        out.update(width=round(width * 0.92), height=round(height), font_size=fit(54, width / 21))
     elif component == "diagram.steps":
-        out.update(width=round(width * 0.85), font_size=fit(68, height / len(props["items"]) / 1.9, width * 0.85 / (longest(props["items"]) + 4) / 0.56))
+        out.update(width=round(width * 0.85), font_size=fit(92, height / len(props["items"]) / 1.9, width * 0.85 / (longest(props["items"]) + 4) / 0.56))
     elif component == "diagram.math":
         out.update(width=round(width), font_size=fit(150, width / max(6, len(re.sub(r"\\[a-z]+|[{}_^ ]", "", props["latex"]))) / 0.62))
     elif component == "memory.stack_heap":
@@ -67,7 +95,7 @@ def sized(component, props, room, scale=1.0, later=()):
         cell = min(190, width / columns)
         out.update(columns=columns, cell_width=round(cell), cell_height=round(min(130, cell * 0.7)), font_size=fit(56, cell * 0.8 / longest([*props["cells"], *later]) / 0.6))
     elif component == "data.array":
-        cell = min(210, width / (len(props["values"]) + 0.5) - 14)
+        cell = min(210, width / (len(props["values"]) + 0.2) - 10)
         out.update(cell_size=round(cell), font_size=fit(84, cell * 0.8 / longest([*props["values"], *later]) / 0.6))
     return out
 
@@ -90,6 +118,8 @@ class Compiler:
         starts, self.end = fits
         self.starts = {line["id"]: start for line, start in zip(self.lines, starts)}
         self.surface = STAGES[storyboard.get("format", "wide")]
+        self.look = storyboard.get("look", {}).get("colors", {})
+        self.draws = []  # Charts: when, how long, and their props.
         self.clips, self.objects, self.sfx, self.stages, self.origin = [], [], [], [{"id": "studio", "environment": "technical_studio"}], {}
         self.busy = {}
 
@@ -139,7 +169,7 @@ class Compiler:
             kept.append((ms if kept else 0, shot))
         self.cuts = []
         for (ms, shot), stop in zip(kept, [ms for ms, _ in kept[1:]] + [self.end]):
-            stage = shot["stage"] if shot["stage"] == "studio" else "s_" + shot["stage"]
+            stage = shot["stage"] if shot["stage"] == "studio" or shot["stage"] in SPECIAL else "s_" + shot["stage"]
             out = {"id": shot["id"], "stage": stage, "preset": shot["preset"], "start_ms": ms}
             if "subject" in shot:
                 out["subject"] = shot["subject"]
@@ -147,9 +177,13 @@ class Compiler:
                 out["transition_in"] = {"type": shot["transition"], "duration_ms": min(300, stop - ms - 100)}
             self.cuts.append(out)
             base = {"studio_medium": 1.12, "character_closeup": 1.7 if self.board.get("format") == "vertical" else 2, "monitor_closeup": 1.12 if self.board.get("format") == "vertical" else 1.9}.get(shot["preset"], 1)
+            shocked = shot["stage"] == "shock"
+            self.clip(f"{shot['id']}_wobble", type="action", target="camera", action="wobble", start_ms=ms, duration_ms=stop - ms, params={"amplitude": 20, "frequency": 1.6, "tilt": 1.2} if shocked else {"amplitude": 8})
             focus = shot.get("focus")
             if focus and f"{shot['id']}_focus" not in self.dropped:
                 self.clip(f"{shot['id']}_focus", type="action", target="camera", action="focus", start_ms=ms, duration_ms=min(400, stop - ms), params={"at": focus, "margin": 210})
+            elif shocked:
+                self.clip(f"{shot['id']}_rush", type="action", target="camera", action="dramatic_zoom", start_ms=ms, duration_ms=min(450, stop - ms), params={"zoom": 1.3})
             else:
                 self.clip(f"{shot['id']}_push", type="action", target="camera", action="zoom_to", start_ms=ms, duration_ms=stop - ms, params={"zoom": round(base * PUSH[shot["preset"]], 3)})
 
@@ -181,8 +215,18 @@ class Compiler:
                 for i, beat in enumerate(part["beats"], 1):
                     self.act(f"{chunk['id']}_{who}_{i}", who, beat)
         looks = {line["speaker"]: line for line in reversed(self.lines)}
+        special = [name for name in SPECIAL if any(cut["stage"] == name for cut in self.cuts)]
+        for name in special:
+            self.stages.append({"id": name, "environment": "concept_stage"})
+            self.backdrop(name, *SPECIAL[name], bright=True)
+        for cut, stop in zip(self.cuts, [c["start_ms"] for c in self.cuts[1:]] + [self.end]):
+            if cut["stage"] in special:  # Only one of them is in this picture.
+                other = "octopus" if cut["subject"] == "balthazar" else "balthazar"
+                self.clip(f"{cut['id']}_alone", type="set", target=other, property="visible", start_ms=cut["start_ms"], value=False)
+                if stop < self.end:
+                    self.clip(f"{cut['id']}_back", type="set", target=other, property="visible", start_ms=stop, value=True)
         for who, mark, facing, layer in (("balthazar", "left_near_monitor", "right", "characters_front"), ("octopus", "right_default", "left", "characters_front")):
-            item = {"id": who, "type": "character", "character": who, "stages": ["studio"], "layer": layer, "facing": facing, "expression": looks[who]["expression"] if who in looks else "neutral"}
+            item = {"id": who, "type": "character", "character": who, "stages": ["studio", *special], "layer": layer, "facing": facing, "expression": looks[who]["expression"] if who in looks else "neutral"}
             if who == "octopus":
                 item["mood"] = looks[who]["mood"] if who in looks else "purple"
             self.objects.append({**item, "transform": {"mark": first.get(who) or mark}})
@@ -205,17 +249,37 @@ class Compiler:
 
     # ---- Pictures ----
 
+    def backdrop(self, stage, pattern, speed=1, **more):
+        wide = self.board.get("format", "wide") == "wide"
+        self.objects.append({"id": stage + "_bg", "type": "component", "component": "backdrop.pattern", "stages": [stage], "layer": "background", "z": 1, "transform": {"position": [960, 540] if wide else [540, 960]},
+                             "props": {"pattern": pattern, "speed": speed, **({} if wide else {"width": 1188, "height": 2112}), **more}})
+
+    def on_screen(self, name, spans):
+        """The monitor shows something for these times, but not behind a face, where it would be cut off."""
+        changes, shown = {}, True
+        faces = [(cut["start_ms"], stop) for cut, stop in zip(self.cuts, [c["start_ms"] for c in self.cuts[1:]] + [self.end]) if cut["stage"] == "studio" and cut["preset"] == "character_closeup"]
+        for ms in sorted({0, *(ms for span in [*spans, *faces] for ms in span)}):
+            changes[ms] = any(a <= ms < b for a, b in spans) and not any(a <= ms < b for a, b in faces)
+        for ms, now in sorted(changes.items()):
+            if ms < self.end and now != shown:
+                self.clip(f"{name}_{'on' if now else 'off'}_{ms}", type="set", target=name, property="visible", start_ms=ms, value=now)
+            shown = now
+
     def visuals(self):
         found = {}
         for number, chunk in enumerate(self.board["chunks"]):
             for visual in chunk["visuals"]:
-                kept = found.setdefault(visual["id"], {"visual": visual, "beats": [], "from": self.spans[number][0], "until": 0})
+                kept = found.setdefault(visual["id"], {"visual": visual, "background": chunk.get("background", "waves"), "beats": [], "from": self.spans[number][0], "until": 0})
                 kept["until"] = self.spans[number][1]
                 kept["beats"] += [(chunk["id"], i, beat) for i, beat in enumerate(visual["beats"])]
+        for monitor, pattern, size in (("main_monitor", "dots", (1600, 900)), ("left_monitor", "lines", (800, 450)), ("right_monitor", "waves", (800, 450))):
+            self.objects.append({"id": monitor + "_bg", "type": "component", "component": "backdrop.pattern", "parent": monitor + "#screen", "z": -1, "transform": {"position": [size[0] / 2, size[1] / 2]}, "props": {"pattern": pattern, "width": size[0], "height": size[1]}})
         titles = []
         for id, each in found.items():
             stage = "s_" + id
             self.stages.append({"id": stage, "environment": "concept_stage"})
+            other = self.board.get("look", {}).get("neighbour") if len(self.stages) % 2 else None
+            self.backdrop(stage, each["background"], **({"colors": other} if other else {}))
             if each["visual"]["component"] == "text":
                 self.big_words(id, stage, each)
                 titles.append((each["from"], each["until"]))
@@ -229,30 +293,29 @@ class Compiler:
                 props = sized(component, each["visual"]["props"], surface.room, self.scales.get(name, 1.0), [beat["params"]["value"] for _, _, beat in each["beats"] if "value" in beat.get("params", {})])
                 self.objects.append({"id": name, "type": "component", "component": component, **place, "transform": {"position": surface.middle}, "props": props})
                 self.origin[name] = id
-                self.play(name, each["beats"])
-            if id in self.no_screen:
-                continue
-            if each["from"] > 0:
-                self.clip(f"{id}_tv_off", type="set", target=id + "_tv", property="visible", start_ms=0, value=False)
-                self.clip(f"{id}_tv_on", type="set", target=id + "_tv", property="visible", start_ms=each["from"], value=True)
-            if each["until"] < self.end:
-                self.clip(f"{id}_tv_gone", type="set", target=id + "_tv", property="visible", start_ms=each["until"], value=False)
+                self.play(name, each["beats"], props if component == "diagram.chart" else None)
+            if id not in self.no_screen:
+                self.on_screen(id + "_tv", [(each["from"], each["until"])])
         self.screen_title(titles or [(self.end, self.end)])
 
-    def play(self, name, beats):
+    def play(self, name, beats, chart=None):
         """The beats of a component, one after another. Each gets its time at a word, or right after the one before."""
         times, now = [], -1
         for _, _, beat in beats:
             now = max(now + 200, self.time(beat["at"]), 0)
             times.append(now)
+            if chart and beat["action"] == "draw":  # Nothing else happens before most of the bars are there.
+                now += CHART_MS // 2
         last = self.end - 100  # Beats that crowd at the end move back.
         for i in range(len(times) - 1, -1, -1):
             times[i] = min(times[i], last - 150)
             last = times[i]
         for i, ((chunk, number, beat), begin) in enumerate(zip(beats, times)):
             following = times[i + 1] if i + 1 < len(times) else self.end
-            length = max(120, min(TAKES.get(beat["action"], 550) if beat["action"] not in HOLDING else 1600, following - begin - 20))
+            length = max(120, min(CHART_MS if chart and beat["action"] == "draw" else TAKES.get(beat["action"], 550) if beat["action"] not in HOLDING else 1600, following - begin - 20))
             length = min(length, self.end - begin)
+            if chart and beat["action"] == "draw" and not name.endswith("_tv"):
+                self.draws.append((begin, length, chart, "s_" + name))
             clip = f"{name}_{chunk.removeprefix('chunk_')}_{number + 1}"
             self.origin[clip] = (chunk, number)
             self.clip(clip, type="action", target=name, action=beat["action"], **self.when(beat["at"], begin - self.time(beat["at"])), duration_ms=length, **({"params": beat["params"]} if beat.get("params") else {}))
@@ -268,7 +331,7 @@ class Compiler:
         for i, line in enumerate(lines, 1):
             name = f"{id}_{i}"
             self.origin[name] = id
-            self.objects.append({"id": name, "type": "text", "text": line["text"], "style": "title", "size": round(size), "stages": [stage], "layer": "characters_back", "color": COLORS[line.get("color", "white")],
+            self.objects.append({"id": name, "type": "text", "text": line["text"], "style": "title", "size": round(size), "stages": [stage], "layer": "characters_back", "color": self.color(line.get("color", "white")), "stroke": self.look.get("ink", "#17131C"), "stroke_width": round(size * 0.12),
                                  "transform": {"position": [x, round(y + (i - (len(lines) + 1) / 2) * size * 1.15)]}})
             if i not in beats:
                 continue
@@ -276,8 +339,25 @@ class Compiler:
             begin = min(max(0, self.time(at)), self.end - 400)
             self.clip(f"{name}_hide", type="set", target=name, property="opacity", start_ms=0, value=0)
             self.clip(f"{name}_show", type="set", target=name, property="opacity", **self.when(at, begin - self.time(at)), value=1)
+            if i > 1 or len(lines) == 1:  # The punch line shakes the picture and draws the eye.
+                self.clip(f"{name}_shake", type="action", target="camera", action="shake", **self.when(at, begin - self.time(at)), duration_ms=350, params={"amplitude": 14})
+                self.burst(f"{name}_lines", stage, begin)
             pop = 1.7 if len(line["text"]) * 0.64 * size * 1.7 <= self.surface.room[0] else 0.6  # A long word grows, because it would start outside the picture.
             self.clip(f"{name}_grow", type="tween", target=name, property="scale", **self.when(at, begin - self.time(at)), duration_ms=220, **{"from": [pop, pop]}, to=[1, 1], easing="ease_out")
+
+    def color(self, name):
+        return self.look.get(COLORS[name], {"white": "#FFFFFF", "yellow": "#FFD23F", "red": "#FF5D5D", "green": "#3DDC97", "blue": "#4CC9F0"}[name])
+
+    def seen(self, stage, ms):
+        """Whether the picture shows this stage then."""
+        return next((cut["stage"] for cut in reversed(self.cuts) if cut["start_ms"] <= ms), None) == stage
+
+    def burst(self, id, stage, begin):
+        """Lines that point at the middle, where something important has just appeared."""
+        length = min(700, self.end - begin)
+        if self.seen(stage, begin) and length >= 200:
+            wide = self.board.get("format", "wide") == "wide"
+            self.clip(id, type="effect", effect="speed_lines", start_ms=begin, duration_ms=length, params={"color": self.color("yellow"), "radius": 600 if wide else 620, "size": 46, "count": 44, "strength": 0.9})
 
     def screen_title(self, spans):
         """The monitor shows the title while the picture is only big words, which would be too much of the same."""
@@ -289,16 +369,8 @@ class Compiler:
         size = min(190, 1400 / longest(rows) / 0.6, 700 / len(rows) / 1.25)
         for i, row in enumerate(rows, 1):
             name = f"title_{i}"
-            self.objects.append({"id": name, "type": "text", "text": row, "style": "title", "size": round(size), "parent": "main_monitor#screen", "color": COLORS["yellow" if i == len(rows) else "white"], "transform": {"position": [800, round(450 + (i - (len(rows) + 1) / 2) * size * 1.25)]}})
-            now = True
-            changes = {0: False}
-            for begin, until in sorted(spans):
-                changes[begin] = True
-                changes[until] = changes.get(until, False)
-            for ms, shown in sorted(changes.items()):
-                if ms < self.end and shown != now:
-                    self.clip(f"{name}_{'on' if shown else 'off'}_{ms}", type="set", target=name, property="visible", start_ms=ms, value=shown)
-                    now = shown
+            self.objects.append({"id": name, "type": "text", "text": row, "style": "title", "size": round(size), "parent": "main_monitor#screen", "color": self.color("yellow" if i == len(rows) else "white"), "transform": {"position": [800, round(450 + (i - (len(rows) + 1) / 2) * size * 1.25)]}})
+            self.on_screen(name, spans)
 
     # ---- Captions and sound ----
 
@@ -330,6 +402,19 @@ class Compiler:
             for i, sound in enumerate(chunk["sfx"], 1):
                 if self.time(sound["at"]) < self.end - 300:
                     self.sfx.append({"id": f"{chunk['id']}_sound_{i}", "asset": sound["asset"], **self.when(sound["at"]), "gain_db": GAINS.get(sound["asset"], -3)})
+        for number, (begin, length, props, stage) in enumerate(self.draws, 1):
+            def play(name, asset, share):
+                self.sfx.append({"id": f"chart_{number}_{name}", "asset": asset, "start_ms": round(begin + share * length), "gain_db": GAINS[asset]})
+            steps, best = chart_moments(props)
+            shown = steps[::max(1, -(-len(steps) // 8))]  # At most eight tones, spread over the scale.
+            if length < 600 or begin + length > self.end - 300:
+                continue
+            play("ticks", "sfx.ticks", CHART["first"])
+            for i, (share, _) in enumerate(shown, 1):
+                play(f"note_{i}", f"sfx.note_{i}", share)
+            if best is not None:
+                play("hit", "sfx.hit", best)
+                self.burst(f"chart_{number}_lines", stage, round(begin + best * length))
 
     # ---- Files ----
 
@@ -337,7 +422,7 @@ class Compiler:
         used = sorted({"music.groove_120", "sfx.footstep_soft"} | {s["asset"] for s in self.sfx})
         wide = self.board.get("format", "wide") == "wide"
         return {"schema_version": "1.0", "kind": "project", "id": self.id, "title": self.script["title"], "description": self.script["central_idea"], "seed": 120,
-                "canvas": {"width": 1920 if wide else 1080, "height": 1080 if wide else 1920, "fps": {"num": 30, "den": 1}, "background": "#10151C"},
+                "canvas": {"width": 1920 if wide else 1080, "height": 1080 if wide else 1920, "fps": {"num": 30, "den": 1}, "background": self.look.get("background", "#10151C")}, **({"colors": self.look} if self.look else {}),
                 "stages": self.stages, "assets": [{"id": asset, "version": self.assets[asset]} for asset in used], "objects": self.objects,
                 "audio_mix": {"sample_rate": 48000, "loudness_lufs": -14, "true_peak_db": -1, "duck_db": -7, "duck_attack_ms": 80, "duck_release_ms": 250, "event_sounds": {"footstep": "sfx.footstep_soft"}},
                 "timeline": "timeline/timeline.json", "export": {"profile": "final", "min_duration_ms": SHORTEST, "max_duration_ms": LONGEST, "subtitles": True}}

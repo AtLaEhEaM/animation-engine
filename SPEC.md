@@ -344,13 +344,13 @@ Camera state is `center`, `zoom` (1 shows the full canvas) and `rotation`.
 |---|---|---|---|
 | `studio_wide` | `technical_studio` | 960, 540 | 1 |
 | `studio_medium` | `technical_studio` | 960, 575 | 1.12 |
-| `character_closeup` | `technical_studio` | subject's `head` | 2 |
+| `character_closeup` | `technical_studio`, `concept_stage` | subject's `head` | 2 |
 | `monitor_closeup` | `technical_studio` | 960, 390 | 1.9 |
 | `concept_stage` | `concept_stage` | 960, 540 | 1 |
 | `floating_object_demo` | `floating_object_demo` | 960, 540 | 1 |
 
 - Each shot starts from its preset. Camera clips target `camera`, change it within the shot and must not cross into the next (`E_CAMERA_CROSSES_SHOT`).
-- Camera actions: `pan_to` (`at`), `zoom_to` (`zoom`), `focus` (`at`, [`margin`], fits an object or part), `follow` (`target`, [`smoothing_ms`]), `shake` ([`amplitude`, `frequency`]), `dramatic_zoom` ([`zoom`]), `reset`. `follow` averages the target's position over a trailing window, so it stays a pure function of time.
+- Camera actions: `pan_to` (`at`), `zoom_to` (`zoom`), `focus` (`at`, [`margin`], fits an object or part), `follow` (`target`, [`smoothing_ms`]), `shake` ([`amplitude`, `frequency`]), `wobble` ([`amplitude`, `frequency`, `tilt`]), `dramatic_zoom` ([`zoom`]), `reset`. `shake` dies away; `wobble` stays the same for its whole clip and is meant to run under a shot, beside other camera actions. `follow` averages the target's position over a trailing window, so it stays a pure function of time.
 - **Bounds.** After all camera motion, the visible rectangle, including rotation, must lie inside the environment's bounds. If it is too large, zoom rises just enough; then the centre is moved inside. Shake is applied before this step and uses the 5% margin.
 - `dramatic_zoom` multiplies the zoom there is, by 1.5 unless told otherwise. `focus` works on characters, components and their parts, such as `memory_diagram#block_a`.
 - Transitions: `cut`, `dissolve`, `fade_black`, `wipe_left`, `wipe_right`, `zoom_through`. During one, both shots are drawn. The outgoing shot keeps animating past its end. A transition runs in the first moments of the new shot, so that a cut placed on a word or a beat stays there. It must be over before that shot ends (`E_SHOT_COVERAGE`). On the first shot it comes from the background colour.
@@ -370,7 +370,9 @@ A component is made once, from its properties and all of its actions in order of
 ### 9.1 Layout rules
 
 - Layout is computed from properties and is itself animated: when a block is added, others glide to their new places over the action's duration.
-- Theme colours and text styles come from `templates/theme.json`, created in Phase 1: background `#10151C`, panel `#1A222D`, line `#3A4757`, text `#E6EDF3`, muted `#8B9BAB`, accent `#5CC8FF`, ok `#4FB286`, warn `#EDB93A`, danger `#D0453F`.
+- Theme colours and text styles come from `templates/theme.json`. A project's `colors` replaces any of its colours by name, so one video can be a jungle and the next an ice cave. The names are `background`, `pattern` and `pattern_2` (the stage and what moves on it), `panel`, `line`, `text`, `muted`, `accent`, `warn`, `ok`, `danger`, and for the room `wall`, `wall_shade`, `floor`, `floor_shade`, `wood`, `ink`.
+- Environments are painted with them: an object of a scene template can take its colour from the theme (`paint`) and carry shapes of its own (`art`), whose colours are names from the theme or hexadecimal.
+- `backdrop.pattern` on the layer `background` is scenery. The layout warnings below do not look at that layer.
 - Text must be at least 24 pixels high on the final frame while it is meant to be read, otherwise `W_TEXT_TOO_SMALL`. On the main monitor in `studio_wide`, that means a size of 40 or more in screen units.
 - Text and diagrams must stay within a safe area 5% inside the frame (`W_OUTSIDE_SAFE_AREA`).
 - Both warnings come from looking at the finished picture every 200 ms, outside transitions. Content of monitors is exempt from the safe area, and the small side monitors from both. While a camera move goes closer to something, what it leaves behind may be cut off.
@@ -389,7 +391,7 @@ A component is made once, from its properties and all of its actions in order of
 | `diagram.flowchart` | `nodes`, `edges`, `direction` | `reveal_node`, `reveal_all`, `walk_path` | 4 |
 | `diagram.table` | `columns`, `rows` | `reveal_row`, `highlight_cell`, `set_cell` | 4 |
 | `diagram.graph` | `nodes`, `edges`, `layout` (`layered`, `circle`, `manual`) | `reveal`, `visit`, `highlight_path` | 4 |
-| `diagram.chart` | `kind` (`line`, `bar`), `series`, `axes` | `draw`, `highlight_point` | 4 |
+| `diagram.chart` | `kind` (`line`, `bar`, `race`, `pie`, `icons`), `series`, `axes`, `winner` (`biggest`, `smallest`, `none`) | `draw`, `highlight_point` | 4 |
 | `diagram.steps` | `items` | `reveal_step`, `complete_step` | 4 |
 | `diagram.math` | `latex` (listed subset) | `reveal`, `highlight_term` | 4 |
 | `memory.stack_heap` | `stack_frames`, `width`, `height`, `show_addresses` | `push_frame`, `pop_frame`, `add_variable`, `set_value`, `allocate`, `free`, `connect_pointer`, `disconnect_pointer`, `dereference`, `highlight`, `move_object`, `mark_leaked` | 4 |
@@ -397,6 +399,7 @@ A component is made once, from its properties and all of its actions in order of
 | `data.array` | `values`, `labels` | `compare`, `swap`, `set_value`, `highlight`, `insert`, `remove` | 4 |
 | `ui.clock` | `time`, `style` (`hands`, `digital`), `label`, `size` | `run_to`, `highlight` | 4 |
 | `ui.meter` | `label`, `value`, `maximum`, `unit`, `warn_at`, `danger_at` | `set_value`, `pulse` | 4 |
+| `backdrop.pattern` | `pattern` (`waves`, `lines`, `rays`, `dots`, `grid`, `code`), `speed`, `bright`, `colors`, `width`, `height` | `flash` | 8 |
 | `cpp.class_diagram`, `cpp.call_stack`, `cpp.compile_pipeline`, `cpp.template_expansion` | per component | per component | 4+ |
 | `net.topology` | `nodes` (`client`, `server`, `router`), `links`, `boundaries` | `send_packet`, `request`, `respond`, `drop_packet` | 4+ |
 | `ai.neural_network`, `ai.tokens`, `ai.attention`, `ai.embeddings`, `ai.pipeline` | per component | per component | 4+ |
@@ -616,6 +619,8 @@ Python package `orchestrator`, FastAPI on `127.0.0.1:8090`. One process owns the
 - Attempts default to 3. The errors from a failed attempt go into the next prompt. Script and review loop at most 3 times. After the third time, a script that is wrong, incomplete or of the wrong length fails the job with the reasons; weaker jokes or repetitions become warnings.
 - **The model writes only content**: the facts, the script, the review, which kind of picture each chunk gets, and the data in it with the words at which it changes. **Ordinary code does the rest**: it groups lines into chunks, plans shots, acting, reactions, sounds and effects by fixed rules (`agents/director.py`), and turns the storyboard into the timeline. Small local models are good at the first and bad at the second.
 - **Pace**: the music has 120 beats a minute. Lines start on half beats and cuts sit on them; a shot lasts 0.75 to 2.5 s. The rules follow the reference video.
+- **Look**: at the start of `visual_planning` the model picks one of six colour schemes on offer and what moves behind each picture (`agents/stylist.py`). The six come from sixteen, without those of the last videos, because small models write the same colours for every topic. Code makes all theme colours from a scheme's four and changes their brightness until every text can be read on every background. Every second picture has a neighbouring background colour. The storyboard keeps the result in `look`.
+- **Life**: every shot wobbles a little, shocks rush in with lines, punch lines shake the picture, and every third close-up stands before a bright sunburst instead of the room. The monitor is empty behind a face, where its text would be cut off. While a chart is drawn, its bars play rising tones and the winner lands with a hit; the times are the ones of `engine/src/visuals/chart.cpp`.
 - `visual_planning` lets the engine check every picture at once, in a scratch folder. The model gets the engine's messages and mends its picture. After the last attempt the beats that are wrong are left out, and if nothing useful is left, the chunk shows its most important words instead, with a warning. Decoration that the engine rejects is left out by code, and pictures that do not fit are made smaller.
 - Pausing takes effect between stages, or between frames of a render, whose finished chunks are kept. Cancelling takes effect at once.
 - Only one process works on the queue (`worker.lock` beside the database). Commands and agents may open the database at the same time.

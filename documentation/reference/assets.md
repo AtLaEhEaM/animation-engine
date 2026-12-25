@@ -13,6 +13,16 @@ A project must list every asset it uses under `assets`, with its version.
 | `sfx.click` | 1 | audio_sfx | 30 ms | effect |
 | `sfx.ding` | 1 | audio_sfx | 700 ms | effect |
 | `sfx.footstep_soft` | 1 | audio_sfx | 120 ms | effect |
+| `sfx.hit` | 1 | audio_sfx | 900 ms | effect |
+| `sfx.note_1` | 1 | audio_sfx | 340 ms | effect |
+| `sfx.note_2` | 1 | audio_sfx | 340 ms | effect |
+| `sfx.note_3` | 1 | audio_sfx | 340 ms | effect |
+| `sfx.note_4` | 1 | audio_sfx | 340 ms | effect |
+| `sfx.note_5` | 1 | audio_sfx | 340 ms | effect |
+| `sfx.note_6` | 1 | audio_sfx | 340 ms | effect |
+| `sfx.note_7` | 1 | audio_sfx | 340 ms | effect |
+| `sfx.note_8` | 1 | audio_sfx | 340 ms | effect |
 | `sfx.pop` | 1 | audio_sfx | 90 ms | effect |
 | `sfx.thud` | 1 | audio_sfx | 400 ms | effect |
+| `sfx.ticks` | 1 | audio_sfx | 1300 ms | effect |
 | `sfx.whoosh` | 1 | audio_sfx | 320 ms | effect |

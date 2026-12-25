@@ -81,6 +81,9 @@ struct Event {
 // A project that passed both passes.
 struct ValidProject {
     ProjectFiles files;
+    // The theme in the project's own colours.
+    Json theme;
+    std::shared_ptr<const Theme> look;
     // Start of every shot, clip and audio item in milliseconds, with references resolved.
     std::map<std::string, std::int64_t> start_ms;
     // Length of every clip and audio item. Shots last until the next one starts, and sounds have no length here.

@@ -37,6 +37,8 @@ public:
     const Json& theme() const { return theme_; }
     // The theme's colours and the widths of its fonts, for technical visuals.
     const std::shared_ptr<const Theme>& look() const { return look_; }
+    // The theme with some colours replaced.
+    Json theme_in(const Json& colors) const;
     const fs::path& home() const { return home_; }
     const fs::path& assets_folder() const { return assets_folder_; }
 

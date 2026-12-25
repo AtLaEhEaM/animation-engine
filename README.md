@@ -8,7 +8,7 @@ computer. The engine loads and checks projects and draws any moment of them: the
 shapes, sprites, text, layers and parents, moved by tweens, keyframes, sets and presets, and Balthazar and the
 octopus, who walk, float, talk, gesture and react. They are drawn from shapes in their rigs, in a comic style
 with ink lines and hatching. Code, terminals, diagrams, tables, charts, formulas, arrays and memory are drawn by
-fifteen technical components, and the camera moves within shots and between them. Videos are 1920 x 1080 or
+sixteen technical components, and the camera moves within shots and between them. Videos are 1920 x 1080 or
 vertical, 1080 x 1920. Voices, music and effects are mixed, and
 the result is an MP4 file with subtitles. AI agents can use all of it through the command line, JSON-RPC or MCP.
 In the dashboard you type a topic, watch the video being made, play it and publish it. There you also dress both characters and choose their voices.

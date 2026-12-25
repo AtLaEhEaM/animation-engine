@@ -32,6 +32,7 @@ public:
             shown_.clear();
             hidden_.clear();
             for (const Layer& layer : stage.layers) {
+                if (layer.id == "background") continue;  // Scenery, not to be read, and it may run off the picture.
                 const Affine view = layer.screen_space ? Affine{} : view_of(camera, project_.width, project_.height);
                 for (const std::size_t node : layer.nodes) look(stage, node, view, 1.0, false);
             }

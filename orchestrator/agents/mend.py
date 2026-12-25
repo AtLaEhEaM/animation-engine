@@ -14,11 +14,21 @@ def mend(visual, running=None):
 
 
 def chart(visual, _):
-    """Names under the points that do not fit the number of points are left out."""
+    """Names under the points that do not fit the number of points are left out. A chart is always drawn, not just there."""
     props = visual["props"]
     axes, most = props.get("axes", {}), max(len(series["values"]) for series in props["series"])
     if len([name for name in axes.get("categories", []) if str(name).strip()]) != most:
         axes.pop("categories", None)
+    values = props["series"][0]["values"]
+    if props["kind"] in ("race", "pie", "icons"):  # What these cannot show becomes ordinary bars.
+        if len(props["series"]) > 1 or not 2 <= most <= 8 or min(values) < 0 or max(values) <= 0 or "categories" not in axes:
+            props["kind"] = "bar"
+    if props["kind"] == "bar" and most > 12:
+        props["kind"] = "line"
+    if most == 1 and props["kind"] == "line":  # A line needs two points.
+        props["kind"] = "bar"
+    if not any(beat["action"] == "draw" for beat in visual["beats"]):
+        visual["beats"].insert(0, {"at": visual["beats"][0]["at"], "action": "draw"} if "at" in visual["beats"][0] else {"action": "draw"})
 
 
 def table(visual, _):

@@ -16,7 +16,7 @@ except ImportError as error:
     sys.exit(0)
 
 from orchestrator import config, control
-from orchestrator.agents import illustrator, mend, obj, researcher, reviewer, text, writer
+from orchestrator.agents import illustrator, mend, obj, researcher, reviewer, stylist, text, writer
 from orchestrator.api import server, studio
 from orchestrator.assets import Library
 from orchestrator.documents import digest, file_digest, problems, read_json, slug, write_json
@@ -333,6 +333,36 @@ def test_sizes(folder):
     assert sized("memory.blocks", {"cells": [""] * 6}, (940, 980))["font_size"] > 26, "empty cells have a size too"
     assert sized("memory.blocks", {"cells": [""] * 6}, (940, 980), later=["thrashing"])["font_size"] < sized("memory.blocks", {"cells": [""] * 6}, (940, 980), later=["7"])["font_size"]
     assert sized("data.array", {"values": ["", ""]}, (940, 980)) and sized("diagram.steps", {"items": [""]}, (940, 980))
+
+
+def test_look(folder):
+    for name, colors in stylist.SCHEMES.items():
+        made, beside = stylist.scheme(*colors), stylist.neighbour(colors[1])
+        assert set(made) == set(read_json(ROOT / "templates/theme.json")["colors"]), name
+        for behind in (made["background"], made["pattern_2"], *beside):
+            for part, least in (("text", 6.9), ("muted", 4.4), ("accent", 3), ("warn", 3), ("ok", 2.8), ("danger", 2.8)):
+                assert stylist.contrast(made[part], behind) >= least, (name, part, behind)
+        assert stylist.contrast(made["ink"], made["wall"]) > 4.5 and stylist.apart(stylist.hsv(made["accent"])[0], stylist.hsv(made["warn"])[0]) >= 0.08, name
+    story = {"chunks": [{"visual_concept": "x", "camera_note": note, "required_components": ["code.window"]} for note in ("new picture", "goes on with the picture before", "new picture", "new picture")]}
+    assert stylist.various(["dots", "rays", "dots", "lines"], story) == ["dots", "dots", "waves", "lines"]
+    title = {"title": "Stacks", "central_idea": "Plates."}
+    first = stylist.fallback(title, story)
+    assert first == stylist.fallback(title, story) and stylist.fallback(title, story, [first["scheme"]])["scheme"] != first["scheme"]
+    assert first["scheme"] not in stylist.offered(title, [first["scheme"]]) and len(stylist.offered(title, list(stylist.SCHEMES))) == stylist.OFFERED
+
+
+def test_charts(folder):
+    from orchestrator.pipeline.compiler import chart_moments, winner
+    chart = lambda kind, *values, **more: {"kind": kind, "series": [{"name": "a", "values": list(v)} for v in values], "axes": {"categories": ["n"] * len(values[0])}, **more}
+    assert winner(chart("bar", (3, 9, 5))) == 1 and winner(chart("bar", (3, 9, 5), winner="smallest")) == 0
+    assert all(winner(each) is None for each in (chart("bar", (9, 9)), chart("bar", (9,)), chart("line", (1, 2)), chart("pie", (1, 2), winner="none")))
+    steps, best = chart_moments(chart("race", (80, 20, 160)))
+    assert [share for share, _ in steps] == sorted(share for share, _ in steps) and best == steps[-1][0] <= 1
+    steps, best = chart_moments(chart("bar", (1, 2, 3)))
+    assert len(steps) == 3 and steps[-1][0] < best <= 1
+    fixed = lambda props: mend.mend({"component": "diagram.chart", "props": props, "beats": [{"action": "highlight_point", "params": {"point": 1}}]})
+    assert fixed(chart("pie", (3, 4)))["props"]["kind"] == "pie" and fixed(chart("pie", (3, 4)))["beats"][0] == {"action": "draw"}
+    assert {fixed(each)["props"]["kind"] for each in (chart("race", (3, -4)), chart("icons", (0, 0)), chart("pie", (1, 2), (3, 4)), {**chart("race", (1, 2)), "axes": {}}, chart("line", (4,)))} == {"bar"}
 
 
 def test_frame_rate(folder):
