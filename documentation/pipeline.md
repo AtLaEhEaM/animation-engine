@@ -1,6 +1,6 @@
 # The production pipeline
 
-A topic goes in, a finished video of 40 to 60 seconds comes out. Everything runs on your own computer. The rules are in [SPEC.md, section 13](../SPEC.md#13-orchestrator).
+A topic goes in, a finished video of 40 to 75 seconds comes out. Everything runs on your own computer. The rules are in [SPEC.md, section 13](../SPEC.md#13-orchestrator).
 
 ## Set it up
 

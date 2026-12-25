@@ -114,8 +114,8 @@ def script(ctx):
     if not drafts:
         raise StageError("The writer did not come up with a script that can be used.")
     best = min(drafts, key=lambda d: d[:2])[2]
-    if not 75 <= best["word_count"] <= 175:
-        raise StageError(f"The best script has {best['word_count']} words, which cannot take 40 to 60 seconds.")
+    if not 75 <= best["word_count"] <= 190:
+        raise StageError(f"The best script has {best['word_count']} words, which cannot take {pace.SHORTEST // 1000} to {pace.LONGEST // 1000} seconds.")
     write_json(ctx.out / "script/script.json", require(best, "script"))
     (ctx.out / "script/script.md").write_text(f"# {best['title']}\n\n" + "\n\n".join(f"**{line['speaker'].upper()}** ({line['annotation']}): \"{line['text']}\"" for line in best["lines"]) + "\n", encoding="utf-8")
 

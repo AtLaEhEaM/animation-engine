@@ -262,6 +262,9 @@ def test_words(folder):
     long = copy.deepcopy(said)
     long["lines"][3]["text"] = "word " * 25
     assert "line_04" in " ".join(writer.faults(long))
+    full = {**said, "word_count": 160}
+    assert not writer.faults(full) and "160 words" in str(reviewer.review(ask, sheet, full)["checks"]) and reviewer.review(ask, sheet, full)["verdict"] == "approved"
+    assert "take out" in " ".join(writer.faults({**said, "word_count": 161})) and "add" in " ".join(writer.faults({**said, "word_count": 99}))
     good = reviewer.review(ask, sheet, said)
     assert good["verdict"] == "approved" and not problems(good, "script_review")
     parts = illustrator.split(said["lines"])
@@ -272,8 +275,9 @@ def test_words(folder):
 
 def test_pace(folder):
     (starts, end), _ = pace.plan([2500] * 18)
-    assert all(start % pace.GRID == 0 for start in starts) and end % pace.BEAT == 0 and 40000 <= end <= 60000
+    assert all(start % pace.GRID == 0 for start in starts) and end % pace.BEAT == 0 and 40000 <= end <= 75000
     assert all(b - a >= 2500 + 90 for a, b in zip(starts, starts[1:]))
+    assert 60000 < pace.plan([3300] * 20)[0][1] <= 75000, "160 words, 8 in a line"
     assert "Take out about" in pace.plan([4000] * 18)[1] and "Add about" in pace.plan([1000] * 10)[1]
     assert pace.plan([2040] * 17)[0], "a speech that is a little short gets longer breaths"
 

@@ -5,7 +5,8 @@ from . import CHANNEL, bullets, many, obj, one_of, text
 from .researcher import as_text
 
 ACTIONS = {"balthazar": ["gesture", "shrug", "think", "point", "check_watch", "react", "jump", "look_at"], "octopus": ["explain", "point", "think", "react", "jump", "wave", "look_at"]}
-LEAST, MOST = 100, 140  # Words. 105 to 130 are asked for; the length of the recording decides.
+LEAST, MOST = 100, 160  # Words. ASKED is what the writer is told, a little less, because models overshoot; the length of the recording decides.
+ASKED = "110 to 150"
 EXAMPLE = """BALTHAZAR (exhausted, checking his watch): My computer just died. Again.
 OCTOPUS (purple, smug): You killed it. With one word.
 BALTHAZAR (confused, both hands up): New? I only asked for an int!
@@ -40,7 +41,7 @@ def script(ask, brief, sheet, cast, revision, previous=None, changes=()):
 
     prompt = f"""{CHANNEL}
 
-Write the dialogue of a 50-second video.
+Write the dialogue of a video of about a minute.
 
 Topic: {brief['topic']}
 Audience: {brief['audience']}
@@ -52,7 +53,7 @@ This is the tone, from another video:
 {EXAMPLE}
 
 Rules:
-- The dialogue is 6 exchanges. In each, Balthazar says one line and Octavius answers with one, two or three. That makes 15 to 18 lines and 105 to 130 spoken words in all. Most lines have 5 to 10 words, none more than 14.
+- The dialogue is 6 exchanges. In each, Balthazar says one line and Octavius answers with one, two or three. That makes 15 to 20 lines and {ASKED} spoken words in all, never more than {MOST}. Most lines have 5 to 10 words, none more than 14.
 - The first line is a shocking or funny problem that Balthazar has right now, in his own words. No greeting, no introduction, no title.
 - Balthazar asks what the viewer would ask, misunderstands and jokes. He never explains. Octavius answers exactly what he said.
 - Explain one idea with one concrete example, step by step, in a way that can be drawn. Say the actual names and numbers at every step, and calculate them correctly. Present tense. Short sentences.
@@ -88,9 +89,9 @@ def faults(document):
     """What code can see. The writer has to mend these before anybody reviews the script."""
     out, lines, words = [], document["lines"], document["word_count"]
     if words < LEAST:
-        out.append(f"It has only {words} words. Write 105 to 130: add {115 - words} words by adding lines to the explanation.")
+        out.append(f"It has only {words} words. Write {ASKED}: add {125 - words} words by adding lines to the explanation.")
     if words > MOST:
-        out.append(f"It has {words} words. Write 105 to 130: take out {words - 118} words by leaving out lines.")
+        out.append(f"It has {words} words. Write {ASKED}: take out {words - 140} words by leaving out lines.")
     for line in lines:
         if len(line["text"].split()) > 18:
             out.append(f"{line['id']} has {len(line['text'].split())} words. Split it or shorten it to at most 12.")

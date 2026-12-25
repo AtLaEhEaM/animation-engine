@@ -65,7 +65,7 @@ def concepts(ask, sheet, script, components):
     """story_chunks.json: which lines belong together, and what each part shows."""
     parts, choices = split(script["lines"]), available(components)
     listing = "\n\n".join(f"Part {i}:\n" + "\n".join(f"  {line['speaker'].upper()}: {line['text']}" for line in part) for i, part in enumerate(parts, 1))
-    prompt = f"""Plan the pictures of a 50-second animated lesson. While the characters talk, the video cuts between them and one picture for each part.
+    prompt = f"""Plan the pictures of an animated lesson of about a minute. While the characters talk, the video cuts between them and one picture for each part.
 
 The facts:
 {as_text(sheet)}

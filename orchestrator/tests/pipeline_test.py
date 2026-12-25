@@ -202,7 +202,7 @@ def test_video(animator, folder):
     id = test_kill_and_resume(animator, folder, "packaging", [("preview_render", 200), ("final_render", 700)])
     job = folder / "jobs" / id
     report = read_json(job / "reports/production_report.json")
-    assert not problems(report, "production_report") and all(check["passed"] for check in report["checks"]) and 40000 <= report["duration_ms"] <= 60000
+    assert not problems(report, "production_report") and all(check["passed"] for check in report["checks"]) and 40000 <= report["duration_ms"] <= 75000
     for output in report["outputs"]:
         assert file_digest(job / output["path"]) == output["sha256"], output["path"]
     final = read_json(job / "state/final_render.json")

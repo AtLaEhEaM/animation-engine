@@ -3,6 +3,7 @@ was expected and, if it can be told, which chunk is to blame."""
 import json, re, subprocess
 
 from ..documents import utc_now
+from .pace import LONGEST, SHORTEST
 
 EXPECTED = {"wide": (1920, 1080), "vertical": (1080, 1920)}
 PICTURE = {"W_OUTSIDE_SAFE_AREA": "safe_area", "W_TEXT_TOO_SMALL": "text_size", "W_CHARACTER_COVERS_CONTENT": "nothing_covered", "W_LONG_STILL": "no_frozen_picture"}
@@ -57,7 +58,7 @@ def inspect(video, result, warnings, project, timeline, resolved, script, review
     checks.add("frame_rate", "technical", steady(picture), f"{picture.get('r_frame_rate')}, {picture.get('avg_frame_rate')} on average", "30/1")
     checks.add("streams", "technical", (picture.get("codec_name"), streams.get("audio", {}).get("codec_name")) == ("h264", "aac"), ", ".join(s.get("codec_name", "?") for s in found["streams"]), "h264, aac")
     length = round(float(found["format"]["duration"]) * 1000)
-    checks.add("duration", "technical", 40000 <= length <= 60050, length, "40000 to 60000 ms")
+    checks.add("duration", "technical", SHORTEST <= length <= LONGEST + 50, length, f"{SHORTEST} to {LONGEST} ms")
     fades = [(s["start_ms"], s["start_ms"] + s["transition_in"]["duration_ms"]) for s in timeline["shots"] if s.get("transition_in", {}).get("type") == "fade_black"]
     black = [(a, b) for a, b in black_parts(ffmpeg, video) if not any(a >= x - 50 and b <= y + 50 for x, y in fades)]
     checks.add("no_black_picture", "technical", not black, len(black), 0, black[0][0] if black else None)

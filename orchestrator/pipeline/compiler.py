@@ -5,7 +5,7 @@ Times that belong to a spoken word stay references to that word. Cuts are absolu
 import re
 
 from ..agents.illustrator import clean_word, key_word
-from .pace import GRID, plan
+from .pace import GRID, LONGEST, SHORTEST, plan
 
 HOLDING = {"highlight", "highlight_cell", "highlight_range", "highlight_point", "highlight_term", "compare", "dereference", "pulse"}  # They last as long as their clip.
 TAKES = {"type_lines": 1200, "reveal_lines": 700, "replace_lines": 700, "draw": 1300, "walk_path": 1800, "highlight_path": 1600, "reveal_all": 1200, "reveal": 900, "type_command": 700, "print_output": 400, "pop": 220, "highlight_lines": 300, "set_value": 450}
@@ -335,7 +335,7 @@ class Compiler:
                 "canvas": {"width": 1920 if wide else 1080, "height": 1080 if wide else 1920, "fps": {"num": 30, "den": 1}, "background": "#10151C"},
                 "stages": self.stages, "assets": [{"id": asset, "version": self.assets[asset]} for asset in used], "objects": self.objects,
                 "audio_mix": {"sample_rate": 48000, "loudness_lufs": -14, "true_peak_db": -1, "duck_db": -7, "duck_attack_ms": 80, "duck_release_ms": 250, "event_sounds": {"footstep": "sfx.footstep_soft"}},
-                "timeline": "timeline/timeline.json", "export": {"profile": "final", "min_duration_ms": 40000, "max_duration_ms": 60000, "subtitles": True}}
+                "timeline": "timeline/timeline.json", "export": {"profile": "final", "min_duration_ms": SHORTEST, "max_duration_ms": LONGEST, "subtitles": True}}
 
     def timeline(self):
         return {"schema_version": "1.0", "kind": "timeline", "project_id": self.id, "duration_ms": self.end,

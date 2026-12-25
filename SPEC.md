@@ -595,10 +595,10 @@ Python package `orchestrator`, FastAPI on `127.0.0.1:8090`. One process owns the
 |---|---|---|
 | `topic` | `brief/brief.json` | Defaults applied |
 | `research` | `brief/fact_sheet.json` | Schema valid, every concept has a source |
-| `script` | `script/script.json` | Schema valid, 100 to 140 words (105 to 130 are asked for), known expressions and moods |
+| `script` | `script/script.json` | Schema valid, 100 to 160 words (110 to 150 are asked for), known expressions and moods |
 | `script_review` | `script/script_review.json` | Verdict is `approved`, otherwise back to `script` |
 | `segmentation` | `script/story_chunks.json` | Every line used once, in order; 5 to 8 chunks |
-| `voice` | `audio/*.wav`, `*.alignment.json` | Total speech fits into 40 to 60 s; if not, back to `script`, never sped up |
+| `voice` | `audio/*.wav`, `*.alignment.json` | Total speech fits into 40 to 75 s; if not, back to `script`, never sped up |
 | `visual_planning` | `storyboard/storyboard.json` | All names exist in the manifest |
 | `timeline` | `timeline/`, `project.json` | `project validate` passes |
 | `scene_construction` | Resolved timeline | Engine compiles it and all assets load |
@@ -627,7 +627,7 @@ Each result goes in a report (`qa_report.schema.json`) with the measured value, 
 | Group | Check | How | Passes when |
 |---|---|---|---|
 | Technical | File, size, frame rate, streams | FFprobe | Matches the profile |
-| Technical | Duration | FFprobe | 40 to 60 s |
+| Technical | Duration | FFprobe | 40 to 75 s |
 | Technical | Black or frozen picture | Frame hashes and mean brightness | No unplanned black frame; no identical frames for over 1.5 s |
 | Technical | Audio level | Engine mix report | -14 ± 1 LUFS, true peak at most -1 dBTP |
 | Animation | Camera bounds, safe area, text size, characters over content | Engine warnings, sampled every 200 ms | None |

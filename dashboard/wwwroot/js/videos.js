@@ -28,7 +28,7 @@ function draw() {
             if (title === "In the works") mine.sort((a, b) => (b.state === "running") - (a.state === "running") || b.priority - a.priority || a.created_at.localeCompare(b.created_at));
             return mine.length ? make("section", {}, make("h2", { textContent: title }), make("div", { className: "list" }, mine.map(row))) : null;
         })
-        : make("div", { className: "panel empty" }, make("p", { textContent: "No videos yet. Give it a topic, and it writes, speaks and draws a video of 40 to 60 seconds." }), make("a", { className: "button main", href: "/new", textContent: "Make the first one" })));
+        : make("div", { className: "panel empty" }, make("p", { textContent: "No videos yet. Give it a topic, and it writes, speaks and draws a video of 40 to 75 seconds." }), make("a", { className: "button main", href: "/new", textContent: "Make the first one" })));
 }
 
 const share = part => `${size(part.used)} of ${size(part.total)}`;
