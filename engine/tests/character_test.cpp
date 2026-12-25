@@ -6,6 +6,7 @@
 #include <functional>
 
 #include "core/math.h"
+#include "rig/ink.h"
 #include "rig/pose.h"
 #include "support.h"
 
@@ -152,6 +153,7 @@ TEST_CASE("a broken rig is refused with a reason") {
     CHECK(codes_after("/expressions/0/eye_shape", "square") == std::set<std::string>{"E_REF_UNKNOWN"});
     CHECK(codes_after("/parts/0/placeholder/path", "M 0") == std::set<std::string>{"E_VALUE_TYPE"});
     CHECK(codes_after("/anchors/0/id", "heads") == std::set<std::string>{"E_REF_UNKNOWN"});
+    CHECK(codes_after("/parts/1/continues", true) == std::set<std::string>{"E_VALUE_RANGE"});  // Only from a capsule or a rect.
 }
 
 TEST_CASE("every action moves its character, and gives the channels back") {
@@ -394,6 +396,121 @@ TEST_CASE("eyes blink on their own, unless idle motion is off") {
     CHECK(still.at_ms("octopus", "tentacle_tip_3", 1000) == still.at_ms("octopus", "tentacle_tip_3", 5000));
 }
 
+TEST_CASE("Balthazar's eyes blink one after the other") {
+    const Scene quiet = scene(Json::array());
+    const auto closing = [&](bool right) {
+        for (std::int64_t ms = 0; ms < 8000; ms += 10) {
+            const FacePose face = quiet.pose_ms("balthazar", ms).face;
+            if ((right ? face.right_open.value() : face.eye_open) < 0.3) return ms;
+        }
+        return std::int64_t{-1};
+    };
+    REQUIRE(closing(false) >= 0);
+    CHECK(closing(true) - closing(false) == static_cast<std::int64_t>(library().rigs().at("balthazar")->face.blink_apart));
+    CHECK_FALSE(quiet.pose_ms("octopus", 0).face.right_open);
+}
+
+TEST_CASE("nothing hides the octopus's mouth, whatever shape it has") {
+    const Scene still = scene(Json::array(), [](Json& project) { project["objects"][1]["auto_idle"] = false; });
+    const CharacterPose rest = still.pose_ms("octopus", 0);
+    const auto& node = still.stage().nodes[still.index("octopus")];
+    const auto data = std::get<CharacterData>(node.content);
+    const Rig& rig = *data.rig;
+    const Affine face = rest.parts[0] * place(rig.anchors.at("face").position, 0.0);
+    struct Box {
+        Vec2 low{1.0e9, 1.0e9};
+        Vec2 high{-1.0e9, -1.0e9};
+        void add(Vec2 p) {
+            low = {std::min(low.x, p.x), std::min(low.y, p.y)};
+            high = {std::max(high.x, p.x), std::max(high.y, p.y)};
+        }
+    };
+    // The moustache's own outline, to see that it stays above the lips.
+    const RigPart& moustache = rig.parts[static_cast<std::size_t>(rig.find_part("moustache"))];
+    for (const std::string& name : mouth_shape_names())
+        for (const double turn : {-0.6, 0.0, 0.6}) {
+            INFO(name << " at turn " << turn);
+            CharacterPose pose = rest;
+            pose.turn = turn;
+            pose.face.mouth = mouth_shape(name);
+            std::vector<PlacedShape> mouth;
+            FaceLayout only_mouth = rig.face;
+            only_mouth.glass.reset();
+            draw_face(only_mouth, pose.face, pose.look, turn, face, mouth);
+            const std::vector<PlacedShape> all = draw_character(data, pose);
+            // The line of the lips is the last shape of the face.
+            const std::vector<Vec2>& lips = mouth.back().shape.points;
+            const Affine at = mouth.back().at;
+            const double half_line = mouth.back().shape.stroke_width / 2.0;
+            Box box;
+            for (const Vec2& point : lips) box.add(at.map(point));
+            const auto drawn = std::find_if(all.begin(), all.end(), [&](const PlacedShape& each) { return each.shape.points == lips; });
+            REQUIRE(drawn != all.end());
+            for (auto later = drawn + 1; later != all.end(); ++later) {
+                const ShapeData& shape = later->shape;
+                Box cover;
+                if (shape.kind == ShapeData::Kind::path) {
+                    for (const PathCommand& command : shape.path)
+                        for (int i = 0; i + 1 < (command.kind == 'C' ? 6 : command.kind == 'Q' ? 4 : command.kind == 'Z' ? 0 : 2); i += 2) cover.add(later->at.map({command.v[i], command.v[i + 1]}));
+                } else {
+                    REQUIRE(shape.points.empty());
+                    for (const double x : {-0.5, 0.5})
+                        for (const double y : {-0.5, 0.5}) cover.add(later->at.map({x * shape.size.x, y * shape.size.y}));
+                }
+                const bool apart = cover.low.x > box.high.x || cover.high.x < box.low.x || cover.low.y > box.high.y || cover.high.y < box.low.y;
+                CHECK(apart);
+            }
+            // Black lips on a black moustache would not show, so no point of the lips may be inside it.
+            const Affine under = (rest.parts[0] * place({rig.face.shift(turn), 0.0}, 0.0) * place(moustache.art_offset, 0.0)).inverse();
+            const ShapeData lines = hatching(*moustache.art, {1.0e4, 1.0e4}, {Color{0xFF000000u}, 0.0, Color{0xFF000000u}, 0.5, 0.5});
+            REQUIRE(lines.path.size() > 100);
+            double overlap = 1.0e9;
+            for (const Vec2& point : lips) {
+                const Vec2 p = under.map(at.map(point));
+                for (std::size_t i = 0; i + 1 < lines.path.size(); i += 2) {
+                    const Vec2 a{lines.path[i].v[0], lines.path[i].v[1]};
+                    const Vec2 b{lines.path[i + 1].v[0], lines.path[i + 1].v[1]};
+                    const double t = std::clamp(((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / std::max(distance(a, b) * distance(a, b), 1.0e-9), 0.0, 1.0);
+                    overlap = std::min(overlap, distance(p, {a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t}));
+                }
+            }
+            CHECK(overlap > half_line);
+        }
+}
+
+TEST_CASE("hatching stays inside its shape, on the side it is asked for") {
+    ShapeData circle;
+    circle.kind = ShapeData::Kind::ellipse;
+    circle.size = {100, 100};
+    const Ink ink{Color{0xFF000000u}, 4.0, Color{0xFF000000u}, 6.0, 1.5};
+    const ShapeData lines = hatching(circle, {12, 0}, ink);
+    REQUIRE(lines.path.size() >= 10);
+    for (const PathCommand& command : lines.path) {
+        CHECK(distance({command.v[0], command.v[1]}, {0, 0}) < 50.1);
+        CHECK(distance({command.v[0], command.v[1]}, {-12, 0}) > 49.9 - 0.5);
+    }
+    for (const PathCommand& command : hatching(circle, {12, 0}, ink, {-10, 10}).path) CHECK(std::fabs(command.v[1]) < 10.0 + 1.0e-6);
+}
+
+TEST_CASE("the mug is there only while its hand has nothing else to do") {
+    const Scene busy = scene(Json::array({action("a", "balthazar", "wave", 1000, 1500, {{"arm", "right"}}), action("b", "balthazar", "wave", 6000, 1500, {{"arm", "left"}}), action("c", "balthazar", "walk", 9000, 1500)}));
+    REQUIRE(busy.valid);
+    const auto part = static_cast<std::size_t>(library().rigs().at("balthazar")->find_part("mug"));
+    const auto size = [&](std::int64_t ms) { return busy.pose_ms("balthazar", ms).scales[part]; };
+    CHECK(size(900) == 1.0);
+    CHECK(size(2000) == 0.0);
+    CHECK(size(5000) == 1.0);
+    CHECK(size(7000) == 1.0);
+    CHECK(size(10000) == 1.0);
+}
+
+TEST_CASE("a startled octopus drops his monocle") {
+    const Scene face = scene(Json::array({action("a", "octopus", "express", 1000, 300, {{"expression", "shocked"}})}));
+    REQUIRE(face.valid);
+    CHECK(face.pose_ms("octopus", 900).face.startled == 0.0);
+    CHECK(face.pose_ms("octopus", 2500).face.startled == 1.0);
+}
+
 TEST_CASE("mood, expression and body are independent") {
     const Scene mood = scene(Json::array({action("a", "octopus", "set_mood", 1000, 500, {{"mood", "red"}})}));
     const Scene none = scene(Json::array());
@@ -414,10 +531,14 @@ TEST_CASE("an expression fades in, and its intensity scales it") {
     const Scene face = scene({action("a", "octopus", "express", 1000, 400, {{"expression", "shocked"}}), action("b", "octopus", "express", 3000, 400, {{"expression", "shocked"}, {"intensity", 0.5}})});
     REQUIRE(face.valid);
     const auto brow = [&](std::int64_t ms) { return face.pose_ms("octopus", ms).face.brow; };
-    CHECK(brow(1000) == 0.0);
-    CHECK((brow(1200) > 0.1 && brow(1200) < 0.9));
-    CHECK(brow(2000) == 1.0);
-    CHECK(near(brow(3500), 0.5));
+    const auto brow_of = [](const char* expression) { return library().rigs().at("octopus")->expressions.at(expression).brow; };
+    const double start = brow_of("neutral");
+    const double end = brow_of("shocked");
+    REQUIRE(start < end);
+    CHECK(brow(1000) == start);
+    CHECK((brow(1200) > start && brow(1200) < end));
+    CHECK(brow(2000) == end);
+    CHECK(near(brow(3500), lerp(start, end, 0.5)));
 }
 
 TEST_CASE("tentacles trail behind a moving body and settle again") {

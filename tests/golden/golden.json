@@ -84,8 +84,7 @@
     {
       "frame": 21,
       "hashes": {
-        "linux-gcc": "2f8ad3abce7244d41910b1a9634279d1",
-        "windows-msvc": "2f8ad3abce7244d41910b1a9634279d1"
+        "linux-gcc": "086366bf05633963e8a80fa1979dcafe"
       },
       "image": "character_demo_0021.png",
       "project": "character_demo"
@@ -93,8 +92,7 @@
     {
       "frame": 48,
       "hashes": {
-        "linux-gcc": "be69f06c20556315c792da566fda7be0",
-        "windows-msvc": "be69f06c20556315c792da566fda7be0"
+        "linux-gcc": "475a7469b07cb8ed084d2040e221c0f7"
       },
       "image": "character_demo_0048.png",
       "project": "character_demo"
@@ -102,8 +100,7 @@
     {
       "frame": 99,
       "hashes": {
-        "linux-gcc": "13a730a0700303fbdb4c49bfde0330e9",
-        "windows-msvc": "13a730a0700303fbdb4c49bfde0330e9"
+        "linux-gcc": "5705c8af8c5db27e7fc4c9c3a25f7475"
       },
       "image": "character_demo_0099.png",
       "project": "character_demo"
@@ -111,8 +108,7 @@
     {
       "frame": 180,
       "hashes": {
-        "linux-gcc": "706c044d7a369b0946da58aa2ac2c450",
-        "windows-msvc": "706c044d7a369b0946da58aa2ac2c450"
+        "linux-gcc": "8672246d9d1832f6346cff5efd717347"
       },
       "image": "character_demo_0180.png",
       "project": "character_demo"
@@ -120,8 +116,7 @@
     {
       "frame": 279,
       "hashes": {
-        "linux-gcc": "43d86b8dfe1fcd2e2f264d4105d7f653",
-        "windows-msvc": "43d86b8dfe1fcd2e2f264d4105d7f653"
+        "linux-gcc": "70a80582b556b5ccf332e16f5470dc82"
       },
       "image": "character_demo_0279.png",
       "project": "character_demo"
@@ -129,8 +124,7 @@
     {
       "frame": 408,
       "hashes": {
-        "linux-gcc": "0d1059a31765b1210b23c06869e2d6eb",
-        "windows-msvc": "0d1059a31765b1210b23c06869e2d6eb"
+        "linux-gcc": "1e8d63891d6f569a52f2e25015f0a702"
       },
       "image": "character_demo_0408.png",
       "project": "character_demo"
@@ -138,7 +132,7 @@
     {
       "frame": 45,
       "hashes": {
-        "linux-gcc": "796509206503674cd66f04760443d3b0"
+        "linux-gcc": "0c486efd117b0796ed4481db02d6abc2"
       },
       "image": "pointer_demo_0045.png",
       "project": "pointer_demo"
@@ -146,7 +140,7 @@
     {
       "frame": 141,
       "hashes": {
-        "linux-gcc": "6fa33ee26076aafb8b59d234f5ca7b89"
+        "linux-gcc": "51b27a1867427c5fbfb422f5eb1785ed"
       },
       "image": "pointer_demo_0141.png",
       "project": "pointer_demo"

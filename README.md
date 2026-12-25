@@ -5,8 +5,8 @@ the engine turns it into exactly the same frames every time. [SPEC.md](SPEC.md) 
 
 **Status: Phase 4 of 9.** The engine loads and checks projects and draws any moment of them: the studio,
 shapes, sprites, text, layers and parents, moved by tweens, keyframes, sets and presets, and Balthazar and the
-octopus, who walk, float, talk, gesture and react. They are drawn with placeholder shapes. Code, terminals,
-diagrams, tables, charts, formulas, arrays and memory are drawn by thirteen technical components, and the
+octopus, who walk, float, talk, gesture and react. They are drawn from shapes in their rigs, in a
+comic style with ink lines and hatching. Code, terminals, diagrams, tables, charts, formulas, arrays and memory are drawn by thirteen technical components, and the
 camera moves within shots and between them. There is no sound or video file yet: that is Phase 5.
 
 ## Build on Windows
