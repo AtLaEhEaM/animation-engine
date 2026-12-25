@@ -1,6 +1,6 @@
 # Animation Engine: technical specification
 
-Version 1.6, 25 December 2026 (Phase 0, updated by Phases 1 to 5 and the GPU renderer). This turns the project blueprint into decisions that a coding agent can implement. Where the two differ, section 2 says so and this document wins. "Must" marks a requirement that a test has to cover.
+Version 1.7, 25 December 2026 (Phase 0, updated by Phases 1 to 6 and the GPU renderer). This turns the project blueprint into decisions that a coding agent can implement. Where the two differ, section 2 says so and this document wins. "Must" marks a requirement that a test has to cover.
 
 Files that belong to this specification:
 
@@ -8,6 +8,7 @@ Files that belong to this specification:
 |---|---|
 | `schemas/*.schema.json` | 19 JSON Schemas. They are the authority on file shapes; this text explains meaning. |
 | `templates/scenes/*.json` | The studio, the concept stage and the floating object stage, with coordinates. `*.portrait.json` are their layouts for vertical videos. |
+| `templates/projects/` | What `project create` starts from: `blank`, `lesson` and `vertical` |
 | `examples/sprite_movement/` | Five seconds of tweens, keyframes, sets and a preset |
 | `templates/characters/*.json` | The rigs of Balthazar and the octopus, with the shapes they are drawn from |
 | `examples/character_demo/` | Fourteen seconds in which both characters act and talk, with silent stand-in audio |
@@ -431,37 +432,43 @@ The component checks meaning as well as shape. Dereferencing a freed block is `E
 
 ### 10.1 One registry
 
-Every operation is registered once in C++ with its name, parameter schema, result schema, access class, description and example. The CLI, the JSON-RPC API, the manifest and the MCP tool list are all produced from that registry.
+Every operation is registered once in C++ with its name, parameter schema, result schema, access class, description and example. The CLI, the JSON-RPC API, the manifest, the MCP tool list and the reference documentation are all produced from that registry, in `engine/src/registry`. Parameters are checked against the schema in one place, whoever calls.
 
 | Operation | CLI | MCP tool | Access |
 |---|---|---|---|
 | `engine.info` | `animator info` | `get_engine_info` | read |
-| `engine.capabilities` | `animator capabilities [--section S]` | `get_capabilities` | read |
-| `schema.export` | `animator schema export <kind>` | - | read |
+| `engine.capabilities` | `animator capabilities [--section S] [--id I]` | `get_capabilities` | read |
+| `schema.export` | `animator schema export <kind>` | `get_schema` | read |
 | `scene.list` | `animator scene list` | `list_scenes` | read |
 | `character.actions` | `animator character actions <id>` | `get_character_actions` | read |
-| `assets.list`, `assets.inspect` | `animator assets list`, `... inspect <id>` | `list_assets` | read |
+| `assets.list`, `assets.inspect` | `animator assets list`, `... inspect <id>` | `list_assets`, `inspect_asset` | read |
 | `project.create` | `animator project create <dir> [--template T]` | `create_project` | write_project |
 | `project.inspect` | `animator project inspect <dir>` | `inspect_project` | read |
 | `project.validate` | `animator project validate <dir>` | `validate_project` | read |
 | `project.migrate` | `animator project migrate <dir> <new_dir>` | - | write_project |
 | `project.package` | `animator project package <dir>` | - | write_project |
 | `timeline.validate` | `animator timeline validate <file>` | - | read |
-| `timeline.resolve` | `animator timeline resolve <dir>` | - | read |
+| `timeline.resolve` | `animator timeline resolve <dir>` | `resolve_timeline` | read |
 | `scene.preview` | `animator scene preview <dir> --at <ms>` (one PNG) | `preview_frame` | render |
 | `engine.gpu_check` | `animator gpu-check <dir>` | - | render |
 | `render.preview` | `animator render preview <dir> [--chunk C]` | `render_preview` | render |
 | `render.final` | `animator render final <dir>` | `render_final` | render |
 | `render.regenerate_chunk` | `animator render chunk <dir> <chunk>` | `regenerate_chunk` | render |
 | `render.inspect` | `animator render inspect <dir> [--render R]` | `inspect_render` | read |
-| `render.cancel` | `animator render cancel <dir> <render>` | - | render |
+| `render.cancel` | `animator render cancel <dir> [--render R]` | `cancel_render` | render |
 
-`get_job_status` and `get_logs` come from the orchestrator (section 13).
+`get_job_status` and `get_logs` come from the orchestrator (section 13), in Phase 7.
+
+- `engine.capabilities` without a section is about 160 KB, so callers ask for one section, or one item of it.
+- `project.create` copies a folder of `templates/projects`, sets its IDs and never replaces anything. Inside the engine's own folder, new projects may only be in `jobs/`.
+- `project.package` writes a ZIP with the project's files, without `.animator/` and `previews/`. The same files give the same ZIP.
+- `project.inspect` also works while the project has mistakes.
 
 ### 10.2 CLI behaviour
 
 - `scene preview` takes `--profile` (section 12) and `--out`, a PNG path inside the project; the default is `previews/frame_<ms>.png`. `--window` opens the preview window instead: arrow keys step in time, R reloads, Esc closes.
 - `--renderer` is `auto` (the GPU if there is a real one, otherwise the CPU with the warning `W_NO_GPU`), `gpu` (fail with `E_GPU` if there is none) or `cpu`. Results name the backend and the graphics card under `renderer`.
+- `--ffmpeg` names the FFmpeg program. It is an option of the program and never a parameter of an operation, so no API caller can choose what gets run.
 - `--home` names the folder with `templates/` and `assets/`. By default it is found by walking up from the program. Without `--workspace`, each project folder is its own workspace.
 - Standard output is exactly one JSON document matching `result.schema.json`. `--human` prints readable text instead.
 - Standard error is one JSON log object per line, including progress.
@@ -469,7 +476,7 @@ Every operation is registered once in C++ with its name, parameter schema, resul
 
 ### 10.3 API behaviour
 
-`animator serve` reads JSON-RPC 2.0 messages from standard input, one per line. The method is the operation name and the result is the same envelope as the CLI. A failed operation is a normal result with `ok: false`; JSON-RPC errors are only for malformed calls. Render calls return a `render_id` at once and send `render.progress` notifications at most four times a second. One process serves one client. Render state is on disk (`render_status.schema.json`), so another process can inspect it.
+`animator serve` reads JSON-RPC 2.0 messages from standard input, one per line. The method is the operation name and the result is the same envelope as the CLI. A failed operation is a normal result with `ok: false`; JSON-RPC errors are only for malformed calls. Render calls return a `render_id` and `"started": true` at once and send `render.progress` notifications at most four times a second. At the end comes the notification `render.finished`, whose parameters are the whole result envelope. A render that cannot start, for example because the project has mistakes, answers with that result directly. One process serves one client and runs one render at a time; a second is refused with `E_BUSY`. Other calls are answered meanwhile. Batches work. When the input ends, a running render is cancelled and the process ends. Render state is on disk (`render_status.schema.json`), so another process can inspect it.
 
 ### 10.4 Diagnostics
 
@@ -488,18 +495,22 @@ Each error or warning has `code`, `severity` and `message`, plus whichever apply
 | Values | `E_VALUE_TYPE`, `E_VALUE_RANGE`, `E_PARAMS`, `E_COMPONENT_STATE`, `E_MATH_UNSUPPORTED` |
 | Time | `E_TIME_REF_CYCLE`, `E_CLIP_OUT_OF_RANGE`, `E_CLIP_OVERLAP`, `E_CHANNEL_CONFLICT`, `E_CHUNK_COVERAGE`, `E_SHOT_COVERAGE`, `E_CAMERA_CROSSES_SHOT`, `E_PRESET_STAGE_MISMATCH`, `E_DURATION_LIMIT` |
 | Media | `E_ASSET_UNKNOWN`, `E_ASSET_MISSING`, `E_ASSET_HASH`, `E_ASSET_FORMAT`, `E_AUDIO_DURATION`, `E_DIALOGUE_OVERLAP`, `E_GLYPH_MISSING` |
-| Running | `E_PATH_FORBIDDEN`, `E_NOT_PERMITTED`, `E_IO`, `E_FFMPEG`, `E_VERIFY`, `E_CANCELLED`, `E_GPU`, `E_INTERNAL` |
+| Running | `E_PATH_FORBIDDEN`, `E_NOT_PERMITTED`, `E_IO`, `E_FFMPEG`, `E_VERIFY`, `E_CANCELLED`, `E_BUSY`, `E_GPU`, `E_INTERNAL` |
 | Warnings | `W_NO_GPU`, `W_ENCODER_FALLBACK`, `W_LOUDNESS`, `W_TEXT_TOO_SMALL`, `W_OUTSIDE_SAFE_AREA`, `W_UNNATURAL_SPEED`, `W_CHARACTER_COVERS_CONTENT`, `W_AUDIO_CLIPPING`, `W_ASSET_DEPRECATED`, `W_LONG_STILL` |
 
 `W_CHARACTER_COVERS_CONTENT` and `W_LONG_STILL` arrive with quality assurance in Phase 7.
 
 ### 10.5 Capability manifest
 
-`engine.capabilities` returns a document matching `capabilities.schema.json`, built at run time from the registries. It carries a full parameter schema for every operation, action, component and effect. Nothing in it is written by hand. A test must run every `example` it contains.
+`engine.capabilities` returns a document matching `capabilities.schema.json`, built at run time from the registries. It carries a full parameter schema and an example for every operation, action, component and effect, and describes every property, easing, transition, text style and error code. Nothing in it is written by hand. A test must run every `example` it contains.
 
 ### 10.6 Permissions
 
 Access classes are `read`, `write_project`, `render`, `assets` and `admin`. The engine takes `--workspace <dir>` and `--allow <classes>`; the default allows the first three. Every path is resolved to its real location and must be inside the workspace or the read-only asset library, which also covers links, drive letters, network paths and Windows device names such as `NUL`. No operation can run a command, load a plugin or write to engine source. Changing the engine is a separate activity in the repository, never part of making a video.
+
+### 10.7 MCP
+
+`orchestrator/mcp/server.py` starts `animator serve` and offers every operation that has an MCP tool name. It takes names, descriptions and schemas from the manifest. It adds only two things: `preview_frame` also returns the picture, and a render tool waits up to 25 seconds for the end before it answers with `"started": true`, after which the client calls `inspect_render`. It needs the Python package `mcp`, version 2.
 
 ## 11. Assets
 
@@ -665,19 +676,19 @@ The layout follows section 14 of the blueprint, with these details:
 engine/src/{core,compile,render,rig,visuals,audio,export,registry,cli,rpc}   engine/tests/
 CMakeLists.txt, CMakePresets.json, cmake/
 orchestrator/{agents,pipeline,providers,assets,api,mcp}   dashboard/
-schemas/  templates/{scenes,characters,theme.json}  examples/  tests/golden/  tools/  documentation/
+schemas/  templates/{scenes,characters,projects,theme.json}  examples/  tests/golden/  tools/  documentation/
 ```
 
 `jobs/`, `database/`, build output and `.animator/` are not committed. Large media uses Git LFS.
 
-Module rule: `core` depends on nothing, `compile` and `rig` on `core` and each other, `render` and `audio` on both, `export` on those, and nothing depends on `cli` or `rpc`. SDL appears only in `engine/src/cli/preview_window` and `engine/src/render/gpu_device`.
+Module rule: `core` depends on nothing, `compile` and `rig` on `core` and each other, `render` and `audio` on both, `export` on those, and `registry` on all of those, `rpc` and `cli` on `registry`. Nothing depends on `cli`. SDL appears only in `engine/src/cli/preview_window` and `engine/src/render/gpu_device`.
 
 | Document | Source |
 |---|---|
-| `AGENTS.md` | By hand, covering the 12 points in blueprint section 7.5. CI runs every command in it. |
+| `AGENTS.md` | By hand, covering the 12 points in blueprint section 7.5. CI runs every command in it (`tools/check_docs.py`). |
 | `documentation/reference/*` (operations, actions, components, properties, errors) | **Generated** from the manifest by `tools/gen_docs.py`. CI fails if it is out of date. |
 | `documentation/{getting_started,architecture,animation,character_system,camera,audio,technical_visuals,assets,dashboard}.md` | By hand, linking to the reference instead of repeating values |
-| `documentation/cookbook/*` | Each recipe is a project in `examples/` that CI validates and renders |
+| `documentation/cookbook/*` | **Generated** by `tools/gen_docs.py`: each recipe shows parts of a project in `examples/` that the tests check and draw |
 
 ## 16. Tests
 
@@ -691,6 +702,7 @@ Module rule: `core` depends on nothing, `compile` and `rig` on `core` and each o
 - **Fuzz**: the JSON loader and the validator must never crash on malformed input.
 - **Sound**: loudness against the standard's reference tones, peaks between samples, the limiter, ducking and sample rates.
 - **Export**: whole videos through FFmpeg, compared picture by picture. CI has no hardware encoder, so only `libx264` is tested there.
+- **Agent interface**: every example in the manifest runs, every answer matches the operation's result schema, and `serve` and the MCP server make a project and a video. A new operation, action, effect or property without a description fails.
 - **Recovery**: kill a render and a job at each stage, restart, and compare with an uninterrupted run.
 
 ## 17. Phases and exit checks

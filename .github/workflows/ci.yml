@@ -33,7 +33,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - run: pip install jsonschema
+      - run: pip install jsonschema -r orchestrator/requirements.txt
       - name: Configure and build
         shell: cmd
         run: |
@@ -46,6 +46,7 @@ jobs:
         env:
           AE_REQUIRE_GPU: 1
           AE_REQUIRE_FFMPEG: 1
+          AE_REQUIRE_MCP: 1
       - name: Show frame hashes
         run: build/windows/engine/engine_tests.exe "frames match the approved images"
       - name: Package
@@ -53,7 +54,8 @@ jobs:
         run: |
           mkdir -p package/engine/bin
           cp engine/bin/animator.exe package/engine/bin/
-          cp -r templates assets examples README.md package/
+          # Everything but the source, so that an agent can work with it.
+          cp -r templates assets examples schemas documentation orchestrator tools README.md SPEC.md AGENTS.md package/
       - uses: actions/upload-artifact@v7
         with:
           name: animator-windows-x64
@@ -72,7 +74,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - run: sudo apt-get install -y ninja-build && pip install jsonschema
+      - run: sudo apt-get install -y ninja-build && pip install jsonschema -r orchestrator/requirements.txt && echo "AE_REQUIRE_MCP=1" >> "$GITHUB_ENV"
       - run: cmake --preset ${{ matrix.preset }}
       - run: cmake --build --preset ${{ matrix.preset }}
       # A Vulkan driver that runs on the CPU. Not with the sanitizers, which would check the driver too.
