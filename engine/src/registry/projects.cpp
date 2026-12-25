@@ -6,6 +6,7 @@
 #include "core/zip.h"
 #include "export/render_job.h"
 #include "registry/common.h"
+#include "rig/outfit.h"
 
 namespace ae {
 namespace {
@@ -60,10 +61,38 @@ std::optional<JsonDoc> read_doc(const fs::path& path, const std::string& name, O
     return doc;
 }
 
+// Gives the characters the looks that the user chose in the dashboard, if there are any. The project gets a copy, so it
+// stays as it is when the user chooses something else.
+bool put_on_cast(const Session& session, Json& project, Outcome& out) {
+    const std::string name = "settings/cast.json";
+    std::error_code error;
+    if (!fs::exists(session.home / path_from_utf8(name), error)) return true;
+    const auto library = open_library(session, out);
+    if (!library) return false;
+    const auto cast = read_doc(session.home / path_from_utf8(name), name, out);
+    if (!cast) return false;
+    if (library->schemas().validate(*cast, "cast", out.diagnostics))
+        for (Json& object : project["objects"]) {
+            if (object["type"] != "character" || object.contains("look")) continue;
+            const auto character = object["character"].get<std::string>();
+            const Json look = cast->value()["characters"].value(character, Json::object()).value("look", Json());
+            const auto wardrobe = library->wardrobes().find(character);
+            if (look.is_null() || wardrobe == library->wardrobes().end()) continue;
+            check_look(wardrobe->second, look, [&](const LookProblem& problem) {
+                Diagnostic wrong = cast->at("/characters/" + character + "/look" + problem.pointer, "E_REF_UNKNOWN", problem.message);
+                suggest(wrong, problem.wanted, problem.known);
+                out.diagnostics.add(std::move(wrong));
+            });
+            object["look"] = look;
+        }
+    if (!out.diagnostics.ok()) out.exit_code = Exit::invalid;
+    return out.diagnostics.ok();
+}
+
 // How a project's parts are described in a few words.
 Json summary_of(const Json& object) {
     Json out = {{"id", object["id"]}, {"type", object["type"]}};
-    for (const char* field : {"component", "character", "shape", "asset", "text", "stages", "parent", "layer"})
+    for (const char* field : {"component", "character", "look", "shape", "asset", "text", "stages", "parent", "layer"})
         if (object.contains(field)) out[field] = object[field];
     return out;
 }
@@ -106,6 +135,7 @@ Outcome run_project_create(const Session& session, const Json& params) {
     made["title"] = params.contains("title") ? params["title"].get<std::string>() : id;
     made.erase("description");  // Was about the template.
     made["provenance"] = {{"created_by", "animator project create, template " + wanted}, {"engine_version", engine_version()}};
+    if (!put_on_cast(session, made, out)) return out;
     Json times = timeline->value();
     times["project_id"] = id;
     // The project file comes last, so that a folder with one is complete.

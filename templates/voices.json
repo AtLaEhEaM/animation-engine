@@ -1,0 +1,115 @@
+{
+  "schema_version": "1.0",
+  "kind": "voices",
+  "license": "Kokoro's stock voices, Apache 2.0. No one's voice was cloned.",
+  "characters": {
+    "balthazar": {
+      "default": "am_puck",
+      "line": "Wait, wait, wait. So the pointer points at nothing? And nobody thought to tell me?",
+      "voices": [
+        {
+          "id": "am_puck",
+          "title": "Puck",
+          "description": "x",
+          "speed": 1.0
+        },
+        {
+          "id": "am_michael",
+          "title": "Michael",
+          "description": "x",
+          "speed": 1.0
+        },
+        {
+          "id": "am_adam",
+          "title": "Adam",
+          "description": "x",
+          "speed": 1.0
+        },
+        {
+          "id": "am_echo",
+          "title": "Echo",
+          "description": "x",
+          "speed": 1.0
+        },
+        {
+          "id": "am_eric",
+          "title": "Eric",
+          "description": "x",
+          "speed": 1.0
+        },
+        {
+          "id": "am_fenrir",
+          "title": "Fenrir",
+          "description": "x",
+          "speed": 1.0
+        },
+        {
+          "id": "am_liam",
+          "title": "Liam",
+          "description": "x",
+          "speed": 1.0
+        },
+        {
+          "id": "am_onyx",
+          "title": "Onyx",
+          "description": "x",
+          "speed": 1.0
+        }
+      ]
+    },
+    "octopus": {
+      "default": "bm_george",
+      "line": "Ah, a dangling pointer. How delightful. I shall explain it slowly, and you may hold my mug.",
+      "voices": [
+        {
+          "id": "bm_george",
+          "title": "George",
+          "description": "x",
+          "speed": 1.08
+        },
+        {
+          "id": "bm_daniel",
+          "title": "Daniel",
+          "description": "x",
+          "speed": 1.0
+        },
+        {
+          "id": "bm_fable",
+          "title": "Fable",
+          "description": "x",
+          "speed": 1.0
+        },
+        {
+          "id": "bm_lewis",
+          "title": "Lewis",
+          "description": "x",
+          "speed": 1.0
+        },
+        {
+          "id": "am_michael",
+          "title": "Michael",
+          "description": "x",
+          "speed": 1.0
+        },
+        {
+          "id": "am_onyx",
+          "title": "Onyx",
+          "description": "x",
+          "speed": 1.0
+        },
+        {
+          "id": "am_fenrir",
+          "title": "Fenrir",
+          "description": "x",
+          "speed": 1.0
+        },
+        {
+          "id": "am_santa",
+          "title": "Santa",
+          "description": "x",
+          "speed": 1.0
+        }
+      ]
+    }
+  }
+}

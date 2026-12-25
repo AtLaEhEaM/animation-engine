@@ -29,6 +29,7 @@ struct RigPart {
     Vec2 shade;       // Towards the hatched side.
     Vec2 art_offset;  // From the joint to where the shape's own origin goes.
     bool recolor = false;
+    int tentacle = -1;    // That holds it, or its parent. The position of the first part counts from the tip.
     double follow = 0.0;  // Degrees of follow-through per 100 units of lag.
     bool on_face = false;             // Moves sideways with the eyes and mouth as the head turns.
     std::uint32_t while_free = 0;     // Channel bits. Shown only while no action other than walking uses them.
