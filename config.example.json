@@ -20,7 +20,7 @@
   },
   "llm": {
     "provider": "gguf",
-    "model_folder": "T:\\models\\Qwen3.5-9B",
+    "model_folder": "T:\\models\\Qwen4-35B-A3B\\UD-Q4_K_M",
     "endpoint": "http://127.0.0.1:11434/v1",
     "model": "qwen3.5:9b",
     "timeout_s": 600,
