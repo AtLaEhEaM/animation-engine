@@ -9,24 +9,14 @@
 #include <vector>
 
 #include "compile/animation.h"
+#include "compile/camera.h"
 #include "compile/project.h"
 #include "compile/shape.h"
 #include "core/time.h"
 #include "rig/character.h"
+#include "visuals/component.h"
 
 namespace ae {
-
-struct TextData {
-    enum class Align { left, center, right };
-    std::string text;
-    std::string font;
-    double size = 0.0;
-    double line_height = 0.0;  // World units.
-    Color color;
-    Align align = Align::center;
-    double max_width = 0.0;  // 0 means no wrapping.
-    double reveal = 1.0;     // Fraction of the characters shown.
-};
 
 struct SpriteData {
     std::string asset;
@@ -36,6 +26,7 @@ struct SpriteData {
     int rows = 1;
     Vec2 pivot;          // Artwork pixels.
     double scale = 1.0;  // World units per artwork pixel.
+    Vec2 size;           // Of one frame, in artwork pixels.
     std::optional<Color> tint;
 };
 
@@ -49,7 +40,7 @@ struct EnvironmentBox {
     Vec2 screen;  // Virtual size of the #screen slot, or 0, 0.
 };
 
-// Stands in for components until Phase 4 draws them.
+// Stands in for components that a later phase draws.
 struct Placeholder {
     std::string label;
     Vec2 size;
@@ -57,7 +48,11 @@ struct Placeholder {
 
 struct Group {};
 
-using NodeContent = std::variant<Group, ShapeData, TextData, SpriteData, EnvironmentBox, Placeholder, CharacterData>;
+struct ComponentData {
+    std::shared_ptr<const PlacedComponent> component;
+};
+
+using NodeContent = std::variant<Group, ShapeData, TextData, SpriteData, EnvironmentBox, Placeholder, CharacterData, ComponentData>;
 
 struct Binding;  // How a property is read and written, see tracks.cpp.
 struct NodeTrack {
@@ -79,7 +74,7 @@ struct Node {
     std::vector<std::size_t> children;  // Sorted by z, then ID. Negative z draws behind this node.
     std::vector<NodeTrack> tracks;
     std::optional<std::size_t> parent;
-    std::string attached;  // The anchor or part of the parent it hangs on, if the parent is a character.
+    std::string attached;  // The anchor or part of the parent it hangs on, if the parent is a character or component.
 
     NodeState at(Ticks time) const;
     Transform transform_at(Ticks time) const;
@@ -87,13 +82,13 @@ struct Node {
 
 // An effect clip, with its parameters or their defaults.
 struct Effect {
-    enum class Kind { particles_pop, glow_pulse, spotlight, vignette };
+    enum class Kind { particles_pop, glow_pulse, spotlight, vignette, grey_world, speed_lines, magnifier };
     Kind kind = Kind::vignette;
     std::string id;
     Ticks start = 0;
     Ticks end = 0;
     std::uint64_t seed = 0;
-    std::size_t target = 0;  // Index of a node. A vignette does not use it.
+    std::optional<std::size_t> target;  // Index of a node. Always there for the kinds that need one.
     std::string place;       // An anchor or part of that node, or empty.
     int count = 24;
     double pulses = 1.0;
@@ -101,6 +96,10 @@ struct Effect {
     double size = 16.0;
     double radius = 260.0;
     double strength = 0.6;
+    double zoom = 2.0;
+    double tolerance = 10.0;         // Degrees of hue.
+    std::vector<Color> keep;
+    std::optional<Vec2> position;    // On the picture. Without it, a magnifier lies over its target.
     Color color{0xFF5CC8FFu};
 };
 
@@ -109,13 +108,6 @@ struct Layer {
     int order = 0;
     bool screen_space = false;
     std::vector<std::size_t> nodes;  // Sorted by z, then ID.
-};
-
-struct Bounds {
-    double x = 0.0;
-    double y = 0.0;
-    double width = 0.0;
-    double height = 0.0;
 };
 
 struct Stage {
@@ -128,20 +120,25 @@ struct Stage {
     // From a node's own space to the stage. Characters count as resting, so that two characters may look at
     // each other, or at something they hold, without waiting for one another.
     Affine world_of(std::size_t node, Ticks time) const;
-    // The middle of a node, or a named place on a character, in the same way.
+    // The middle of a node, or a named place on a character or component, in the same way.
     Vec2 point_of(std::size_t node, const std::string& place, Ticks time) const;
-};
+    // The room a node or a named place on it takes up, in the node's own space.
+    Box box_of(std::size_t node, const std::string& place, Ticks time) const;
+    std::optional<std::size_t> find(const std::string& id) const;
+    // What the component at `node` sees when it asks for other objects.
+    Surroundings around(std::size_t node, Ticks time) const;
 
-struct Camera {
-    Vec2 center;
-    double zoom = 1.0;
+    std::shared_ptr<const Theme> look;
 };
 
 struct Shot {
     std::string id;
     Ticks start = 0;
     std::size_t stage = 0;
-    Camera camera;
+    CameraPlan camera;
+    enum class Transition { cut, dissolve, fade_black, wipe_left, wipe_right, zoom_through };
+    Transition transition = Transition::cut;  // From the shot before.
+    Ticks transition_end = 0;
 };
 
 struct CompiledProject {
@@ -161,6 +158,8 @@ struct CompiledProject {
     std::vector<std::string> clips_not_drawn;      // Clips that need a later phase, in file order.
 
     const Shot& shot_at(Ticks time) const;
+    // What the camera of a shot shows, also after the shot has ended. `closer` multiplies the zoom.
+    Camera camera_at(const Shot& shot, Ticks time, double closer = 1.0) const;
 };
 
 // The slot of a monitor has its own coordinates, from its top left corner.
@@ -169,8 +168,5 @@ Affine slot_of(const EnvironmentBox& monitor);
 Vec2 start_position(const Json& object, const Json& environment);
 
 std::shared_ptr<const CompiledProject> compile_project(const ValidProject& valid, const Library& library);
-
-// Raises the zoom if the view is larger than the bounds, then moves the centre so the view is inside.
-Camera keep_inside(Camera camera, const Bounds& bounds, double view_width, double view_height);
 
 }  // namespace ae

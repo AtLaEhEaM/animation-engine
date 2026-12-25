@@ -1,0 +1,108 @@
+#include "compile/layout_check.h"
+
+#include <algorithm>
+#include <cmath>
+#include <set>
+
+namespace ae {
+namespace {
+
+constexpr double kSmallestText = 24.0;    // Pixels of the final frame.
+constexpr double kSafeArea = 0.05;        // Of the frame, on every side.
+constexpr std::int64_t kSampleMs = 200;
+constexpr double kReadable = 0.6;         // Fainter text is not meant to be read, or not yet.
+constexpr double kReadingScreen = 500.0;  // Narrower monitors, such as the side ones, are decoration.
+
+class PictureChecker {
+public:
+    PictureChecker(const CompiledProject& project, const ValidProject& valid, Diagnostics& diagnostics) : project_(project), diagnostics_(diagnostics), objects_(valid.files.project) {}
+
+    void run() {
+        for (std::int64_t ms = 0; ms < project_.duration_ms; ms += kSampleMs) {
+            time_ = ticks_from_ms(ms);
+            const Shot& shot = project_.shot_at(time_);
+            if (time_ < shot.transition_end) continue;
+            const Stage& stage = project_.stages[shot.stage];
+            const Camera camera = project_.camera_at(shot, time_);
+            // While the camera looks at a detail, the rest may well be cut off.
+            framed_ = camera.zoom <= 1.25 && std::fabs(camera.zoom - shot.camera.base.zoom) < 0.01;
+            for (const Layer& layer : stage.layers) {
+                const Affine view = layer.screen_space ? Affine{} : view_of(camera, project_.width, project_.height);
+                for (const std::size_t node : layer.nodes) look(stage, node, view, 1.0, false);
+            }
+        }
+    }
+
+private:
+    void look(const Stage& stage, std::size_t index, const Affine& outer, double opacity, bool on_screen) {
+        const Node& node = stage.nodes[index];
+        const NodeState state = node.at(time_);
+        if (!state.transform.visible) return;
+        opacity *= state.transform.opacity;
+        if (opacity < kReadable) return;
+        Affine at = outer * place(state.transform);
+        const NodeContent& content = state.changed ? *state.changed : node.content;
+        if (const auto* text = std::get_if<TextData>(&content)) {
+            if (!text->text.empty() && text->reveal > 0.0) {
+                judge_text(node, *text, at, opacity);
+                judge_place(node, mapped(at, stage.box_of(index, "", time_)), on_screen);
+            }
+        } else if (const auto* data = std::get_if<ComponentData>(&content)) {
+            Sketch sketch(data->component->theme());
+            data->component->draw(time_, stage.around(index, time_), sketch);
+            for (const VisualItem& item : sketch.items)
+                if (const auto* label = std::get_if<TextData>(&item.what)) judge_text(node, *label, at * item.at, opacity);
+            const auto all = sketch.parts.find("");
+            if (!sketch.items.empty() && all != sketch.parts.end()) judge_place(node, mapped(at, all->second), on_screen);
+        } else if (const auto* box = std::get_if<EnvironmentBox>(&content); box && box->screen.x > 0.0) {
+            if (box->size.x < kReadingScreen) return;
+            at = at * slot_of(*box);
+            on_screen = true;
+        }
+        for (const std::size_t child : node.children)
+            if (stage.nodes[child].attached.empty()) look(stage, child, at, opacity, on_screen);
+    }
+
+    void judge_text(const Node& node, const TextData& text, const Affine& at, double opacity) {
+        if (opacity * (text.color.argb >> 24) / 255.0 < kReadable) return;
+        const Vec2 middle{at.tx, at.ty};
+        if (middle.x < 0.0 || middle.y < 0.0 || middle.x > project_.width || middle.y > project_.height) return;
+        const double size = text.size * std::sqrt(std::fabs(at.determinant()));
+        if (size > kSmallestText - 0.5 || !small_.insert(node.id).second) return;
+        warn(node, "W_TEXT_TOO_SMALL", "The text \"" + text.text.substr(0, 40) + "\" is only " + std::to_string(static_cast<int>(size)) + " pixels high in the final picture. At least 24 can be read.");
+    }
+
+    void judge_place(const Node& node, const Box& box, bool on_screen) {
+        // What is on a monitor may fill it, and the monitor belongs to the room.
+        if (on_screen || !framed_ || outside_.contains(node.id)) return;
+        if (box.right() < 0.0 || box.bottom() < 0.0 || box.left() > project_.width || box.top() > project_.height) return;
+        const double x = project_.width * kSafeArea - 1.0;
+        const double y = project_.height * kSafeArea - 1.0;
+        if (box.left() >= x && box.top() >= y && box.right() <= project_.width - x && box.bottom() <= project_.height - y) return;
+        outside_.insert(node.id);
+        warn(node, "W_OUTSIDE_SAFE_AREA", "\"" + node.id + "\" comes closer than 5% to the edge of the picture, where some players hide it.");
+    }
+
+    void warn(const Node& node, const char* code, std::string message) {
+        const Json& all = objects_.value()["objects"];
+        std::size_t index = 0;
+        while (index < all.size() && all[index]["id"] != node.id) ++index;
+        Diagnostic out = objects_.at("/objects/" + std::to_string(index), code, std::move(message));
+        out.time_ms = time_ / kTicksPerMs;
+        diagnostics_.add(std::move(out));
+    }
+
+    const CompiledProject& project_;
+    Diagnostics& diagnostics_;
+    const JsonDoc& objects_;
+    Ticks time_ = 0;
+    bool framed_ = true;
+    std::set<std::string> small_;
+    std::set<std::string> outside_;
+};
+
+}  // namespace
+
+void check_picture(const CompiledProject& project, const ValidProject& valid, Diagnostics& diagnostics) { PictureChecker(project, valid, diagnostics).run(); }
+
+}  // namespace ae

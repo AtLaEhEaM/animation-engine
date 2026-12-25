@@ -4,6 +4,8 @@
 #include <cstdio>
 #include <set>
 
+#include "core/font_metrics.h"
+
 namespace ae {
 namespace {
 
@@ -11,20 +13,6 @@ std::string code_point_name(std::uint32_t code_point) {
     char text[16];
     std::snprintf(text, sizeof text, "U+%04X", code_point);
     return text;
-}
-
-// The text must be valid UTF-8, which the JSON parser guarantees.
-std::vector<std::uint32_t> code_points(const std::string& text) {
-    std::vector<std::uint32_t> out;
-    for (const char c : text) {
-        const auto byte = static_cast<unsigned char>(c);
-        if (byte < 0x80) out.push_back(byte);
-        else if (byte >= 0xF0) out.push_back(byte & 0x07u);
-        else if (byte >= 0xE0) out.push_back(byte & 0x0Fu);
-        else if (byte >= 0xC0) out.push_back(byte & 0x1Fu);
-        else if (!out.empty()) out.back() = out.back() << 6 | (byte & 0x3Fu);
-    }
-    return out;
 }
 
 }  // namespace
@@ -99,6 +87,14 @@ std::shared_ptr<const Resources> Resources::load(const CompiledProject& project,
         out->images_.emplace(id, std::move(levels));
     }
 
+    std::set<std::string> grey_effects;
+    for (const Stage& stage : project.stages)
+        for (const Effect& effect : stage.effects) {
+            if (effect.kind != Effect::Kind::grey_world || !grey_effects.insert(effect.id).second) continue;
+            for (const auto& [id, levels] : out->images_)
+                for (const BLImage& level : levels) out->greyed_.emplace(std::pair(effect.id, &level), grey_image(level, effect.keep, effect.tolerance));
+        }
+
     // Every text an object shows at any time must be in its font.
     const auto check_glyphs = [&](const std::string& id, const std::string& shown, const JsonDoc& doc, const std::string& at) {
         std::set<std::uint32_t> missing;
@@ -115,6 +111,29 @@ std::shared_ptr<const Resources> Resources::load(const CompiledProject& project,
         for (const std::uint32_t code_point : missing)
             diagnostics.add(doc.at(at, "E_GLYPH_MISSING", "The font of this text has no glyph for " + code_point_name(code_point) + "."));
     };
+    for (const auto& [id, component] : valid.components) {
+        std::map<std::string, std::string> shown;  // By font.
+        for (const Ticks moment : component->moments()) {
+            Sketch sketch(component->theme());
+            component->draw(moment, [](const std::string&) { return Box{}; }, sketch);
+            for (const VisualItem& item : sketch.items)
+                if (const auto* text = std::get_if<TextData>(&item.what)) shown[text->font] += text->text;
+        }
+        std::set<std::uint32_t> missing;
+        for (const auto& [font, text] : shown) {
+            const auto face = out->fonts_.find(font);
+            if (face == out->fonts_.end()) continue;
+            BLBitSet coverage;
+            face->second.get_character_coverage(&coverage);
+            for (const std::uint32_t code_point : code_points(text))
+                if (!coverage.has_bit(code_point)) missing.insert(code_point);
+        }
+        const Json& all = valid.files.project.value()["objects"];
+        std::size_t index = 0;
+        while (index < all.size() && all[index]["id"] != id) ++index;
+        for (const std::uint32_t code_point : missing)
+            diagnostics.add(valid.files.project.at("/objects/" + std::to_string(index), "E_GLYPH_MISSING", "This component shows " + code_point_name(code_point) + ", for which its font has no glyph."));
+    }
     const Json& objects = valid.files.project.value()["objects"];
     for (std::size_t i = 0; i < objects.size(); ++i)
         if (objects[i]["type"] == "text")

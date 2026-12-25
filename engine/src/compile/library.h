@@ -8,6 +8,7 @@
 #include "core/files.h"
 #include "core/schema.h"
 #include "rig/rig.h"
+#include "visuals/sketch.h"
 
 namespace ae {
 
@@ -24,9 +25,12 @@ public:
     static std::optional<fs::path> find_home(fs::path start);
 
     const SchemaSet& schemas() const { return schemas_; }
-    const std::map<std::string, Json>& environments() const { return environments_; }
+    // By ID. A place has one layout for wide and one for vertical pictures.
+    const std::map<std::string, Json>& environments(bool portrait = false) const { return portrait ? portraits_ : environments_; }
     const std::map<std::string, std::shared_ptr<const Rig>>& rigs() const { return rigs_; }
     const Json& theme() const { return theme_; }
+    // The theme's colours and the widths of its fonts, for technical visuals.
+    const std::shared_ptr<const Theme>& look() const { return look_; }
     const fs::path& home() const { return home_; }
     const fs::path& assets_folder() const { return assets_folder_; }
 
@@ -38,8 +42,10 @@ private:
 
     SchemaSet schemas_;
     std::map<std::string, Json> environments_;
+    std::map<std::string, Json> portraits_;
     std::map<std::string, std::shared_ptr<const Rig>> rigs_;
     Json theme_;
+    std::shared_ptr<const Theme> look_;
     std::map<std::string, std::map<int, AssetVersion>> assets_;
     fs::path home_;
     fs::path assets_folder_;

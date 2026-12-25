@@ -11,7 +11,7 @@
           "value": {
             "cubic_bezier": [
               0.5,
-              1e300,
+              1e+300,
               0.5,
               1
             ]
@@ -280,7 +280,7 @@
           "file": "project.json",
           "op": "replace",
           "pointer": "/objects/1/text",
-          "value": "\u4f60\u597d"
+          "value": "你好"
         }
       ],
       "expect": "E_GLYPH_MISSING"
@@ -940,6 +940,84 @@
         }
       ],
       "expect": "E_CHANNEL_CONFLICT"
+    },
+    {
+      "name": "following a freed pointer without saying it is a mistake",
+      "base": "examples/visuals_demo",
+      "edits": [
+        {
+          "file": "timeline/timeline.json",
+          "op": "replace",
+          "pointer": "/clips/51/params/allow_invalid",
+          "value": false
+        }
+      ],
+      "expect": "E_COMPONENT_STATE"
+    },
+    {
+      "name": "a node that the graph lacks",
+      "base": "examples/visuals_demo",
+      "edits": [
+        {
+          "file": "timeline/timeline.json",
+          "op": "replace",
+          "pointer": "/clips/18/params/node",
+          "value": "z"
+        }
+      ],
+      "expect": "E_COMPONENT_STATE"
+    },
+    {
+      "name": "a formula with an unknown command",
+      "base": "examples/visuals_demo",
+      "edits": [
+        {
+          "file": "project.json",
+          "op": "replace",
+          "pointer": "/objects/26/props/latex",
+          "value": "\\undefined{x}"
+        }
+      ],
+      "expect": "E_MATH_UNSUPPORTED"
+    },
+    {
+      "name": "a property the component lacks",
+      "base": "examples/visuals_demo",
+      "edits": [
+        {
+          "file": "project.json",
+          "op": "replace",
+          "pointer": "/objects/18/props/labels",
+          "value": "x"
+        }
+      ],
+      "expect": "E_PARAMS"
+    },
+    {
+      "name": "a transition longer than its shot",
+      "base": "examples/visuals_demo",
+      "edits": [
+        {
+          "file": "timeline/timeline.json",
+          "op": "replace",
+          "pointer": "/shots/1/transition_in/duration_ms",
+          "value": 2500
+        }
+      ],
+      "expect": "E_SHOT_COVERAGE"
+    },
+    {
+      "name": "the camera looks at a part that never exists",
+      "base": "examples/visuals_demo",
+      "edits": [
+        {
+          "file": "timeline/timeline.json",
+          "op": "replace",
+          "pointer": "/clips/1/params/at",
+          "value": "search#line_9"
+        }
+      ],
+      "expect": "E_REF_UNKNOWN"
     }
   ]
 }

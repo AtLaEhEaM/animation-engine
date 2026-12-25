@@ -1,13 +1,19 @@
 #include "registry/operations.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <ctime>
+#include <mutex>
 #include <random>
+#include <thread>
 
 #include "build_id.h"
+#include "compile/layout_check.h"
 #include "core/hash.h"
+#include "render/compare.h"
 
 namespace ae {
 namespace {
@@ -41,6 +47,28 @@ int exit_code_for(const Diagnostics& diagnostics) {
         return std::all_of(diagnostics.errors().begin(), diagnostics.errors().end(), [&](const Diagnostic& d) { return d.code == code; });
     };
     return all("E_IO") ? Exit::file_error : all("E_PATH_FORBIDDEN") ? Exit::not_permitted : Exit::invalid;
+}
+
+// One graphics card for the whole program, open while anything uses it.
+std::shared_ptr<GpuDevice> graphics(bool allow_software, std::string& why_not) {
+    static std::mutex mutex;
+    static std::weak_ptr<GpuDevice> current;
+    const std::scoped_lock lock(mutex);
+    auto device = current.lock();
+    if (device && (allow_software || !device->software())) return device;
+    device = GpuDevice::open(allow_software, why_not);
+    current = device;
+    return device;
+}
+
+Json describe(const GpuDevice& gpu) {
+    return {{"backend", "gpu"}, {"device", gpu.name()}, {"interface", gpu.interface_name()}, {"driver_version", gpu.driver()}, {"software", gpu.software()}};
+}
+
+std::string blend2d_name() {
+    BLRuntimeBuildInfo build{};
+    BLRuntime::query_build_info(&build);
+    return "Blend2D " + std::to_string(build.major_version) + "." + std::to_string(build.minor_version) + "." + std::to_string(build.patch_version);
 }
 
 struct CheckedProject {
@@ -89,6 +117,7 @@ std::optional<OpenedProject> open(const Session& session, const std::string& fol
         outcome.exit_code = exit_code_for(outcome.diagnostics);
         return std::nullopt;
     }
+    check_picture(*compiled, valid, outcome.diagnostics);
     return OpenedProject{std::move(library), std::move(valid), std::move(compiled), std::move(resources)};
 }
 
@@ -99,11 +128,11 @@ Outcome info(const Session& session, const Json&) {
         out.exit_code = exit_code_for(out.diagnostics);
         return out;
     }
-    BLRuntimeBuildInfo blend2d{};
-    BLRuntime::query_build_info(&blend2d);
+    std::string why_not;
+    const auto gpu = graphics(false, why_not);
     out.data["engine"] = {{"version", AE_VERSION},
                           {"build_id", AE_BUILD_ID},
-                          {"renderer", "Blend2D " + std::to_string(blend2d.major_version) + "." + std::to_string(blend2d.minor_version) + "." + std::to_string(blend2d.patch_version)},
+                          {"renderer", gpu ? describe(*gpu) : Json{{"backend", "cpu"}, {"library", blend2d_name()}, {"why_not_gpu", why_not}}},
                           {"api_version", kApiVersion}};
     out.data["home"] = path_to_utf8(library->home());
     out.data["assets_folder"] = path_to_utf8(library->assets_folder());
@@ -131,7 +160,8 @@ Outcome validate(const Session& session, const Json& params) {
                 {"shots", timeline["shots"].size()},
                 {"clips", timeline["clips"].size()},
                 // Said openly, so nobody takes "valid" to cover more than it does.
-                {"not_checked", {"parameters of component and camera actions", "component props", "properties and parts of components"}}};
+                {"not_checked", Json::array()}};
+    for (const std::string& id : opened->compiled->placeholders) out.data["not_checked"].push_back("\"" + id + "\", whose component this version of the engine only draws as a labelled box");
     return out;
 }
 
@@ -219,21 +249,97 @@ Outcome preview(const Session& session, const Json& params) {
     if (relative.has_root_path() || has_reserved_name(path_to_utf8(relative)) || !is_inside(folder, target) || relative.extension() != ".png")
         return fail(out, Exit::not_permitted, "E_PATH_FORBIDDEN", "The output must be a .png file inside the project folder.");
 
-    const BLImage image = renderer->render(frame, profile->width, profile->height);
+    const bool vertical = project.height > project.width;
+    const int width = vertical ? profile->height : profile->width;
+    const int height = vertical ? profile->width : profile->height;
+    const BLImage image = renderer->render(frame, width, height);
     const std::vector<std::byte> png = encode_png(image);
     if (!write_file_atomic(target, png)) return fail(out, Exit::file_error, "E_IO", "Cannot write \"" + name + "\".");
 
     const Shot& shot = project.shot_at(frame_time(frame, project.fps));
     out.data = {{"frame", frame},
                 {"at_ms", at},
-                {"width", profile->width},
-                {"height", profile->height},
+                {"width", width},
+                {"height", height},
                 {"shot", shot.id},
                 {"stage", project.stages[shot.stage].id},
                 {"frame_hash", frame_hash(image)},
+                {"renderer", describe_renderer(*renderer)},
                 {"placeholders", project.placeholders},
                 {"clips_not_drawn", project.clips_not_drawn}};
     out.outputs.push_back({{"kind", "frame"}, {"path", path_to_utf8(relative)}, {"bytes", png.size()}, {"sha256", sha256_hex(png)}});
+    return out;
+}
+
+// Draws the same frames with the GPU and with the CPU, and compares looks, repeatability and speed.
+Outcome gpu_check(const Session& session, const Json& params) {
+    constexpr std::int64_t kFrames = 60;
+    Outcome out;
+    Session choice = session;
+    choice.renderer = "gpu";
+    const auto gpu = open_project(choice, params["project"].get<std::string>(), out);
+    if (!gpu) return out;
+    choice.renderer = "cpu";
+    const auto cpu = open_project(choice, params["project"].get<std::string>(), out);
+    if (!cpu) return out;
+
+    const int width = static_cast<int>(gpu->project().width);
+    const int height = static_cast<int>(gpu->project().height);
+    std::vector<std::int64_t> frames;
+    const std::int64_t all = gpu->project().frames;
+    for (std::int64_t i = 0; i < std::min(all, kFrames); ++i) frames.push_back(i * all / std::min(all, kFrames));
+    const unsigned workers = std::max(1u, std::thread::hardware_concurrency() / 2);
+    const auto draw_all = [&](const Renderer& renderer, unsigned threads, double& ms_per_frame) {
+        std::vector<BLImage> images(frames.size());
+        std::atomic<std::size_t> next = 0;
+        std::mutex mutex;
+        std::exception_ptr error;
+        renderer.render(frames.front(), width, height);  // Loads artwork, which is not what is measured.
+        const auto start = std::chrono::steady_clock::now();
+        std::vector<std::thread> pool;
+        for (unsigned i = 0; i < threads; ++i)
+            pool.emplace_back([&] {
+                try {
+                    for (std::size_t turn; (turn = next++) < frames.size();) images[turn] = renderer.render(frames[turn], width, height);
+                } catch (...) {
+                    const std::scoped_lock lock(mutex);
+                    error = std::current_exception();
+                }
+            });
+        for (std::thread& thread : pool) thread.join();
+        if (error) std::rethrow_exception(error);
+        const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count() / static_cast<double>(frames.size());
+        ms_per_frame = std::round(ms * 100.0) / 100.0;
+        return images;
+    };
+    double gpu_one = 0.0;
+    double gpu_many = 0.0;
+    double cpu_one = 0.0;
+    double cpu_many = 0.0;
+    const auto drawn = draw_all(*gpu, 1, gpu_one);
+    const auto again = draw_all(*gpu, workers, gpu_many);
+    const auto reference = draw_all(*cpu, 1, cpu_one);
+    draw_all(*cpu, workers, cpu_many);
+
+    bool repeatable = true;
+    Difference worst{1000.0, 0, 0.0};
+    for (std::size_t i = 0; i < frames.size(); ++i) {
+        repeatable = repeatable && frame_hash(drawn[i]) == frame_hash(again[i]);
+        const Difference difference = compare(drawn[i], reference[i]);
+        worst.psnr = std::min(worst.psnr, difference.psnr);
+        worst.largest = std::max(worst.largest, difference.largest);
+    }
+    out.data = {{"renderer", describe_renderer(*gpu)},
+                {"frames", frames.size()},
+                {"width", width},
+                {"height", height},
+                {"repeatable", repeatable},
+                {"looks_the_same", worst.psnr >= 45.0},
+                {"lowest_psnr_db", std::round(worst.psnr * 10.0) / 10.0},
+                {"largest_difference", worst.largest},
+                {"workers", workers},
+                {"ms_per_frame", {{"gpu_one_worker", gpu_one}, {"gpu_all_workers", gpu_many}, {"cpu_one_worker", cpu_one}, {"cpu_all_workers", cpu_many}}}};
+    if (!repeatable || worst.psnr < 45.0) fail(out, Exit::render_failed, "E_GPU", "This graphics card does not draw frames reliably. Use the CPU: --renderer cpu.");
     return out;
 }
 
@@ -284,14 +390,30 @@ const std::vector<Operation>& operations() {
         {"engine.info", "animator info", Access::read, "Shows the engine's version, folders, environments and operations.", info},
         {"project.validate", "animator project validate <dir>", Access::read, "Checks a project and reports every problem found, with file, line and a suggestion.", validate},
         {"timeline.resolve", "animator timeline resolve <dir>", Access::read, "Lists the final time of every shot, clip, audio item and event in milliseconds.", resolve},
-        {"scene.preview", "animator scene preview <dir> --at <ms>", Access::render, "Draws one moment of a project as a PNG.", preview}};
+        {"scene.preview", "animator scene preview <dir> --at <ms>", Access::render, "Draws one moment of a project as a PNG.", preview},
+        {"engine.gpu_check", "animator gpu-check <dir>", Access::render, "Draws up to 60 frames of a project with the GPU and the CPU, and compares looks, repeatability and speed.", gpu_check}};
     return all;
 }
 
 std::optional<Renderer> open_project(const Session& session, const std::string& folder, Outcome& outcome) {
     auto opened = open(session, folder, outcome);
     if (!opened) return std::nullopt;
-    return Renderer(std::move(opened->compiled), std::move(opened->resources));
+    std::shared_ptr<GpuDevice> gpu;
+    if (session.renderer != "cpu") {
+        const bool must = session.renderer == "gpu";
+        std::string why_not;
+        gpu = graphics(must, why_not);
+        if (!gpu && must) {
+            fail(outcome, Exit::render_failed, "E_GPU", "No graphics card can be used: " + why_not);
+            return std::nullopt;
+        }
+        if (!gpu) outcome.diagnostics.add("W_NO_GPU", "The CPU draws, because no graphics card can be used: " + why_not);
+    }
+    return Renderer(std::move(opened->compiled), std::move(opened->resources), std::move(gpu));
+}
+
+Json describe_renderer(const Renderer& renderer) {
+    return renderer.gpu() ? describe(*renderer.gpu()) : Json{{"backend", "cpu"}, {"library", blend2d_name()}};
 }
 
 Result run_operation(const Session& session, const std::string& name, const Json& params) {
@@ -313,6 +435,9 @@ Result run_custom(const Session& session, const std::string& name, const std::fu
     } else {
         try {
             body(outcome);
+        } catch (const GpuError& error) {
+            outcome = {};
+            fail(outcome, Exit::render_failed, "E_GPU", error.what());
         } catch (const std::exception& error) {
             outcome = {};
             fail(outcome, Exit::internal_error, "E_INTERNAL", error.what());

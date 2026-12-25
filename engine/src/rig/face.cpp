@@ -4,6 +4,8 @@
 #include <cmath>
 #include <utility>
 
+#include "visuals/sketch.h"
+
 namespace ae {
 namespace {
 
@@ -52,7 +54,6 @@ const Shape& find(const std::vector<std::pair<std::string, Shape>>& all, std::st
     return std::find_if(all.begin(), all.end(), [&](const auto& each) { return each.first == name; })->second;
 }
 
-double lerp(double a, double b, double p) { return a + (b - a) * p; }
 
 ShapeData filled(std::vector<Vec2> points, Color color) {
     ShapeData out;

@@ -1,5 +1,4 @@
 // What a project may name: object properties, characters, actions and components.
-// Validation uses this now. Phases 2 to 4 attach behaviour to the same entries.
 #pragma once
 
 #include <optional>
@@ -11,7 +10,7 @@
 
 namespace ae::catalog {
 
-enum class ValueType { number, angle, vec2, color, string, boolean, points, choice };
+enum class ValueType { number, angle, vec2, color, string, boolean, points, choice, colors };
 
 struct Property {
     std::string path;
@@ -33,7 +32,7 @@ struct Param {
     bool whole = false;
 };
 
-// An action of a character. Two actions of one character may overlap only if they claim different channels.
+// An action of a character or the camera. Two actions of one character may overlap only if they claim different channels.
 struct Action {
     std::string id;
     std::vector<Param> params;
@@ -53,6 +52,7 @@ struct Character {
 struct Component {
     std::string id;
     std::vector<std::string> actions;  // Empty if not decided yet.
+    bool drawn = false;                // Described in visuals/component.h. The others appear as labelled boxes.
 };
 
 const std::vector<Character>& characters();
@@ -61,7 +61,8 @@ const Character* find_character(std::string_view id);
 const Action* find_action(const Character& character, std::string_view id);
 const std::vector<Component>& components();
 const Component* find_component(std::string_view id);
-const std::vector<std::string>& camera_actions();
+// Their channels are the camera's properties.
+const std::vector<Action>& camera_actions();
 struct Effect {
     std::string id;
     bool needs_target;

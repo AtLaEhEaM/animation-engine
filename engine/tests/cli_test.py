@@ -37,7 +37,7 @@ with tempfile.TemporaryDirectory() as temporary:
     project = work / "studio"
     shutil.copytree(ROOT / "examples/studio_frame", project, ignore=shutil.ignore_patterns("previews"))
 
-    assert [o["name"] for o in run("info")["data"]["operations"]] == ["engine.info", "project.validate", "timeline.resolve", "scene.preview"]
+    assert [o["name"] for o in run("info")["data"]["operations"]] == ["engine.info", "project.validate", "timeline.resolve", "scene.preview", "engine.gpu_check"]
     assert run("project", "validate", project)["data"]["frames"] == 90
 
     shown = run("scene", "preview", project, "--at", 1500)
@@ -47,6 +47,19 @@ with tempfile.TemporaryDirectory() as temporary:
     assert run("scene", "preview", project, "--at", 1500)["data"]["frame_hash"] == shown["data"]["frame_hash"]
     assert run("scene", "preview", project, "--profile", "draft", "--out", "small.png")["data"]["width"] == 640
 
+    # Who draws. A machine without a graphics driver must say so and still draw.
+    assert shown["data"]["renderer"]["backend"] == "gpu" or shown["warnings"][0]["code"] == "W_NO_GPU", shown
+    by_cpu = run("--renderer", "cpu", "scene", "preview", project, "--at", 1500)
+    assert by_cpu["data"]["renderer"]["backend"] == "cpu" and by_cpu["warnings"] == []
+    assert first_code(run("--renderer", "abacus", "scene", "preview", project, code=2)) == "E_PARAMS"
+    has_gpu = subprocess.run([PROGRAM, "--home", str(ROOT), "--renderer", "gpu", "scene", "preview", str(project)], capture_output=True).returncode == 0
+    assert has_gpu or not os.environ.get("AE_REQUIRE_GPU"), "no graphics driver"
+    if has_gpu:
+        report = run("gpu-check", project)["data"]
+        assert report["repeatable"] and report["looks_the_same"] and report["renderer"]["backend"] == "gpu", report
+    else:
+        assert first_code(run("--renderer", "gpu", "scene", "preview", project, code=5)) == "E_GPU"
+
     moving = work / "moving"
     shutil.copytree(ROOT / "examples/sprite_movement", moving, ignore=shutil.ignore_patterns("previews"))
     times = run("timeline", "resolve", moving)["data"]
@@ -54,6 +67,11 @@ with tempfile.TemporaryDirectory() as temporary:
     assert (clips["ball_back"]["start_ms"], clips["ball_back"]["end_ms"]) == (2900, 4400), clips
     assert [p["id"] for p in clips["chip_in"]["parts"]] == ["chip_in/0", "chip_in/1"]
     assert [(e["name"], e["time_ms"]) for e in times["events"]] == [("chip_landed", 1100), ("counted", 2000), ("ball_arrived", 2500)]
+    vertical = work / "vertical"
+    shutil.copytree(ROOT / "examples/vertical_demo", vertical, ignore=shutil.ignore_patterns("previews"))
+    tall = run("scene", "preview", vertical, "--at", 100, "--profile", "draft")["data"]
+    assert (tall["width"], tall["height"]) == (360, 640)
+    shutil.rmtree(vertical)
     assert run("timeline", "resolve", ROOT / "examples/pointer_demo")["data"]["shots"][0]["end_ms"] == 4531
     early, late = (run("scene", "preview", moving, "--at", at, "--profile", "draft")["data"] for at in (500, 2000))
     assert early["frame_hash"] != late["frame_hash"] and early["clips_not_drawn"] == []

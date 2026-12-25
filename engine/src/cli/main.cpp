@@ -61,7 +61,7 @@ int run(int argc, char** argv) {
     app.require_subcommand(1);
 
     bool human = false;
-    std::string home, assets, workspace, allow, project, out, profile = "final";
+    std::string home, assets, workspace, allow, project, out, profile = "final", renderer = "auto";
     std::int64_t at_ms = 0;
     bool window = false;
     app.add_flag("--human", human, "Print readable text instead of JSON");
@@ -70,7 +70,11 @@ int run(int argc, char** argv) {
     app.add_option("--workspace", workspace, "Refuse projects outside this folder");
     app.add_option("--allow", allow, "Comma-separated access classes: read, write_project, render (default: all three)");
 
+    app.add_option("--renderer", renderer, "Who draws: gpu, cpu, or auto, which is the GPU if there is one (default)");
+
     CLI::App* info = app.add_subcommand("info", "Show version, folders, environments and operations");
+    CLI::App* gpu_check = app.add_subcommand("gpu-check", "Compare the GPU with the CPU: looks, repeatability and speed");
+    gpu_check->add_option("dir", project, "Project folder")->required();
     CLI::App* project_group = app.add_subcommand("project", "Work with a project folder")->require_subcommand(1);
     CLI::App* validate = project_group->add_subcommand("validate", "Check a project and report every problem");
     validate->add_option("dir", project, "Project folder")->required();
@@ -81,7 +85,7 @@ int run(int argc, char** argv) {
     CLI::App* preview = scene_group->add_subcommand("preview", "Draw one moment of a project as a PNG");
     preview->add_option("dir", project, "Project folder")->required();
     preview->add_option("--at", at_ms, "Time in milliseconds");
-    preview->add_option("--profile", profile, "draft (640x360), preview (960x540) or final (1920x1080)");
+    preview->add_option("--profile", profile, "draft (640x360), preview (960x540) or final (1920x1080). Vertical projects are turned: 1080x1920");
     preview->add_option("--out", out, "PNG path inside the project folder (default: previews/frame_<ms>.png)");
     preview->add_flag("--window", window, "Open a window instead of writing a file. Arrow keys move in time, R reloads, Esc closes");
 
@@ -104,6 +108,8 @@ int run(int argc, char** argv) {
     }
     if (!assets.empty()) session.assets = path_from_utf8(assets);
     if (!workspace.empty()) session.workspace = path_from_utf8(workspace);
+    if (renderer != "auto" && renderer != "gpu" && renderer != "cpu") return finish(usage_error("The renderer must be auto, gpu or cpu."), human);
+    session.renderer = renderer;
     if (app.count("--allow") > 0) {
         session.allowed.clear();
         std::istringstream names(allow);
@@ -116,6 +122,7 @@ int run(int argc, char** argv) {
     }
 
     if (info->parsed()) return finish(run_operation(session, "engine.info", Json::object()), human);
+    if (gpu_check->parsed()) return finish(run_operation(session, "engine.gpu_check", {{"project", project}}), human);
     if (validate->parsed()) return finish(run_operation(session, "project.validate", {{"project", project}}), human);
     if (resolve->parsed()) return finish(run_operation(session, "timeline.resolve", {{"project", project}}), human);
     if (window) {

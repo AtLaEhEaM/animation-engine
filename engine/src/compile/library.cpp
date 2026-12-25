@@ -47,12 +47,19 @@ std::optional<Library> Library::load(const fs::path& home, const fs::path& asset
         if (!library.theme_["fonts"].contains(style["font"].get<std::string>()))
             diagnostics.add(theme->at("/text_styles/" + name + "/font", "E_REF_UNKNOWN", "The theme has no font with this ID."));
 
+    // A missing or damaged font is reported when the project is opened for drawing.
+    std::map<std::string, FontMetrics> metrics;
+    for (const auto& [id, file] : library.theme_["fonts"].items())
+        if (const auto bytes = read_file(library.assets_folder_ / path_from_utf8(file.get<std::string>())))
+            if (auto widths = FontMetrics::read(*bytes)) metrics.emplace(id, std::move(*widths));
+    library.look_ = std::make_shared<const Theme>(Theme::from(library.theme_, std::move(metrics)));
+
     std::error_code error;
     for (const auto& item : fs::directory_iterator(home / "templates" / "scenes", error)) {
         if (item.path().extension() != ".json") continue;
         const std::string name = "templates/scenes/" + path_to_utf8(item.path().filename());
         if (auto doc = load_document(item.path(), name, "scene_template", library.schemas_, diagnostics))
-            library.environments_.emplace(doc->value()["id"].get<std::string>(), doc->value());
+            (doc->value().value("orientation", "landscape") == "portrait" ? library.portraits_ : library.environments_).emplace(doc->value()["id"].get<std::string>(), doc->value());
     }
     if (error) diagnostics.add("E_IO", "Cannot list " + path_to_utf8(home / "templates" / "scenes") + ".");
     for (const catalog::Character& character : catalog::characters()) {

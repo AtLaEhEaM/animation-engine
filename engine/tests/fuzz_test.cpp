@@ -60,7 +60,7 @@ TEST_CASE("damaged values never crash validation or drawing") {
                                             Json::array({{0, 0}, {0, 0}}), "step", "octopus", "balthazar#hand_left", "left_default"};
     int drawn = 0;
     for (int round = 0; round < 5000; ++round) {
-        static const std::vector<std::string> names = {"studio_frame", "pointer_demo", "sprite_movement", "character_demo"};
+        static const std::vector<std::string> names = {"studio_frame", "pointer_demo", "sprite_movement", "character_demo", "visuals_demo", "vertical_demo"};
         static const std::vector<std::pair<Json, Json>> sources = [] {
             std::vector<std::pair<Json, Json>> out;
             for (const std::string& name : names) out.emplace_back(read_json(kRoot / "examples" / name / "project.json"), read_json(kRoot / "examples" / name / "timeline/timeline.json"));
@@ -85,7 +85,10 @@ TEST_CASE("damaged values never crash validation or drawing") {
         if (!resources) continue;
         const Renderer renderer(compiled, resources);
         for (const Shot& shot : compiled->shots) renderer.render(frame_at(shot.start / kTicksPerMs, compiled->fps), 192, 108);
-        for (std::int64_t frame = 0; frame < compiled->frames; frame += 1 + compiled->frames / 6) renderer.render(frame, 192, 108);
+        for (std::int64_t frame = 0; frame < compiled->frames; frame += 1 + compiled->frames / 6) {
+            renderer.render(frame, 192, 108);
+            renderer.record(frame, 192, 108);
+        }
         ++drawn;
     }
     CHECK(drawn > 20);

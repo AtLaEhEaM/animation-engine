@@ -1,17 +1,19 @@
 # Animation Engine: technical specification
 
-Version 1.2, 25 December 2026 (Phase 0, updated by Phases 1 to 3). This turns the project blueprint into decisions that a coding agent can implement. Where the two differ, section 2 says so and this document wins. "Must" marks a requirement that a test has to cover.
+Version 1.4, 25 December 2026 (Phase 0, updated by Phases 1 to 4 and the GPU renderer). This turns the project blueprint into decisions that a coding agent can implement. Where the two differ, section 2 says so and this document wins. "Must" marks a requirement that a test has to cover.
 
 Files that belong to this specification:
 
 | Path | Contents |
 |---|---|
 | `schemas/*.schema.json` | 19 JSON Schemas. They are the authority on file shapes; this text explains meaning. |
-| `templates/scenes/*.json` | The studio, the concept stage and the floating object stage, with coordinates |
+| `templates/scenes/*.json` | The studio, the concept stage and the floating object stage, with coordinates. `*.portrait.json` are their layouts for vertical videos. |
 | `examples/sprite_movement/` | Five seconds of tweens, keyframes, sets and a preset |
 | `templates/characters/*.json` | The rigs of Balthazar and the octopus, with their placeholder shapes |
 | `examples/character_demo/` | Fourteen seconds in which both characters act and talk, with silent stand-in audio |
 | `examples/pointer_demo/` | A valid 12-second project using placeholder art and silent stand-in audio |
+| `examples/visuals_demo/` | Thirty seconds with the lesson components and every camera action and transition, cut to a beat, without sound |
+| `examples/vertical_demo/` | Eleven seconds of vertical video in fast cuts, with every effect made for that style, without sound |
 | `tests/invalid_cases.json` | Edits that break the sample, with the error code each must produce |
 | `tests/invalid_cases_engine.json` | More of them, for rules that only the engine checks |
 | `tools/check_specs.py` | Checks all of the above. It is the reference for the engine's validator. |
@@ -40,7 +42,7 @@ An animation project is a folder of JSON and media. It can be rendered with the 
 
 | # | Decision | Why |
 |---|---|---|
-| D1 | **Blend2D draws every pixel, on the CPU. SDL3 handles only the preview window, input and preview audio.** The blueprint proposed SDL3 for rendering. | SDL's 2D renderer has no antialiasing for curves and shapes, and GPU output varies by driver. In a test at 1920×1080 (30 rotated sprites, 8 curved strokes, 14 lines of text, 60 frames), Blend2D gave bit-identical output with 1 or 4 threads, with SSE2, SSE4.1 and AVX2 code paths, and with its JIT off. It took 20 ms per frame on one thread. |
+| D1 | **The GPU draws the frames, through SDL3's GPU interface (Direct3D 12, or Vulkan). Blend2D draws them on the CPU where there is no usable GPU, and is the reference in tests.** DuckMan asked for this on 25 December 2026. Until then Blend2D drew everything. See section 12.1. | SDL's 2D renderer has no antialiasing for curves and shapes, so the GPU runs our own programs, which compute the covered part of each pixel exactly. GPU output varies a little by driver, so one video never mixes backends or graphics cards. About Blend2D: in a test at 1920×1080 (30 rotated sprites, 8 curved strokes, 14 lines of text, 60 frames), Blend2D gave bit-identical output with 1 or 4 threads, with SSE2, SSE4.1 and AVX2 code paths, and with its JIT off. It took 20 ms per frame on one thread. |
 | D2 | FreeType is not used. Blend2D reads and draws TrueType and OpenType fonts itself. | One less dependency, and glyphs scale like any other shape. Text is English-only in v1. Add HarfBuzz if complex scripts are ever needed. |
 | D3 | A project is two files: `project.json` (what exists) and `timeline.json` (what happens). | The blueprint lists both schemas. Regenerating one chunk then touches only the timeline. |
 | D4 | JSON times are whole milliseconds. Internally, time is an `int64` count of 1/705,600,000 s. | That unit divides exactly into milliseconds, 24/25/30/60 and 30000/1001 fps, and 44.1/48 kHz samples, so there is no rounding drift. |
@@ -80,9 +82,9 @@ The compiled project is a pure function: `frame = render(compiled_project, frame
 
 | Level | Promise | Test |
 |---|---|---|
-| 1 | Same engine build, any thread count, any order: identical pixels | Frame hashes equal, forward, reversed and random |
-| 2 | Same engine build on another x64 machine: identical pixels | Golden hashes in CI |
-| 3 | Different compiler or OS: visually the same | PSNR of at least 45 dB per golden frame |
+| 1 | Same engine build and same backend (for the GPU: same card and driver), any thread count, any order: identical pixels | Frame hashes equal, forward, reversed and random |
+| 2 | Same engine build on another x64 machine, drawn by the CPU: identical pixels | Golden hashes in CI |
+| 3 | Different compiler, OS, graphics card, or GPU against CPU: visually the same | PSNR of at least 45 dB per golden frame |
 
 The hash is over raw pixels, not the MP4, because encoder output depends on FFmpeg's version.
 
@@ -98,7 +100,7 @@ Rules for engine code:
 
 ## 4. Coordinates and drawing order
 
-- World units equal pixels of the 1920 × 1080 canvas. The origin is top left, x goes right, y goes down.
+- World units equal pixels of the canvas. The origin is top left, x goes right, y goes down.
 - Angles are in degrees, clockwise. Scale 1 is the intended size.
 - `position` places an object's pivot. For a character the pivot is between the feet (Balthazar) or at the body centre (octopus). For a rect, ellipse, text or component it is the centre. For a line, polyline or path it is the origin of its own points, so that animating the points does not move the rest of the shape.
 - Child transforms are relative to the parent's pivot: `world = parent × translate(position) × rotate × scale × translate(-pivot)`.
@@ -186,7 +188,7 @@ Every item has exactly one of `start_ms` and `start_ref`. A reference takes the 
 | `set` | An instant change |
 | `action` | A named high-level action of a character, component or the camera |
 | `preset` | A project-defined group of tweens |
-| `effect` | A visual effect: `particles_pop`, `glow_pulse`, `spotlight`, `vignette` |
+| `effect` | A visual effect, from the table below |
 
 Effects are drawn above the `fx` layer and below `overlay`. All parameters are optional, and sizes are in world units.
 
@@ -196,8 +198,11 @@ Effects are drawn above the `fx` layer and below `overlay`. All parameters are o
 | `glow_pulse` | needed | `radius` 260, `strength` 0.6, `pulses` 1, `color` `#5CC8FF` |
 | `spotlight` | needed | `radius` 260, `strength` 0.6: how dark it gets around the target |
 | `vignette` | none | `strength` 0.6 |
+| `grey_world` | optional: it keeps its colours | `keep` [], colours whose hue stays, `tolerance` 10 degrees of hue, `strength` 1 |
+| `speed_lines` | optional: they point at it, or at the middle of the picture | `count` 60, `radius` 420: how much stays free, `size` 18, `strength` 0.6, `color` `#FFFFFF` |
+| `magnifier` | needed | `zoom` 2, `radius` 260, `color` `#5CC8FF` of the rim, `position` on the picture; without it, the glass lies over its target. `radius` is in units of the picture, not of the world. |
 
-They follow the target as it moves. `spotlight` and `vignette` fade in and out. An effect whose target is not on the current shot's stage is not drawn.
+They follow the target as it moves. `spotlight`, `vignette`, `grey_world` and `speed_lines` fade in and out over a quarter of the clip, at most 400 ms, and a magnifier grows and shrinks. To have an effect in full from the first frame of a shot, start it that much earlier. `grey_world` changes neither the `overlay` layer nor other effects. An effect whose target is not on the current shot's stage is not drawn.
 
 ### 6.3 Value of a property at time t
 
@@ -326,13 +331,20 @@ Camera state is `center`, `zoom` (1 shows the full canvas) and `rotation`.
 - Each shot starts from its preset. Camera clips target `camera`, change it within the shot and must not cross into the next (`E_CAMERA_CROSSES_SHOT`).
 - Camera actions: `pan_to` (`at`), `zoom_to` (`zoom`), `focus` (`at`, [`margin`], fits an object or part), `follow` (`target`, [`smoothing_ms`]), `shake` ([`amplitude`, `frequency`]), `dramatic_zoom` ([`zoom`]), `reset`. `follow` averages the target's position over a trailing window, so it stays a pure function of time.
 - **Bounds.** After all camera motion, the visible rectangle, including rotation, must lie inside the environment's bounds. If it is too large, zoom rises just enough; then the centre is moved inside. Shake is applied before this step and uses the 5% margin.
-- Transitions: `cut`, `dissolve`, `fade_black`, `wipe_left`, `wipe_right`, `zoom_through`. During one, both shots are drawn. The outgoing shot keeps animating past its end.
+- `dramatic_zoom` multiplies the zoom there is, by 1.5 unless told otherwise. `focus` works on characters, components and their parts, such as `memory_diagram#block_a`.
+- Transitions: `cut`, `dissolve`, `fade_black`, `wipe_left`, `wipe_right`, `zoom_through`. During one, both shots are drawn. The outgoing shot keeps animating past its end. A transition runs in the first moments of the new shot, so that a cut placed on a word or a beat stays there. It must be over before that shot ends (`E_SHOT_COVERAGE`). On the first shot it comes from the background colour.
+
+**Vertical videos.** The canvas is 1920 × 1080, or 1080 × 1920 for a vertical video; nothing else. Each environment has a layout for both, with the same ID and the same names of marks, monitors, layers and presets, and the engine takes the one that fits the canvas. Positions given as numbers, and the sizes of components, are the project's own business. In the vertical studio the main monitor is above the characters, the same size as in the wide one, and the side monitors are above it. Preview sizes are turned as well.
+
+For the vertical layouts, centre and zoom are: `studio_wide`, `concept_stage` and `floating_object_demo` 540, 960 at 1; `studio_medium` 540, 1010 at 1.12; `character_closeup` the subject's `head` at 1.7; `monitor_closeup` 540, 630 at 1.12.
 
 ## 9. Technical visuals
 
 A component is a parameterised object that draws itself, exposes parts and has its own actions. Parts are addressed as `object#part`, for example `memory_diagram#block_a`, and can be the target of arrows, pointing and camera focus.
 
-Each component is one C++ class registered with: ID, property schema, parts, anchors, animatable properties, actions, events, one example and a validation function. Registration without a description and a working example must fail the build's test step.
+Each component is one C++ class registered with: ID, property schema, parts, anchors, animatable properties, actions, events, one example and a validation function. Registration without a description and a working example must fail the build's test step. The classes are in `engine/src/visuals`.
+
+A component is made once, from its properties and all of its actions in order of time. It plays through them, so it knows what exists at every moment and refuses what makes no sense then (`E_COMPONENT_STATE`). After that, drawing any moment is a pure function of time.
 
 ### 9.1 Layout rules
 
@@ -340,6 +352,8 @@ Each component is one C++ class registered with: ID, property schema, parts, anc
 - Theme colours and text styles come from `templates/theme.json`, created in Phase 1: background `#10151C`, panel `#1A222D`, line `#3A4757`, text `#E6EDF3`, muted `#8B9BAB`, accent `#5CC8FF`, ok `#4FB286`, warn `#EDB93A`, danger `#D0453F`.
 - Text must be at least 24 pixels high on the final frame while it is meant to be read, otherwise `W_TEXT_TOO_SMALL`. On the main monitor in `studio_wide`, that means a size of 40 or more in screen units.
 - Text and diagrams must stay within a safe area 5% inside the frame (`W_OUTSIDE_SAFE_AREA`).
+- Both warnings come from looking at the finished picture every 200 ms, outside transitions. Content of monitors is exempt from the safe area, and the small side monitors from both. While a camera move goes closer to something, what it leaves behind may be cut off.
+- Text widths are computed from the font files (`core/font_metrics`), so a layout does not depend on who draws it.
 
 ### 9.2 Catalogue
 
@@ -360,12 +374,27 @@ Each component is one C++ class registered with: ID, property schema, parts, anc
 | `memory.stack_heap` | `stack_frames`, `width`, `height`, `show_addresses` | `push_frame`, `pop_frame`, `add_variable`, `set_value`, `allocate`, `free`, `connect_pointer`, `disconnect_pointer`, `dereference`, `highlight`, `move_object`, `mark_leaked` | 4 |
 | `memory.blocks` | `cells`, `start_address`, `cell_bytes` | `fill`, `clear`, `highlight_range` | 4 |
 | `data.array` | `values`, `labels` | `compare`, `swap`, `set_value`, `highlight`, `insert`, `remove` | 4 |
+| `ui.clock` | `time`, `style` (`hands`, `digital`), `label`, `size` | `run_to`, `highlight` | 4 |
+| `ui.meter` | `label`, `value`, `maximum`, `unit`, `warn_at`, `danger_at` | `set_value`, `pulse` | 4 |
 | `cpp.class_diagram`, `cpp.call_stack`, `cpp.compile_pipeline`, `cpp.template_expansion` | per component | per component | 4+ |
 | `net.topology` | `nodes` (`client`, `server`, `router`), `links`, `boundaries` | `send_packet`, `request`, `respond`, `drop_packet` | 4+ |
 | `ai.neural_network`, `ai.tokens`, `ai.attention`, `ai.embeddings`, `ai.pipeline` | per component | per component | 4+ |
 | `system.architecture` | `nodes` (`database`, `load_balancer`, `queue`, `cache`, `service`), `links` | `route_request`, `replicate`, `shard`, `enqueue`, `dequeue`, `fail_node`, `recover_node` | 4+ |
 
-Math supports numbers, letters, operators, Greek letters, `\frac`, `\sqrt`, `\sum`, `\int`, `\log`, superscripts, subscripts, parentheses and `\text`. Anything else is `E_MATH_UNSUPPORTED`.
+Math supports numbers, letters, operators, Greek letters, `\frac`, `\sqrt`, `\sum`, `\int`, `\log`, superscripts, subscripts, parentheses and `\text`, and also `\prod`, `\left`, `\right`, `\quad`, function names such as `\sin` and `\max`, and common symbols such as `\leq`, `\infty` and `\partial`. Anything else is `E_MATH_UNSUPPORTED`.
+
+`ui.clock` and `ui.meter` belong on the layer `overlay`, where the camera does not move them.
+
+Rules that all of them share:
+
+- Lines of code, rows, steps and chart points are numbered from 1. Array items and memory cells are numbered from 0, as in code.
+- Something that a reveal or type action names is hidden until then. Everything else is there from the start.
+- `highlight_lines` lasts until `clear_highlight` or the next `highlight_lines`. Other highlights last as long as their clip.
+- `allow_invalid` belongs to `dereference`, `free` and `set_value`. A freed block stays visible in grey.
+- `diagram.connector` follows the objects and parts it connects. Nothing can be attached to a connector.
+- Syntax colours come from a small lexer of our own for `cpp`, `c`, `python`, `json`, `bash` and `sql`. Colouring needs no full parser, and this avoids one more dependency per language.
+- Formulas use the bundled font STIX Two Math (SIL Open Font License).
+- The 4+ components are accepted and drawn as labelled boxes. `project validate` lists them under `not_checked`.
 
 ### 9.3 Worked example
 
@@ -407,6 +436,7 @@ Every operation is registered once in C++ with its name, parameter schema, resul
 | `timeline.validate` | `animator timeline validate <file>` | - | read |
 | `timeline.resolve` | `animator timeline resolve <dir>` | - | read |
 | `scene.preview` | `animator scene preview <dir> --at <ms>` (one PNG) | `preview_frame` | render |
+| `engine.gpu_check` | `animator gpu-check <dir>` | - | render |
 | `render.preview` | `animator render preview <dir> [--chunk C]` | `render_preview` | render |
 | `render.final` | `animator render final <dir>` | `render_final` | render |
 | `render.regenerate_chunk` | `animator render chunk <dir> <chunk>` | `regenerate_chunk` | render |
@@ -418,6 +448,7 @@ Every operation is registered once in C++ with its name, parameter schema, resul
 ### 10.2 CLI behaviour
 
 - `scene preview` takes `--profile` (section 12) and `--out`, a PNG path inside the project; the default is `previews/frame_<ms>.png`. `--window` opens the preview window instead: arrow keys step in time, R reloads, Esc closes.
+- `--renderer` is `auto` (the GPU if there is a real one, otherwise the CPU with the warning `W_NO_GPU`), `gpu` (fail with `E_GPU` if there is none) or `cpu`. Results name the backend and the graphics card under `renderer`.
 - `--home` names the folder with `templates/` and `assets/`. By default it is found by walking up from the program. Without `--workspace`, each project folder is its own workspace.
 - Standard output is exactly one JSON document matching `result.schema.json`. `--human` prints readable text instead.
 - Standard error is one JSON log object per line, including progress.
@@ -444,8 +475,10 @@ Each error or warning has `code`, `severity` and `message`, plus whichever apply
 | Values | `E_VALUE_TYPE`, `E_VALUE_RANGE`, `E_PARAMS`, `E_COMPONENT_STATE`, `E_MATH_UNSUPPORTED` |
 | Time | `E_TIME_REF_CYCLE`, `E_CLIP_OUT_OF_RANGE`, `E_CLIP_OVERLAP`, `E_CHANNEL_CONFLICT`, `E_CHUNK_COVERAGE`, `E_SHOT_COVERAGE`, `E_CAMERA_CROSSES_SHOT`, `E_PRESET_STAGE_MISMATCH`, `E_DURATION_LIMIT` |
 | Media | `E_ASSET_UNKNOWN`, `E_ASSET_MISSING`, `E_ASSET_HASH`, `E_ASSET_FORMAT`, `E_AUDIO_DURATION`, `E_DIALOGUE_OVERLAP`, `E_GLYPH_MISSING` |
-| Running | `E_PATH_FORBIDDEN`, `E_NOT_PERMITTED`, `E_IO`, `E_FFMPEG`, `E_VERIFY`, `E_CANCELLED`, `E_INTERNAL` |
-| Warnings | `W_TEXT_TOO_SMALL`, `W_OUTSIDE_SAFE_AREA`, `W_UNNATURAL_SPEED`, `W_CHARACTER_COVERS_CONTENT`, `W_AUDIO_CLIPPING`, `W_ASSET_DEPRECATED`, `W_LONG_STILL` |
+| Running | `E_PATH_FORBIDDEN`, `E_NOT_PERMITTED`, `E_IO`, `E_FFMPEG`, `E_VERIFY`, `E_CANCELLED`, `E_GPU`, `E_INTERNAL` |
+| Warnings | `W_NO_GPU`, `W_TEXT_TOO_SMALL`, `W_OUTSIDE_SAFE_AREA`, `W_UNNATURAL_SPEED`, `W_CHARACTER_COVERS_CONTENT`, `W_AUDIO_CLIPPING`, `W_ASSET_DEPRECATED`, `W_LONG_STILL` |
+
+`W_CHARACTER_COVERS_CONTENT` and `W_LONG_STILL` arrive with quality assurance in Phase 7.
 
 ### 10.5 Capability manifest
 
@@ -473,7 +506,7 @@ Voice files are matched to their alignment by a hash of the samples, not of the 
 
 **Audio.** The engine mixes offline to 48 kHz stereo in 32-bit float. Dialogue, SFX and music are separate buses. Music drops by `duck_db` while anyone speaks, using fades computed from the dialogue times. The mix is measured to ITU-R BS.1770, one gain brings it to -14 LUFS, and a limiter holds true peak at -1 dBTP. The mix is also saved as WAV.
 
-**Frames.** Each worker thread draws whole frames, with Blend2D in single-thread mode. A bounded queue puts them in order for FFmpeg as raw `bgra`. Working memory is capped at about 8 MB × 3 per worker plus the cache.
+**Frames.** Each worker thread prepares whole frames. The GPU draws up to three at a time, or Blend2D draws them in single-thread mode. A bounded queue puts them in order for FFmpeg as raw `bgra`. Working memory is capped at about 8 MB × 3 per worker plus the cache.
 
 **Speed goal.** At most 40 ms per frame per core on average. A 60-second video has 1800 frames, so four workers would take about 18 seconds plus encoding.
 
@@ -485,11 +518,33 @@ Voice files are matched to their alignment by a hash of the samples, not of the 
 
 Lower profiles render the same scene at a smaller scale. They do not change layout or timing.
 
-**Chunks and cache.** Each chunk is encoded as its own segment under `.animator/cache/`. The cache key is a SHA-256 of the engine build, the profile, the project seed, the resolved clips and objects that can affect the chunk, and the hashes of the assets it uses. `render final` reuses matching segments, joins them without re-encoding, then adds the audio. `regenerate_chunk` drops one segment and repeats that. An interrupted render continues from finished segments.
+**Video encoder.** The final video is encoded on the GPU where the computer can. `render.video_encoder` in the config is `auto`, `h264_nvenc` (NVIDIA), `h264_amf` (AMD), `h264_qsv` (Intel) or `libx264` (CPU). Phase 5 must meet these rules:
+
+- `auto` takes the first in that order that works. Works means that FFmpeg encodes ten generated 1920 × 1080 frames with the real settings and FFprobe reads them back, because FFmpeg lists encoders the computer has no hardware for. The answer is kept until the FFmpeg build, the graphics card or its driver changes.
+- The file has the properties in the table above whoever encodes it: H.264 High, `yuv420p`, BT.709 tagged, closed GOPs. Hardware encoders take a constant quality instead of CRF and need more bits for the same look. Pick their settings by measuring: at least the PSNR and SSIM of libx264 at CRF 16 on the golden projects.
+- One video uses one encoder. Joining chunks without re-encoding (D13) only works for segments with the same stream settings. If the encoder fails part way, all segments are encoded again with `libx264`.
+- `draft` always uses `libx264`, because starting a hardware encoder takes longer than encoding it. NVIDIA's consumer cards limit how many encodes run at once, so chunks are encoded one at a time.
+- The FFmpeg build in `tools/ffmpeg.lock.json` must include all four encoders.
+- The production report names the encoder, the backend and the graphics card.
+
+**Chunks and cache.** Each chunk is encoded as its own segment under `.animator/cache/`. The cache key is a SHA-256 of the engine build, the backend (for the GPU also the card and its driver version), the video encoder, the profile, the project seed, the resolved clips and objects that can affect the chunk, and the hashes of the assets it uses. `render final` reuses matching segments, joins them without re-encoding, then adds the audio. `regenerate_chunk` drops one segment and repeats that. An interrupted render continues from finished segments.
 
 **Verification.** The output is written to a temporary name and renamed only after FFprobe confirms its size, frame rate, exact frame count, both streams, and an audio length within 50 ms. A render that fails this has failed.
 
 **Subtitles.** SRT and VTT from the alignments, at most two lines of 42 characters.
+
+### 12.1 Drawing on the GPU
+
+The painter in `renderer.cpp` draws through the `Canvas` interface and does not know which backend is behind it. `CpuCanvas` draws at once with Blend2D. `GpuCanvas` turns the frame into plain data, on any thread, and `GpuSession` sends that to the GPU.
+
+- **Outlines** of strokes and letters come from Blend2D on both backends, so they are the same shapes. Curves become straight lines at most 0.05 pixels from the curve.
+- **Edges.** For each pixel the GPU adds up the area to the right of every edge of a path, in a 32-bit float mask, then takes `min(|sum|, 1)`. That is exact coverage with the nonzero fill rule, the same as Blend2D, and not multisampling. Masks are packed on shared pages, so a frame takes a few passes however many shapes it has.
+- **Layers** (opacity below 1, turned screens) are 8-bit premultiplied textures, as in section 4. Images are filtered by our own code, because cards round the weights of their built-in filter.
+- **Choice.** `auto` skips drivers that imitate a GPU on the CPU, since Blend2D is several times faster than those. The backend is chosen once per render. If the GPU fails part way, the render stops with `E_GPU`; starting again on the CPU redraws every frame.
+- **Shaders** are in `gpu_shaders.hlsl`. `tools/build_shaders.py` compiles them to DXIL and SPIR-V in `gpu_shaders.h`, which is committed, so a build needs no shader compiler. CI fails if the header is out of date.
+- **Checking a computer.** `animator gpu-check <dir>` draws up to 60 frames both ways and reports whether the GPU repeats itself exactly, how far it is from the CPU, and the time per frame. It fails if the frames are not repeatable or are under 45 dB.
+
+New drawing code must go through `Canvas`, with no Blend2D images or contexts of its own, or it will be missing on the GPU.
 
 ## 13. Orchestrator
 
@@ -532,7 +587,7 @@ Each result goes in a report with the measured value, the expected value and the
 | Technical | Duration | FFprobe | 40 to 60 s |
 | Technical | Black or frozen picture | Frame hashes and mean brightness | No unplanned black frame; no identical frames for over 1.5 s |
 | Technical | Audio level | Engine mix report | -14 ± 1 LUFS, true peak at most -1 dBTP |
-| Animation | Camera bounds, safe area, text size, characters over content | Engine warnings, sampled every 100 ms | None |
+| Animation | Camera bounds, safe area, text size, characters over content | Engine warnings, sampled every 200 ms | None |
 | Animation | Speech sync | Mouth clips against alignments | Within 1 frame |
 | Animation | Unfinished transition or action | Resolved timeline | None at the end |
 | Content | All lines spoken once, in order | Script against timeline | Exact match |
@@ -596,7 +651,7 @@ schemas/  templates/{scenes,characters,theme.json}  examples/  tests/golden/  to
 
 `jobs/`, `database/`, build output and `.animator/` are not committed. Large media uses Git LFS.
 
-Module rule: `core` depends on nothing, `compile` and `rig` on `core` and each other, `render` on both, and nothing depends on `cli` or `rpc`. SDL appears only in `engine/src/cli/preview_window`.
+Module rule: `core` depends on nothing, `compile` and `rig` on `core` and each other, `render` on both, and nothing depends on `cli` or `rpc`. SDL appears only in `engine/src/cli/preview_window` and `engine/src/render/gpu_device`.
 
 | Document | Source |
 |---|---|
@@ -611,7 +666,9 @@ Module rule: `core` depends on nothing, `compile` and `rig` on `core` and each o
 - **Conformance**: the engine must accept the sample and return the listed code for each case in `tests/invalid_cases.json`.
 - **Golden**: the ten projects in blueprint section 16. Each keeps hashes for about ten chosen frames plus small reference PNGs. A deliberate change needs `tools/bless_golden.py` and a reviewed image diff.
 - **Characters**: every action moves its character and gives the channels back, planted feet do not slide, and no point of a character jumps between moments 4 ms apart.
+- **Visuals**: the example of every component is valid, and each of its actions changes the picture. Camera moves, turned views and transitions are checked at both ends.
 - **Determinism**: each golden project rendered with 1 and N workers, and in random frame order.
+- **GPU**: every golden frame and every kind of `Canvas` call against the CPU, repeatability across threads and order, and edges against a picture drawn 16 times larger. CI has no graphics card, so it uses software drivers: Mesa's for Vulkan on Linux, and the one in Windows for Direct3D 12. Real cards are checked with `gpu-check`.
 - **Fuzz**: the JSON loader and the validator must never crash on malformed input.
 - **Recovery**: kill a render and a job at each stage, restart, and compare with an uninterrupted run.
 
@@ -625,7 +682,7 @@ A phase is finished when its check passes in CI on Windows.
 | 2 Animation | Time references, all clip types, easing, presets, events, `timeline resolve` | `sprite_movement` frames are equal forward, reversed and at random |
 | 3 Characters | Rigs, channels, all v1 actions, faces, mouth shapes, moods, tentacles, follow-through | Balthazar runs in, speaks and reacts while the octopus floats and explains, with placeholder art |
 | 4 Visuals and camera | Camera, shots, transitions, all "Phase 4" components | `pointer_demo` renders and reads clearly on the monitor and concept stage |
-| 5 Audio and video | Mixer, ducking, loudness, chunk cache, FFmpeg, verification, subtitles | A hand-written 40 to 60 second video with real voices, plus kill-and-resume |
+| 5 Audio and video | Mixer, ducking, loudness, chunk cache, FFmpeg with GPU encoding, verification, subtitles | A hand-written 40 to 60 second video with real voices, plus kill-and-resume |
 | 6 Agent interface | Full registry, `serve`, manifest, generated docs, MCP, `AGENTS.md` | A coding agent with no source access makes, checks and renders a new project |
 | 7 Orchestration | Stages, providers, storyboard compiler, QA | One topic in, one finished video out, three topics in a row |
 | 8 Dashboard | Section 14 | A full job is watched, paused, resumed and approved in a browser. The same job also completes with the dashboard off. |

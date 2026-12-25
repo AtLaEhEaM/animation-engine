@@ -1,7 +1,8 @@
-// The plain data of a transform and of a drawn shape.
+// The plain data of a transform, of a drawn shape and of a drawn text.
 #pragma once
 
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "compile/animation.h"
@@ -65,6 +66,20 @@ struct ShapeData {
     double stroke_width = 0.0;
     double trim_start = 0.0;  // The part of the outline that is stroked, as fractions of its length.
     double trim_end = 1.0;
+};
+
+struct TextData {
+    enum class Align { left, center, right };
+    std::string text;
+    std::string font;
+    double size = 0.0;
+    double line_height = 0.0;  // World units.
+    Color color;
+    Align align = Align::center;
+    double max_width = 0.0;  // 0 means no wrapping.
+    double reveal = 1.0;     // Fraction of the characters shown.
+    // The position is where lines start, have their middle or end, by `align`, instead of the middle of the block.
+    bool at_edge = false;
 };
 
 }  // namespace ae

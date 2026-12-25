@@ -14,8 +14,6 @@ constexpr std::int64_t kLagStepMs = 25;
 constexpr double kLongestLag = 130.0;
 constexpr std::int64_t kReleaseMs = 150;
 
-double lerp(double a, double b, double p) { return a + (b - a) * p; }
-Vec2 lerp(Vec2 a, Vec2 b, double p) { return {lerp(a.x, b.x, p), lerp(a.y, b.y, p)}; }
 double smooth(double x) { return ease({Easing::Kind::smooth_step}, x); }
 double wave(double turns) { return math::sin(kTau * (turns - std::floor(turns))); }
 double seconds(Ticks time) { return static_cast<double>(time) / static_cast<double>(kTicksPerSecond); }

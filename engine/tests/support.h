@@ -39,15 +39,23 @@ inline std::set<std::string> error_codes(const Diagnostics& diagnostics) {
     return out;
 }
 
-inline Renderer renderer_for(Json project, Json timeline, const fs::path& folder = kRoot / "examples/studio_frame") {
+inline Renderer renderer_for(Json project, Json timeline, const fs::path& folder = kRoot / "examples/studio_frame", std::shared_ptr<GpuDevice> gpu = nullptr) {
     Diagnostics diagnostics;
     const auto valid = check(std::move(project), std::move(timeline), folder, diagnostics);
     if (!valid) throw std::runtime_error(diagnostics.errors().front().code + ": " + diagnostics.errors().front().message);
     auto compiled = compile_project(*valid, library());
     auto resources = Resources::load(*compiled, *valid, diagnostics);
     if (!resources) throw std::runtime_error(diagnostics.errors().front().code + ": " + diagnostics.errors().front().message);
-    return Renderer(std::move(compiled), std::move(resources));
+    return Renderer(std::move(compiled), std::move(resources), std::move(gpu));
 }
+
+inline Renderer open_example(const std::string& name, std::shared_ptr<GpuDevice> gpu = nullptr) {
+    const fs::path folder = kRoot / "examples" / name;
+    return renderer_for(read_json(folder / "project.json"), read_json(folder / "timeline/timeline.json"), folder, std::move(gpu));
+}
+
+// At the size the project is made for.
+inline BLImage full_size(const Renderer& renderer, std::int64_t frame) { return renderer.render(frame, static_cast<int>(renderer.project().width), static_cast<int>(renderer.project().height)); }
 
 inline Json studio_project() { return read_json(kRoot / "examples/studio_frame/project.json"); }
 inline Json studio_timeline() { return read_json(kRoot / "examples/studio_frame/timeline/timeline.json"); }

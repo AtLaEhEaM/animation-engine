@@ -6,12 +6,11 @@
 #include <algorithm>
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
-#include <cmath>
 #include <cstdlib>
-#include <limits>
 #include <numeric>
 #include <thread>
 
+#include "render/compare.h"
 #include "support.h"
 
 using namespace ae;
@@ -27,27 +26,6 @@ constexpr const char* kPlatform = "windows-gcc";
 constexpr const char* kPlatform = "linux-gcc";
 #endif
 
-double psnr(const BLImage& a, const BLImage& b) {
-    BLImageData x;
-    BLImageData y;
-    a.get_data(&x);
-    b.get_data(&y);
-    double total = 0.0;
-    for (int row = 0; row < x.size.h; ++row) {
-        const auto* p = static_cast<const std::uint8_t*>(x.pixel_data) + row * x.stride;
-        const auto* q = static_cast<const std::uint8_t*>(y.pixel_data) + row * y.stride;
-        for (int i = 0; i < x.size.w * 4; ++i)
-            if (i % 4 != 3) total += (p[i] - q[i]) * (p[i] - q[i]);
-    }
-    if (total == 0.0) return std::numeric_limits<double>::infinity();
-    return 10.0 * std::log10(255.0 * 255.0 * 3.0 * x.size.w * x.size.h / total);
-}
-
-Renderer open_example(const std::string& name) {
-    const fs::path folder = kRoot / "examples" / name;
-    return renderer_for(read_json(folder / "project.json"), read_json(folder / "timeline/timeline.json"), folder);
-}
-
 }  // namespace
 
 TEST_CASE("frames match the approved images") {
@@ -57,7 +35,7 @@ TEST_CASE("frames match the approved images") {
         const auto project = entry["project"].get<std::string>();
         const auto frame = entry["frame"].get<std::int64_t>();
         const fs::path file = kRoot / "tests/golden" / entry["image"].get<std::string>();
-        const BLImage image = open_example(project).render(frame, 1920, 1080);
+        const BLImage image = full_size(open_example(project), frame);
         if (bless) {
             // "image" approves a new look and drops the hashes of other systems; "hash" only adds this one's.
             if (std::string(bless) == "image") {
@@ -75,7 +53,7 @@ TEST_CASE("frames match the approved images") {
         BLImage approved;
         REQUIRE(approved.read_from_data(png->data(), png->size()) == BL_SUCCESS);
         REQUIRE(approved.convert(BL_FORMAT_XRGB32) == BL_SUCCESS);
-        CHECK(psnr(image, approved) >= 45.0);
+        CHECK(compare(image, approved).psnr >= 45.0);
     }
     if (bless) {
         const std::string text = golden.dump(2) + "\n";
@@ -85,7 +63,7 @@ TEST_CASE("frames match the approved images") {
 
 TEST_CASE("thread count and frame order do not change a pixel") {
     // Every frame of the moving example is the exit check of Phase 2; character_demo is that of Phase 3.
-    for (const auto& [name, every] : {std::pair{"studio_frame", 11}, std::pair{"pointer_demo", 11}, std::pair{"sprite_movement", 1}, std::pair{"character_demo", 5}}) {
+    for (const auto& [name, every] : {std::pair{"studio_frame", 11}, std::pair{"pointer_demo", 11}, std::pair{"sprite_movement", 1}, std::pair{"character_demo", 5}, std::pair{"visuals_demo", 23}, std::pair{"vertical_demo", 11}}) {
         const Renderer renderer = open_example(name);
         std::vector<std::int64_t> frames;
         for (std::int64_t frame = 0; frame < renderer.project().frames; frame += every) frames.push_back(frame);
@@ -96,7 +74,7 @@ TEST_CASE("thread count and frame order do not change a pixel") {
             std::vector<std::thread> workers;
             for (unsigned i = 0; i < threads; ++i)
                 workers.emplace_back([&] {
-                    for (std::size_t turn; (turn = next++) < order.size();) hashes[order[turn]] = frame_hash(renderer.render(frames[order[turn]], 1920, 1080));
+                    for (std::size_t turn; (turn = next++) < order.size();) hashes[order[turn]] = frame_hash(full_size(renderer, frames[order[turn]]));
                 });
             for (std::thread& worker : workers) worker.join();
             return hashes;

@@ -49,6 +49,7 @@ public:
             check_clips();
             check_channels();
             check_audio();
+            build_components();
             // Distances need every value before them to be right.
             if (diagnostics_.ok()) finish_actions();
         }
@@ -58,6 +59,7 @@ public:
         out.actions = std::move(actions_);
         out.speech = std::move(speech_);
         out.events = std::move(events_);
+        out.components = std::move(components_);
     }
 
 private:
@@ -86,16 +88,20 @@ private:
 
     // ---- Names ----
 
+    bool portrait() const { return project_["canvas"]["height"].get<double>() > project_["canvas"]["width"].get<double>(); }
+
     void check_stages() {
+        if (project_["canvas"]["width"].get<double>() == project_["canvas"]["height"].get<double>())
+            add(in_project("/canvas", "E_VALUE_RANGE", "The picture is either 1920 x 1080 or, for a vertical video, 1080 x 1920."));
         const Json& stages = project_["stages"];
         for (std::size_t i = 0; i < stages.size(); ++i) {
             const std::string at = "/stages/" + std::to_string(i);
             const auto id = stages[i]["id"].get<std::string>();
             const auto name = stages[i]["environment"].get<std::string>();
-            const auto environment = library_.environments().find(name);
-            if (environment == library_.environments().end()) {
+            const auto environment = library_.environments(portrait()).find(name);
+            if (environment == library_.environments(portrait()).end()) {
                 add_unknown(in_project(at + "/environment", "E_REF_UNKNOWN", "There is no environment called \"" + name + "\"."), name,
-                            keys(library_.environments()));
+                            keys(library_.environments(portrait())));
                 stages_.emplace(id, nullptr);
                 continue;
             }
@@ -157,6 +163,8 @@ private:
             const auto name = object["component"].get<std::string>();
             add_unknown(in_project(at + "/component", "E_COMPONENT_UNKNOWN", "There is no component called \"" + name + "\"."), name,
                         ids_of(catalog::components()));
+        } else if (type == "component") {
+            check_component(object, at);
         }
         if (type == "character") check_character(object, at);
     }
@@ -219,7 +227,131 @@ private:
             const auto type = project_["objects"][found->second]["type"].get<std::string>();
             if (type != "character" && type != "component")
                 add(in_project(at, "E_REF_UNKNOWN", "\"" + name + "\" is a " + type + " and has no parts."));
-            check_place(files_.project, name, part, at);
+            if (type == "component" && project_["objects"][found->second]["component"] == "diagram.connector")
+                add(in_project(at, "E_REF_UNKNOWN", "Nothing can hang on a part of a connector, because the connector may itself lead to it."));
+            else check_place(files_.project, name, part, at);
+        }
+    }
+
+    // ---- Technical visuals ----
+
+    const ComponentType* component_type_of(const std::string& name) const {
+        const Json* object = object_of(name);
+        return object && (*object)["type"] == "component" ? find_component_type((*object)["component"].get<std::string>()) : nullptr;
+    }
+
+    // Moves a problem found inside a value to the place of that value in its file.
+    static Diagnostic relocated(const Diagnostic& problem, const JsonDoc& doc, const std::string& base) {
+        Diagnostic out = doc.at(base + problem.pointer.value_or(""), problem.code, problem.message);
+        out.allowed_values = problem.allowed_values;
+        out.suggestion = problem.suggestion;
+        return out;
+    }
+
+    void check_component(const Json& object, const std::string& at) {
+        const auto id = object["id"].get<std::string>();
+        const ComponentType* type = find_component_type(object["component"].get<std::string>());
+        if (!type) return;  // Comes in a later phase, so nothing is known about it.
+        Json props = object["props"];
+        std::vector<Diagnostic> problems;
+        if (!check_component_values(type->id, "", props, problems)) {
+            for (const Diagnostic& problem : problems) add(relocated(problem, files_.project, at + "/props"));
+            broken_components_.insert(id);
+            return;
+        }
+        for (const std::string& ref : type->refs) {
+            if (!props[ref].is_string()) continue;
+            const std::string where = at + "/props/" + ref;
+            const auto name = props[ref].get<std::string>();
+            const std::string other = split_ref(name).first;
+            const Json* found = object_of(other);
+            if (other == "camera" || (found && (*found)["type"] == "component" && (*found)["component"] == type->id))
+                add(in_project(where, "E_REF_UNKNOWN", "A connector joins objects, parts of them or points, not \"" + other + "\"."));
+            else if (check_target(files_.project, name, where) && !share_stage(object, other))
+                add(in_project(where, "E_REF_UNKNOWN", "\"" + other + "\" is never on the same stage as \"" + id + "\"."));
+        }
+        component_props_.emplace(id, std::move(props));
+    }
+
+    // The stages an object appears on, directly or through its parents.
+    std::set<std::string> stages_of(const std::string& name) const {
+        std::set<std::string> out;
+        std::string current = name;
+        for (int depth = 0; depth <= kMaxParentDepth + 1; ++depth) {
+            if (environment_objects_.contains(current)) {
+                for (const auto& [stage, environment] : stages_)
+                    if (environment)
+                        for (const Json& each : (*environment)["objects"])
+                            if (each["id"] == current) out.insert(stage);
+                break;
+            }
+            const Json* object = object_of(current);
+            if (!object) break;
+            if (object->contains("stages")) {
+                for (const Json& stage : (*object)["stages"]) out.insert(stage.get<std::string>());
+                break;
+            }
+            current = split_ref((*object)["parent"].get<std::string>()).first;
+        }
+        return out;
+    }
+    bool share_stage(const Json& object, const std::string& other) const {
+        const std::set<std::string> mine = stages_of(object["id"].get<std::string>());
+        const std::set<std::string> theirs = stages_of(other);
+        return mine.empty() || theirs.empty() || std::any_of(mine.begin(), mine.end(), [&](const std::string& each) { return theirs.contains(each); });
+    }
+
+    void check_component_action(const Json& clip, const ComponentType& type, std::int64_t begin, std::int64_t end, const std::string& at) {
+        const auto target = clip["target"].get<std::string>();
+        const auto name = clip["action"].get<std::string>();
+        const auto [object, part] = split_ref(target);
+        const auto action = std::find_if(type.actions.begin(), type.actions.end(), [&](const ComponentActionType& each) { return each.id == name; });
+        Json params = clip.value("params", Json::object());
+        std::vector<Diagnostic> problems;
+        const bool known = action != type.actions.end();
+        if (!known) add_unknown(in_timeline(at + "/action", "E_ACTION_UNKNOWN", "\"" + object + "\" has no action called \"" + name + "\"."), name, ids_of(type.actions));
+        else if (!part.empty()) add(in_timeline(at + "/target", "E_ACTION_UNKNOWN", "Actions belong to the whole component. Use the target \"" + object + "\"."));
+        if (!known || !part.empty() || !check_component_values(type.id, name, params, problems)) {
+            for (const Diagnostic& problem : problems) add(relocated(problem, files_.timeline, clip.contains("params") ? at + "/params" : at));
+            // Playing the other actions without this one would report problems that are not there.
+            broken_components_.insert(object);
+            return;
+        }
+        ComponentAction out{clip["id"].get<std::string>(), at, name, std::move(params), ticks_from_ms(begin), ticks_from_ms(end)};
+        if (name == "reveal_lines") {
+            const int from = int_of(out.params["from"]);
+            const int count = std::max(1, (out.params.contains("to") ? int_of(out.params["to"]) : from) - from + 1);
+            for (int i = 0; i < count; ++i)
+                events_.push_back({"line_revealed", stagger(out, static_cast<std::size_t>(i), static_cast<std::size_t>(count)).start / kTicksPerMs, out.id});
+        }
+        component_actions_[object].push_back(std::move(out));
+    }
+
+    // Plays every component through once. This finds actions that make no sense when they happen.
+    void build_components() {
+        for (auto& [id, props] : component_props_) {
+            // An ID that is already taken has been reported, and names something else.
+            if (broken_components_.contains(id) || !objects_.contains(id) || !component_type_of(id)) continue;
+            std::vector<ComponentAction> actions = std::move(component_actions_[id]);
+            std::stable_sort(actions.begin(), actions.end(), [](const ComponentAction& a, const ComponentAction& b) { return std::pair(a.start, a.end) < std::pair(b.start, b.end); });
+            bool ok = true;
+            const std::string where = "/objects/" + std::to_string(objects_.at(id)) + "/props";
+            const ComponentPlan plan{props, actions, *library_.look(), [&](const ComponentProblem& problem) {
+                ok = false;
+                Diagnostic out = problem.action ? in_timeline(problem.action->pointer, problem.code, problem.message) : in_project(where, problem.code, problem.message);
+                if (problem.action) out.time_ms = problem.action->start / kTicksPerMs;
+                if (!problem.known.empty()) suggest(out, problem.wanted, problem.known);
+                add(std::move(out));
+            }};
+            auto component = component_type_of(id)->make(plan);
+            if (ok) components_.emplace(id, std::make_shared<const PlacedComponent>(library_.look(), std::move(actions), std::move(component), !component_type_of(id)->refs.empty()));
+        }
+        for (const PlaceToCheck& each : places_to_check_) {
+            const auto component = components_.find(each.object);
+            if (component == components_.end()) continue;  // Has problems of its own.
+            const auto& parts = component->second->parts();
+            if (!std::binary_search(parts.begin(), parts.end(), each.part))
+                add_unknown(each.doc->at(each.at, "E_REF_UNKNOWN", "\"" + each.object + "\" has no part called \"" + each.part + "\"."), each.part, parts);
         }
     }
 
@@ -231,8 +363,9 @@ private:
         return rig == library_.rigs().end() ? nullptr : rig->second.get();
     }
 
-    // Parts of components are not known until Phase 4, so only those of characters are checked.
+    // The parts of a component depend on its actions, so they are looked up when those are known.
     bool check_place(const JsonDoc& doc, const std::string& name, const std::string& part, const std::string& at) {
+        if (!part.empty() && component_type_of(name)) places_to_check_.push_back({&doc, at, name, part});
         const Rig* rig = part.empty() ? nullptr : rig_of(name);
         if (!rig || rig->anchors.contains(part)) return true;
         add_unknown(doc.at(at, "E_REF_UNKNOWN", "\"" + name + "\" has no part called \"" + part + "\"."), part, rig->places());
@@ -523,6 +656,9 @@ private:
                 diagnostic.time_ms = begin;
                 add(std::move(diagnostic));
             }
+            const std::int64_t end = i + 1 < shots.size() ? start_.at(shots[i + 1]["id"].get<std::string>()) : total();
+            if (problem.empty() && shots[i].contains("transition_in") && whole(shots[i]["transition_in"]["duration_ms"]) > end - begin)
+                add(in_timeline(at + "/transition_in/duration_ms", "E_SHOT_COVERAGE", "The transition must end before this shot does, after " + std::to_string(end - begin) + " ms."));
             previous = begin;
             check_shot(shots[i], at);
         }
@@ -548,11 +684,12 @@ private:
         if (shot.contains("subject")) check_target(shot["subject"].get<std::string>(), at + "/subject");
     }
 
-    bool check_target(const std::string& ref, const std::string& at) {
+    bool check_target(const std::string& ref, const std::string& at) { return check_target(files_.timeline, ref, at); }
+    bool check_target(const JsonDoc& doc, const std::string& ref, const std::string& at) {
         const auto [name, part] = split_ref(ref);
         if (name == "camera" || environment_objects_.contains(name)) return true;
-        if (objects_.contains(name)) return check_place(files_.timeline, name, part, at);
-        add_unknown(in_timeline(at, "E_REF_UNKNOWN", "No object is called \"" + name + "\"."), name, known_targets());
+        if (objects_.contains(name)) return check_place(doc, name, part, at);
+        add_unknown(doc.at(at, "E_REF_UNKNOWN", "No object is called \"" + name + "\"."), name, known_targets());
         return false;
     }
 
@@ -600,6 +737,12 @@ private:
                 check_easing(files_.timeline, clip, at);
                 if (const auto found = find_property(target, clip["property"].get<std::string>(), at + "/property")) check_clip_values(clip, *found, at);
                 primitives_.push_back(primitive(clip, begin, end, at));
+            }
+            if (type == "action" && target == "camera") {
+                const auto& all = catalog::camera_actions();
+                const auto action = std::find_if(all.begin(), all.end(), [&](const catalog::Action& each) { return each.id == clip["action"].get<std::string>(); });
+                if (action != all.end())
+                    for (const std::string& property : action->channels) writers[{target, property}].push_back({begin, end, at, id, property});
             }
             for (std::size_t j = first; j < primitives_.size(); ++j) {
                 const PrimitiveClip& part = primitives_[j];
@@ -704,12 +847,13 @@ private:
         const Json* object = object_of(target);
         const std::vector<std::string>* known = nullptr;
         if (target == "camera") {
-            known = &catalog::camera_actions();
+            return check_camera_action(clip, begin, end, at);
         } else if (object && (*object)["type"] == "character") {
             const auto* character = catalog::find_character((*object)["character"].get<std::string>());
             if (!character) return;  // Reported with the object.
             return check_character_action(clip, *object, *character, begin, end, at);
         } else if (object && (*object)["type"] == "component") {
+            if (const ComponentType* type = component_type_of(split_ref(target).first)) return check_component_action(clip, *type, begin, end, at);
             const auto* component = catalog::find_component((*object)["component"].get<std::string>());
             if (!component || component->actions.empty()) return;
             known = &component->actions;
@@ -718,6 +862,41 @@ private:
             add(in_timeline(at + "/target", "E_ACTION_UNKNOWN", "Only characters, components and the camera have actions. Use a tween for \"" + target + "\"."));
         else if (std::find(known->begin(), known->end(), action) == known->end())
             add_unknown(in_timeline(at + "/action", "E_ACTION_UNKNOWN", "\"" + target + "\" has no action called \"" + action + "\"."), action, *known);
+    }
+
+    void check_camera_action(const Json& clip, std::int64_t begin, std::int64_t end, const std::string& at) {
+        const auto name = clip["action"].get<std::string>();
+        const auto& all = catalog::camera_actions();
+        const auto action = std::find_if(all.begin(), all.end(), [&](const catalog::Action& each) { return each.id == name; });
+        if (action == all.end()) return add_unknown(in_timeline(at + "/action", "E_ACTION_UNKNOWN", "The camera has no action called \"" + name + "\"."), name, ids_of(all));
+        ActionClip out;
+        out.id = clip["id"].get<std::string>();
+        out.pointer = at;
+        out.target = "camera";
+        out.action = name;
+        out.start_ms = begin;
+        out.end_ms = end;
+        out.params = clip.value("params", Json::object());
+        if (!check_params(out.params, *action, Json::object(), at)) return;
+        for (const char* param : {"at", "target"}) {
+            if (!out.params.contains(param) || !out.params[param].is_string()) continue;
+            const std::string where = at + "/params/" + param;
+            const std::string object = split_ref(out.params[param].get<std::string>()).first;
+            if (object == "camera") return add(in_timeline(where, "E_PARAMS", "The camera cannot look at itself."));
+            const std::string stage = stage_at(begin);
+            const std::set<std::string> places = stages_of(object);
+            if (!stage.empty() && !places.empty() && !places.contains(stage))
+                return add(in_timeline(where, "E_REF_UNKNOWN", "\"" + object + "\" is not on the stage \"" + stage + "\", which this shot shows."));
+        }
+        actions_.push_back(std::move(out));
+    }
+
+    // The stage of the shot that is on at a time.
+    std::string stage_at(std::int64_t time) const {
+        std::string out;
+        for (const Json& shot : timeline_["shots"])
+            if (start_.at(shot["id"].get<std::string>()) <= time) out = shot["stage"].get<std::string>();
+        return out;
     }
 
     void check_character_action(const Json& clip, const Json& object, const catalog::Character& character, std::int64_t begin, std::int64_t end, const std::string& at) {
@@ -1006,11 +1185,10 @@ private:
         }
     }
 
-    // Nothing is returned, and nothing reported, for components and their parts: their properties arrive with
-    // Phase 4.
     std::optional<catalog::Property> find_property(const std::string& target, const std::string& path, const std::string& at) {
         if (const std::string part = split_ref(target).second; !part.empty()) {
             const Rig* rig = rig_of(target);
+            if (component_type_of(split_ref(target).first)) add(in_timeline(at, "E_PROPERTY_UNKNOWN", "Parts of a component have no properties. Use the component's actions."));
             if (!rig) return std::nullopt;
             if (rig->find_part(part) >= 0 && path == "rotation") return catalog::Property{path, catalog::ValueType::angle, {}, {}, {}};
             add(in_timeline(at, "E_PROPERTY_UNKNOWN", rig->find_part(part) >= 0 ? "The only property of a character's part is \"rotation\"." : "\"" + part + "\" is a place on the character, not a part that can move."));
@@ -1026,7 +1204,7 @@ private:
             if (path == "frame") property.maximum = frame_count_of(*object) - 1.0;
             return property;
         }
-        if (!object || (*object)["type"] != "component") add_unknown(in_timeline(at, "E_PROPERTY_UNKNOWN", "\"" + target + "\" has no property called \"" + path + "\"."), path, names);
+        add_unknown(in_timeline(at, "E_PROPERTY_UNKNOWN", "\"" + target + "\" has no property called \"" + path + "\"."), path, names);
         return std::nullopt;
     }
 
@@ -1148,6 +1326,18 @@ private:
     std::vector<Event> events_;
     std::vector<ActionClip> actions_;
     std::map<std::string, Speech> speech_;
+
+    struct PlaceToCheck {
+        const JsonDoc* doc;
+        std::string at;
+        std::string object;
+        std::string part;
+    };
+    std::map<std::string, Json> component_props_;  // Valid, with defaults.
+    std::map<std::string, std::vector<ComponentAction>> component_actions_;
+    std::set<std::string> broken_components_;  // Those with a problem already reported.
+    std::vector<PlaceToCheck> places_to_check_;
+    std::map<std::string, std::shared_ptr<const PlacedComponent>> components_;
 };
 
 }  // namespace
@@ -1200,7 +1390,7 @@ std::optional<ProjectFiles> load_project(const fs::path& folder, const Library& 
 }
 
 std::optional<ValidProject> check_meaning(ProjectFiles files, const Library& library, Diagnostics& diagnostics) {
-    ValidProject out{std::move(files), {}, {}, {}, {}, {}, {}};
+    ValidProject out{std::move(files), {}, {}, {}, {}, {}, {}, {}};
     MeaningChecker(out.files, library, diagnostics).run(out);
     if (!diagnostics.ok()) return std::nullopt;
     return out;

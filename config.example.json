@@ -35,6 +35,8 @@
     "provider": "none"
   },
   "render": {
+    "renderer": "auto",
+    "video_encoder": "auto",
     "worker_threads": 0,
     "frame_cache_mb": 1024
   },

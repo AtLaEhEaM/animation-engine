@@ -189,20 +189,26 @@ TEST_CASE("text that only a clip shows is checked against the font") {
 }
 
 TEST_CASE("clips that need a later phase are listed, not hidden") {
-    Diagnostics diagnostics;
-    const auto valid = validate_project(kRoot / "examples/pointer_demo", library(), diagnostics);
-    REQUIRE(valid);
-    const auto compiled = compile_project(*valid, library());
-    const auto& missing = compiled->clips_not_drawn;
-    CHECK(std::find(missing.begin(), missing.end(), "code_line") != missing.end());
-    CHECK(std::find(missing.begin(), missing.end(), "m_alloc") != missing.end());
-    CHECK(std::find(missing.begin(), missing.end(), "b_run_in") == missing.end());
-    CHECK(std::find(missing.begin(), missing.end(), "o_purple") == missing.end());
-    CHECK(std::find(missing.begin(), missing.end(), "diagram_grow") == missing.end());
+    for (const char* name : {"pointer_demo", "sprite_movement", "character_demo", "visuals_demo", "vertical_demo"}) {
+        Diagnostics diagnostics;
+        const auto valid = validate_project(kRoot / "examples" / name, library(), diagnostics);
+        REQUIRE(valid);
+        const auto compiled = compile_project(*valid, library());
+        INFO(name);
+        CHECK(compiled->clips_not_drawn.empty());
+        CHECK(compiled->placeholders.empty());
+    }
 
-    const auto moving = validate_project(kRoot / "examples/sprite_movement", library(), diagnostics);
-    REQUIRE(moving);
-    CHECK(compile_project(*moving, library())->clips_not_drawn.empty());
+    // A component that comes later is a labelled box, and what it should do is listed.
+    const fs::path folder = kRoot / "examples/pointer_demo";
+    Json project = read_json(folder / "project.json");
+    Json timeline = read_json(folder / "timeline/timeline.json");
+    project["objects"].push_back({{"id", "layers"}, {"type", "component"}, {"component", "ai.tokens"}, {"stages", Json::array({"concept"})}, {"layer", "characters_back"}, {"transform", {{"position", {960, 540}}}}, {"props", Json::object()}});
+    Diagnostics diagnostics;
+    const auto valid = check(project, timeline, folder, diagnostics);
+    for (const Diagnostic& error : diagnostics.errors()) UNSCOPED_INFO(error.to_json().dump());
+    REQUIRE(valid);
+    CHECK(compile_project(*valid, library())->placeholders == std::vector<std::string>{"layers"});
 }
 
 TEST_CASE("effects check their target and parameters") {
@@ -218,6 +224,13 @@ TEST_CASE("effects check their target and parameters") {
     CHECK(effect("spotlight", {{"target", "ball"}, {"params", {{"radius", 100}}}}).empty());
     CHECK(effect("spotlight", {{"target", "ball"}, {"params", {{"radios", 100}}}}) == bad);
     CHECK(effect("spotlight", {{"target", "ball"}, {"params", {{"strength", 2}}}}) == bad);
+    CHECK(effect("grey_world", {{"params", {{"keep", {"#EDB93A", "#FF0000"}}, {"tolerance", 20}}}}).empty());
+    CHECK(effect("grey_world", {{"params", {{"keep", "#EDB93A"}}}}) == bad);
+    CHECK(effect("grey_world", {{"params", {{"keep", {"yellow"}}}}}) == bad);
+    CHECK(effect("speed_lines", Json::object()).empty());
+    CHECK(effect("speed_lines", {{"target", "ball"}, {"params", {{"count", 2}}}}) == bad);
+    CHECK(effect("magnifier", {{"target", "ball"}, {"params", {{"zoom", 3}, {"position", {200, 300}}}}}).empty());
+    CHECK(effect("magnifier", Json::object()) == bad);
     CHECK(effect("sparkle", Json::object()) == std::set<std::string>{"E_REF_UNKNOWN"});
 }
 

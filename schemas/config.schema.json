@@ -195,6 +195,18 @@
         "frame_cache_mb"
       ],
       "properties": {
+        "renderer": {
+          "type": "string",
+          "enum": ["auto", "gpu", "cpu"],
+          "default": "auto",
+          "description": "Who draws the frames. auto is the GPU if there is a real one, otherwise the CPU."
+        },
+        "video_encoder": {
+          "type": "string",
+          "enum": ["auto", "h264_nvenc", "h264_amf", "h264_qsv", "libx264"],
+          "default": "auto",
+          "description": "Who encodes the final video. auto takes the first of these that works on this computer."
+        },
         "worker_threads": {
           "type": "integer",
           "minimum": 0,
