@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using AnimationEngine.Dashboard.Shell;
 
 namespace AnimationEngine.Dashboard.Publishing;
@@ -126,9 +128,23 @@ public static class PublishingExtensions
         return Path.GetFileName(folder) == "final" ? Path.GetFileName(Path.GetDirectoryName(folder)!) : Path.GetFileNameWithoutExtension(video.Path);
     }
 
+    /// <summary>What the script calls the video, if it has one.</summary>
+    private static string? TitleOf(Video video)
+    {
+        var script = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(video.Path)!) ?? "", "script", "script.json");
+        try
+        {
+            return File.Exists(script) ? JsonNode.Parse(File.ReadAllText(script))?["title"]?.GetValue<string>() : null;
+        }
+        catch (Exception problem) when (problem is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
     private static object Shown(Video video)
     {
-        return new { Id = Videos.IdOf(video.Path), Name = NameOf(video), video.Path, video.Bytes, video.Changed, video.Seconds, video.Width, video.Height };
+        return new { Id = Videos.IdOf(video.Path), Name = NameOf(video), Title = TitleOf(video), video.Path, video.Bytes, video.Changed, video.Seconds, video.Width, video.Height };
     }
 
     private static object Shown(Post post) => new

@@ -148,6 +148,7 @@ async function showSites() {
 // Writing a post
 
 let videos = [];
+let filledIn = null; // The title that came from the script, until the person changes it.
 let postId = crypto.randomUUID(); // The same until it is sent, so pressing Publish twice is still one post.
 const chosen = () => [...document.querySelectorAll("#sites input:checked")].map(box => box.value);
 
@@ -173,8 +174,10 @@ $("title").oninput = $("description").oninput = count;
 async function showVideos(select) {
     videos = await ask("/videos");
     const now = select ?? $("video").value;
-    $("video").replaceChildren(...videos.length ? videos.map(v => make("option", { value: v.id, textContent: v.name.replaceAll("_", " ") })) : [make("option", { value: "", textContent: "No finished videos yet" })]);
-    if (videos.some(v => v.id === now)) $("video").value = now;
+    $("video").replaceChildren(...videos.length ? videos.map(v => make("option", { value: v.id, textContent: v.title ? `${v.title} (${new Date(v.changed).toLocaleDateString()})` : v.name.replaceAll("_", " ") })) : [make("option", { value: "", textContent: "No finished videos yet" })]);
+    // The page of a finished video links here with its job.
+    const wanted = videos.find(v => v.id === now) ?? videos.find(v => v.name === new URLSearchParams(location.search).get("job"));
+    if (wanted) $("video").value = wanted.id;
     showVideo();
 }
 
@@ -184,6 +187,8 @@ function showVideo() {
     if (!video) return say($("facts"), "");
     const address = `${api}/videos/${video.id}/file`;
     if (!$("player").src.endsWith(address)) $("player").src = address;
+    if (video.title && (!$("title").value || $("title").value === filledIn)) $("title").value = filledIn = video.title.slice(0, 100);
+    count();
     say($("facts"), `${Math.round(video.seconds)} seconds, ${video.width} × ${video.height}, ${(video.bytes / 1e6).toFixed(1)} MB`);
 }
 $("video").onchange = showVideo;

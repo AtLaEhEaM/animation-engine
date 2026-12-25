@@ -2,6 +2,8 @@
 
 Agents: read [AGENTS.md](../AGENTS.md) instead. This page is for people.
 
+The easiest way to make a video from a topic is the [dashboard](dashboard.md): double-click `start-dashboard.cmd`. The rest of this page is for the command line.
+
 ## Get the engine
 
 Build it as the [README](../README.md) says, or download `animator-windows-x64` from a finished run under Actions on GitHub and unpack it. Both give a folder with `engine/bin/animator`, `templates`, `assets`, `examples` and this documentation. Then fetch FFmpeg once, which needs Python:
