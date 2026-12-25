@@ -20,3 +20,5 @@ __pycache__/
 /dashboard/app/
 /assets/inbox/
 /.venv/
+# Model files never go into the repository.
+*.gguf
