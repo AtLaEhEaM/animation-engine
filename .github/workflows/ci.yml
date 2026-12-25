@@ -72,7 +72,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - run: sudo apt-get install -y ninja-build && pip install jsonschema
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build && pip install jsonschema
       - run: cmake --preset ${{ matrix.preset }}
       - run: cmake --build --preset ${{ matrix.preset }}
       # A Vulkan driver that runs on the CPU. Not with the sanitizers, which would check the driver too.
