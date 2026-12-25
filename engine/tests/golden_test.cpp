@@ -35,7 +35,7 @@ TEST_CASE("frames match the approved images") {
         const auto project = entry["project"].get<std::string>();
         const auto frame = entry["frame"].get<std::int64_t>();
         const fs::path file = kRoot / "tests/golden" / entry["image"].get<std::string>();
-        const BLImage image = open_example(project).render(frame, 1920, 1080);
+        const BLImage image = full_size(open_example(project), frame);
         if (bless) {
             // "image" approves a new look and drops the hashes of other systems; "hash" only adds this one's.
             if (std::string(bless) == "image") {
@@ -63,7 +63,7 @@ TEST_CASE("frames match the approved images") {
 
 TEST_CASE("thread count and frame order do not change a pixel") {
     // Every frame of the moving example is the exit check of Phase 2; character_demo is that of Phase 3.
-    for (const auto& [name, every] : {std::pair{"studio_frame", 11}, std::pair{"pointer_demo", 11}, std::pair{"sprite_movement", 1}, std::pair{"character_demo", 5}, std::pair{"visuals_demo", 23}}) {
+    for (const auto& [name, every] : {std::pair{"studio_frame", 11}, std::pair{"pointer_demo", 11}, std::pair{"sprite_movement", 1}, std::pair{"character_demo", 5}, std::pair{"visuals_demo", 23}, std::pair{"vertical_demo", 11}}) {
         const Renderer renderer = open_example(name);
         std::vector<std::int64_t> frames;
         for (std::int64_t frame = 0; frame < renderer.project().frames; frame += every) frames.push_back(frame);
@@ -74,7 +74,7 @@ TEST_CASE("thread count and frame order do not change a pixel") {
             std::vector<std::thread> workers;
             for (unsigned i = 0; i < threads; ++i)
                 workers.emplace_back([&] {
-                    for (std::size_t turn; (turn = next++) < order.size();) hashes[order[turn]] = frame_hash(renderer.render(frames[order[turn]], 1920, 1080));
+                    for (std::size_t turn; (turn = next++) < order.size();) hashes[order[turn]] = frame_hash(full_size(renderer, frames[order[turn]]));
                 });
             for (std::thread& worker : workers) worker.join();
             return hashes;

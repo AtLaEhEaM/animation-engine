@@ -189,7 +189,7 @@ TEST_CASE("text that only a clip shows is checked against the font") {
 }
 
 TEST_CASE("clips that need a later phase are listed, not hidden") {
-    for (const char* name : {"pointer_demo", "sprite_movement", "character_demo", "visuals_demo"}) {
+    for (const char* name : {"pointer_demo", "sprite_movement", "character_demo", "visuals_demo", "vertical_demo"}) {
         Diagnostics diagnostics;
         const auto valid = validate_project(kRoot / "examples" / name, library(), diagnostics);
         REQUIRE(valid);
@@ -224,6 +224,13 @@ TEST_CASE("effects check their target and parameters") {
     CHECK(effect("spotlight", {{"target", "ball"}, {"params", {{"radius", 100}}}}).empty());
     CHECK(effect("spotlight", {{"target", "ball"}, {"params", {{"radios", 100}}}}) == bad);
     CHECK(effect("spotlight", {{"target", "ball"}, {"params", {{"strength", 2}}}}) == bad);
+    CHECK(effect("grey_world", {{"params", {{"keep", {"#EDB93A", "#FF0000"}}, {"tolerance", 20}}}}).empty());
+    CHECK(effect("grey_world", {{"params", {{"keep", "#EDB93A"}}}}) == bad);
+    CHECK(effect("grey_world", {{"params", {{"keep", {"yellow"}}}}}) == bad);
+    CHECK(effect("speed_lines", Json::object()).empty());
+    CHECK(effect("speed_lines", {{"target", "ball"}, {"params", {{"count", 2}}}}) == bad);
+    CHECK(effect("magnifier", {{"target", "ball"}, {"params", {{"zoom", 3}, {"position", {200, 300}}}}}).empty());
+    CHECK(effect("magnifier", Json::object()) == bad);
     CHECK(effect("sparkle", Json::object()) == std::set<std::string>{"E_REF_UNKNOWN"});
 }
 

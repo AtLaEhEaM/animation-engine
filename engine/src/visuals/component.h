@@ -127,5 +127,7 @@ ComponentType diagram_math_type();
 ComponentType memory_stack_heap_type();
 ComponentType memory_blocks_type();
 ComponentType data_array_type();
+ComponentType ui_clock_type();
+ComponentType ui_meter_type();
 
 }  // namespace ae

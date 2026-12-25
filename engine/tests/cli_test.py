@@ -67,6 +67,11 @@ with tempfile.TemporaryDirectory() as temporary:
     assert (clips["ball_back"]["start_ms"], clips["ball_back"]["end_ms"]) == (2900, 4400), clips
     assert [p["id"] for p in clips["chip_in"]["parts"]] == ["chip_in/0", "chip_in/1"]
     assert [(e["name"], e["time_ms"]) for e in times["events"]] == [("chip_landed", 1100), ("counted", 2000), ("ball_arrived", 2500)]
+    vertical = work / "vertical"
+    shutil.copytree(ROOT / "examples/vertical_demo", vertical, ignore=shutil.ignore_patterns("previews"))
+    tall = run("scene", "preview", vertical, "--at", 100, "--profile", "draft")["data"]
+    assert (tall["width"], tall["height"]) == (360, 640)
+    shutil.rmtree(vertical)
     assert run("timeline", "resolve", ROOT / "examples/pointer_demo")["data"]["shots"][0]["end_ms"] == 4531
     early, late = (run("scene", "preview", moving, "--at", at, "--profile", "draft")["data"] for at in (500, 2000))
     assert early["frame_hash"] != late["frame_hash"] and early["clips_not_drawn"] == []

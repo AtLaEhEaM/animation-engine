@@ -35,9 +35,9 @@ Color Theme::style(const std::string& name) const {
     return name == "accent" ? accent : name == "ok" ? ok : name == "warn" ? warn : name == "danger" ? danger : name == "muted" ? line : blend(line, text, 0.35);
 }
 
-double Theme::width(std::string_view line, const std::string& font, double size) const {
+double Theme::width(std::string_view words, const std::string& font, double size) const {
     const auto found = fonts.find(font);
-    return size * (found == fonts.end() ? 0.6 * static_cast<double>(code_points(line).size()) : found->second.width(line));
+    return size * (found == fonts.end() ? 0.6 * static_cast<double>(code_points(words).size()) : found->second.width(words));
 }
 
 Color blend(Color from, Color to, double amount) {

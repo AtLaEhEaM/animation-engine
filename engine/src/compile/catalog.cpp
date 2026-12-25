@@ -32,6 +32,7 @@ const char* type_text(ValueType type) {
         case ValueType::boolean: return "true or false";
         case ValueType::points: return "a list of points, such as [[0, 0], [10, 20]]";
         case ValueType::choice: return "one of a fixed set of names";
+        case ValueType::colors: return "a list of up to 8 colors, such as [\"#EDB93A\"]";
     }
     return "";
 }
@@ -166,7 +167,10 @@ const std::vector<Effect>& effects() {
         {"particles_pop", true, {{"count", number, 1.0, 200.0, {}}, {"spread", number, 1.0, 2000.0, {}}, {"size", number, 1.0, 200.0, {}}, {"color", color, {}, {}, {}}}},
         {"glow_pulse", true, {{"radius", number, 1.0, 2000.0, {}}, {"strength", number, 0.0, 1.0, {}}, {"pulses", number, 1.0, 100.0, {}}, {"color", color, {}, {}, {}}}},
         {"spotlight", true, {{"radius", number, 1.0, 2000.0, {}}, {"strength", number, 0.0, 1.0, {}}}},
-        {"vignette", false, {{"strength", number, 0.0, 1.0, {}}}}};
+        {"vignette", false, {{"strength", number, 0.0, 1.0, {}}}},
+        {"grey_world", false, {{"keep", colors, {}, {}, {}}, {"tolerance", number, 0.0, 180.0, {}}, {"strength", number, 0.0, 1.0, {}}}},
+        {"speed_lines", false, {{"count", number, 8.0, 200.0, {}}, {"radius", number, 0.0, 2000.0, {}}, {"size", number, 1.0, 200.0, {}}, {"strength", number, 0.0, 1.0, {}}, {"color", color, {}, {}, {}}}},
+        {"magnifier", true, {{"zoom", number, 1.0, 8.0, {}}, {"radius", number, 20.0, 1000.0, {}}, {"position", vec2, {}, {}, {}}, {"color", color, {}, {}, {}}}}};
     return all;
 }
 
@@ -242,6 +246,7 @@ std::string value_problem(const Property& property, const Json& value, bool& out
         case ValueType::string:
         case ValueType::choice: type_ok = value.is_string(); break;
         case ValueType::boolean: type_ok = value.is_boolean(); break;
+        case ValueType::colors: type_ok = value.is_array() && value.size() <= 8 && std::all_of(value.begin(), value.end(), is_color); break;
         case ValueType::points:
             type_ok = value.is_array() && value.size() >= 2 && std::all_of(value.begin(), value.end(), is_vec2);
             if (type_ok)

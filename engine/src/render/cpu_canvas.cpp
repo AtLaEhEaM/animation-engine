@@ -99,4 +99,9 @@ void CpuCanvas::end_layer(const BLPoint (&corners)[4]) {
     on(BLMatrix2D::make_identity()).fill_polygon(corners, 4, BLPattern(image));
 }
 
+void CpuCanvas::end_layer(const BLPath& outline) {
+    const BLImage image = take_layer();
+    on(BLMatrix2D::make_identity()).fill_path(outline, BLPattern(image));
+}
+
 }  // namespace ae

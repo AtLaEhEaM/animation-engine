@@ -249,15 +249,18 @@ Outcome preview(const Session& session, const Json& params) {
     if (relative.has_root_path() || has_reserved_name(path_to_utf8(relative)) || !is_inside(folder, target) || relative.extension() != ".png")
         return fail(out, Exit::not_permitted, "E_PATH_FORBIDDEN", "The output must be a .png file inside the project folder.");
 
-    const BLImage image = renderer->render(frame, profile->width, profile->height);
+    const bool vertical = project.height > project.width;
+    const int width = vertical ? profile->height : profile->width;
+    const int height = vertical ? profile->width : profile->height;
+    const BLImage image = renderer->render(frame, width, height);
     const std::vector<std::byte> png = encode_png(image);
     if (!write_file_atomic(target, png)) return fail(out, Exit::file_error, "E_IO", "Cannot write \"" + name + "\".");
 
     const Shot& shot = project.shot_at(frame_time(frame, project.fps));
     out.data = {{"frame", frame},
                 {"at_ms", at},
-                {"width", profile->width},
-                {"height", profile->height},
+                {"width", width},
+                {"height", height},
                 {"shot", shot.id},
                 {"stage", project.stages[shot.stage].id},
                 {"frame_hash", frame_hash(image)},
@@ -270,8 +273,6 @@ Outcome preview(const Session& session, const Json& params) {
 
 // Draws the same frames with the GPU and with the CPU, and compares looks, repeatability and speed.
 Outcome gpu_check(const Session& session, const Json& params) {
-    constexpr int kWidth = 1920;
-    constexpr int kHeight = 1080;
     constexpr std::int64_t kFrames = 60;
     Outcome out;
     Session choice = session;
@@ -282,6 +283,8 @@ Outcome gpu_check(const Session& session, const Json& params) {
     const auto cpu = open_project(choice, params["project"].get<std::string>(), out);
     if (!cpu) return out;
 
+    const int width = static_cast<int>(gpu->project().width);
+    const int height = static_cast<int>(gpu->project().height);
     std::vector<std::int64_t> frames;
     const std::int64_t all = gpu->project().frames;
     for (std::int64_t i = 0; i < std::min(all, kFrames); ++i) frames.push_back(i * all / std::min(all, kFrames));
@@ -291,13 +294,13 @@ Outcome gpu_check(const Session& session, const Json& params) {
         std::atomic<std::size_t> next = 0;
         std::mutex mutex;
         std::exception_ptr error;
-        renderer.render(frames.front(), kWidth, kHeight);  // Loads artwork, which is not what is measured.
+        renderer.render(frames.front(), width, height);  // Loads artwork, which is not what is measured.
         const auto start = std::chrono::steady_clock::now();
         std::vector<std::thread> pool;
         for (unsigned i = 0; i < threads; ++i)
             pool.emplace_back([&] {
                 try {
-                    for (std::size_t turn; (turn = next++) < frames.size();) images[turn] = renderer.render(frames[turn], kWidth, kHeight);
+                    for (std::size_t turn; (turn = next++) < frames.size();) images[turn] = renderer.render(frames[turn], width, height);
                 } catch (...) {
                     const std::scoped_lock lock(mutex);
                     error = std::current_exception();
@@ -328,8 +331,8 @@ Outcome gpu_check(const Session& session, const Json& params) {
     }
     out.data = {{"renderer", describe_renderer(*gpu)},
                 {"frames", frames.size()},
-                {"width", kWidth},
-                {"height", kHeight},
+                {"width", width},
+                {"height", height},
                 {"repeatable", repeatable},
                 {"looks_the_same", worst.psnr >= 45.0},
                 {"lowest_psnr_db", std::round(worst.psnr * 10.0) / 10.0},

@@ -28,31 +28,32 @@ struct Video {
 }  // namespace
 
 void show_preview_window(const Session& session, const std::string& folder, std::int64_t at_ms, Outcome& outcome) {
-    constexpr int kWidth = 1920;
-    constexpr int kHeight = 1080;
     auto project = open_project(session, folder, outcome);
     if (!project) return;
+    const int width = static_cast<int>(project->project().width);
+    const int height = static_cast<int>(project->project().height);
+    const bool vertical = height > width;
 
     const Video video;
     Handle<SDL_Window> window;
     Handle<SDL_Renderer> renderer;
     Handle<SDL_Texture> texture;
-    if (video.ready) window.reset(SDL_CreateWindow("Animation Engine", 1280, 720, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY));
+    if (video.ready) window.reset(SDL_CreateWindow("Animation Engine", vertical ? 450 : 1280, vertical ? 800 : 720, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY));
     if (window) renderer.reset(SDL_CreateRenderer(window.get(), nullptr));
-    if (renderer) texture.reset(SDL_CreateTexture(renderer.get(), SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING, kWidth, kHeight));
+    if (renderer) texture.reset(SDL_CreateTexture(renderer.get(), SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING, width, height));
     if (!texture) {
         outcome.exit_code = Exit::internal_error;
         outcome.diagnostics.add("E_INTERNAL", std::string("The preview window could not open: ") + SDL_GetError());
         return;
     }
-    SDL_SetRenderLogicalPresentation(renderer.get(), kWidth, kHeight, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+    SDL_SetRenderLogicalPresentation(renderer.get(), width, height, SDL_LOGICAL_PRESENTATION_LETTERBOX);
 
     std::int64_t frame = std::clamp<std::int64_t>(frame_at(std::max<std::int64_t>(at_ms, 0), project->project().fps), 0, project->project().frames - 1);
     std::string note;
     bool stale = true;
     for (bool open = true; open;) {
         if (stale) {
-            const BLImage image = project->render(frame, kWidth, kHeight);
+            const BLImage image = project->render(frame, width, height);
             BLImageData pixels;
             image.get_data(&pixels);
             SDL_UpdateTexture(texture.get(), nullptr, pixels.pixel_data, static_cast<int>(pixels.stride));
