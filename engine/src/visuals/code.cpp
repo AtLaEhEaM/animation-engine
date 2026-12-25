@@ -509,7 +509,7 @@ ComponentType code_window_type() {
     Json replace = range;
     replace["required"].push_back("source");
     replace["properties"]["source"] = {{"type", "string"}, {"maxLength", 20000}};
-    out.actions = {{"reveal_lines", "Fades lines in one after another. They are hidden before.", range, {{"from", 1}, {"to", 3}}},
+    out.actions = {{"reveal_lines", "Fades lines in one after another. They are hidden before.", range, {{"from", 1}, {"to", 3}}, {"line_revealed"}},
                    {"type_lines", "Types lines character by character. They are hidden before.", range, {{"from", 4}, {"to", 7}}},
                    {"highlight_lines", "Marks lines and dims the others, until the next highlight_lines or clear_highlight.", range, {{"from", 4}}},
                    {"clear_highlight", "Ends the highlight.", Json::parse(R"json({ "type": "object", "additionalProperties": false, "properties": {} })json"), Json::object()},

@@ -73,6 +73,7 @@ std::optional<Library> Library::load(const fs::path& home, const fs::path& asset
     const fs::path manifest_path = library.assets_folder_ / "manifest.json";
     if (fs::exists(manifest_path, error)) {
         if (auto manifest = load_document(manifest_path, "assets/manifest.json", "asset_manifest", library.schemas_, diagnostics)) {
+            library.asset_revision_ = static_cast<std::int64_t>(manifest->value()["revision"].get<double>());
             const Json& entries = manifest->value()["assets"];
             for (std::size_t i = 0; i < entries.size(); ++i) {
                 const Json& entry = entries[i];

@@ -36,6 +36,7 @@ public:
 
     // Assets by ID, then version.
     const std::map<std::string, std::map<int, AssetVersion>>& assets() const { return assets_; }
+    std::int64_t asset_revision() const { return asset_revision_; }
 
 private:
     explicit Library(SchemaSet schemas) : schemas_(std::move(schemas)) {}
@@ -47,6 +48,7 @@ private:
     Json theme_;
     std::shared_ptr<const Theme> look_;
     std::map<std::string, std::map<int, AssetVersion>> assets_;
+    std::int64_t asset_revision_ = 0;
     fs::path home_;
     fs::path assets_folder_;
 };

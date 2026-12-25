@@ -1,5 +1,5 @@
 # Module rule: core depends on nothing, compile and rig on core, render and audio on those, export on both,
-# registry on export.
+# registry on export, rpc on registry.
 # Nothing depends on cli, and SDL is used only by cli/preview_window.cpp and render/gpu_device.cpp.
 set(generated "${CMAKE_CURRENT_BINARY_DIR}/generated")
 
@@ -32,7 +32,7 @@ endif()
 
 find_package(Threads REQUIRED)
 
-add_library(ae_core STATIC src/core/clock.cpp src/core/codes.cpp src/core/diagnostics.cpp src/core/easing.cpp src/core/files.cpp src/core/font_metrics.cpp src/core/hash.cpp src/core/json_doc.cpp src/core/math.cpp src/core/schema.cpp)
+add_library(ae_core STATIC src/core/clock.cpp src/core/codes.cpp src/core/diagnostics.cpp src/core/easing.cpp src/core/files.cpp src/core/font_metrics.cpp src/core/hash.cpp src/core/json_doc.cpp src/core/math.cpp src/core/schema.cpp src/core/zip.cpp)
 target_include_directories(ae_core SYSTEM PRIVATE "${xxhash_SOURCE_DIR}")
 target_link_libraries(ae_core PUBLIC ae_options nlohmann_json::nlohmann_json)
 
@@ -58,14 +58,17 @@ target_link_libraries(ae_audio PUBLIC ae_compile PRIVATE ae_decoders)
 add_library(ae_export STATIC src/export/ffmpeg.cpp src/export/process.cpp src/export/render_job.cpp src/export/subtitles.cpp)
 target_link_libraries(ae_export PUBLIC ae_audio ae_render)
 
-add_library(ae_registry STATIC src/registry/operations.cpp)
+add_library(ae_registry STATIC src/registry/common.cpp src/registry/discovery.cpp src/registry/operations.cpp src/registry/projects.cpp)
 add_dependencies(ae_registry build_id)
 target_include_directories(ae_registry PRIVATE "${generated}")
 target_compile_definitions(ae_registry PRIVATE AE_VERSION="${PROJECT_VERSION}")
 target_link_libraries(ae_registry PUBLIC ae_export)
 
-add_executable(animator src/cli/main.cpp src/cli/preview_window.cpp)
-target_link_libraries(animator PRIVATE ae_registry CLI11::CLI11 SDL3::SDL3-static)
+add_library(ae_rpc STATIC src/rpc/serve.cpp)
+target_link_libraries(ae_rpc PUBLIC ae_registry)
+
+add_executable(animator src/cli/command_line.cpp src/cli/main.cpp src/cli/preview_window.cpp)
+target_link_libraries(animator PRIVATE ae_rpc CLI11::CLI11 SDL3::SDL3-static)
 if(CMAKE_BUILD_TYPE STREQUAL "Release")
   set_target_properties(animator PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/bin")
 endif()

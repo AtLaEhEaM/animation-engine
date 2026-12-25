@@ -97,7 +97,8 @@
           "access",
           "params_schema",
           "result_schema",
-          "description"
+          "description",
+          "example"
         ],
         "properties": {
           "name": {
@@ -135,7 +136,8 @@
             "minLength": 1
           },
           "example": {
-            "type": "object"
+            "type": "object",
+            "description": "Parameters."
           }
         }
       }
@@ -220,6 +222,10 @@
           "description": {
             "type": "string",
             "minLength": 1
+          },
+          "example": {
+            "type": "object",
+            "description": "An object for project.json. The camera has none."
           }
         }
       }
@@ -236,7 +242,8 @@
           "moods",
           "anchors",
           "channels",
-          "properties"
+          "properties",
+          "parts"
         ],
         "properties": {
           "id": {
@@ -333,6 +340,13 @@
                 }
               }
             }
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/definitions/object_id"
+            },
+            "description": "Written as object#part. Their only property is rotation."
           }
         }
       }
@@ -391,7 +405,8 @@
             "minLength": 1
           },
           "example": {
-            "type": "object"
+            "type": "object",
+            "description": "A clip for timeline.json."
           }
         }
       }
@@ -567,7 +582,8 @@
             "minLength": 1
           },
           "example": {
-            "type": "object"
+            "type": "object",
+            "description": "An object for project.json."
           }
         }
       }
@@ -686,7 +702,9 @@
         "required": [
           "id",
           "params_schema",
-          "description"
+          "description",
+          "needs_target",
+          "example"
         ],
         "properties": {
           "id": {
@@ -699,6 +717,13 @@
           "description": {
             "type": "string",
             "minLength": 1
+          },
+          "needs_target": {
+            "type": "boolean"
+          },
+          "example": {
+            "type": "object",
+            "description": "A clip for timeline.json."
           }
         }
       }
