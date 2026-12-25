@@ -78,10 +78,11 @@ animator timeline resolve jobs/my_video
 
 ## 5. Voices
 
-The engine plays voice files and does not make them. Put lines into `audio.dialogue` with an `id`, `speaker`, `text`, the paths `audio` and `alignment` (`audio/<id>.wav`, `audio/<id>.alignment.json`), a start and a guessed `duration_ms`. Then `tools/make_voices.py` writes both files and the real length for every line. Its first lines say what it needs; it uses only stock voices.
+The engine plays voice files and does not make them. Put lines into `audio.dialogue` with an `id`, `speaker`, `text`, the paths `audio` and `alignment` (`audio/<id>.wav`, `audio/<id>.alignment.json`), a start and a guessed `duration_ms`. Then `tools/make_voices.py` writes both files and the real length for every line. It uses only stock voices. `tools/get_kokoro.py` fetches the voice model once.
 
 ```text
-python tools/make_voices.py jobs/my_video --model kokoro-v1.0.onnx --voices voices-v1.0.bin
+python tools/get_kokoro.py
+python tools/make_voices.py jobs/my_video
 ```
 
 Without voices, a video can still have music, sounds and [captions](documentation/cookbook/captions.md).
@@ -133,7 +134,9 @@ Start the same render again. Finished chunks are kept and used. `render inspect`
 animator render cancel jobs/my_video
 ```
 
-If one chunk looks damaged, `animator render chunk <project> <chunk>` makes it again. Production jobs with several stages, which go on by themselves after a restart, come in a later phase.
+If one chunk looks damaged, `animator render chunk <project> <chunk>` makes it again.
+
+**Whole jobs.** If all you have is a topic, the [production pipeline](documentation/pipeline.md) makes the video with local models: `python -m orchestrator run "How recursion works"`, or the MCP tools `submit_job`, `get_job_status` and `get_logs`. A job that was stopped goes on by itself when the orchestrator starts again. `retry_job` repeats a stage, `regenerate_job_chunk` makes one picture anew. Only a person approves.
 
 ## 11. Dashboard
 

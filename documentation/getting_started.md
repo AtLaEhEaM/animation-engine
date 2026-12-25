@@ -24,6 +24,18 @@ The first command makes a folder with two JSON files, the second shows it in a w
 
 A project is described in [animation](animation.md). For parts to copy, see the [cookbook](cookbook/README.md) and `examples/`.
 
+## Make a video from a topic
+
+See [the production pipeline](pipeline.md). In short, with [Ollama](https://ollama.com) installed:
+
+```
+pip install -r orchestrator\requirements.txt
+python tools\get_kokoro.py
+ollama pull qwen3.5:9b
+python -m orchestrator doctor
+python -m orchestrator run "How recursion works"
+```
+
 ## MCP
 
 With the MCP server, an AI program such as Claude Desktop or Claude Code can use the engine as tools and sees previews as pictures. It needs Python 3.10 or newer:
