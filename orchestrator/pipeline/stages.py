@@ -6,7 +6,7 @@ import os, re, shutil, subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ..agents import PROMPT_VERSION, director, illustrator, researcher, reviewer, stylist, writer
+from ..agents import PROMPT_VERSION, director, illustrator, manner, researcher, reviewer, stylist, writer
 from ..documents import digest, file_digest, problems, read_json, require, write_json
 from ..engine import EngineError
 from ..providers import ProviderError
@@ -150,19 +150,12 @@ def segmentation(ctx):
 def voice(ctx):
     said = read_json(ctx.job / "script/script.json")
     lengths = []
-    for number, line in enumerate(said["lines"], 1):
-        ctx.check()
-        name, speed = ctx.voice_of(line["speaker"])
-        # Lines that were spoken before are kept, so a small change to the script costs one line.
-        spoken = ctx.job / "state/voices" / digest(line["text"], name, speed, ctx.tts.name)
-        if not (spoken / "voice.alignment.json").exists():
-            save_line(spoken, "voice", line["text"], ctx.tts.synthesize(line["text"], name, speed), ctx.tts.name, name, speed)
-        alignment = {**read_json(spoken / "voice.alignment.json"), "line_id": line["id"]}
-        (ctx.out / "audio").mkdir(exist_ok=True)
-        shutil.copyfile(spoken / "voice.wav", ctx.out / f"audio/{line['id']}.wav")
-        write_json(ctx.out / f"audio/{line['id']}.alignment.json", require(alignment, "alignment"))
-        lengths.append(alignment["duration_ms"])
-        ctx.progress(number, len(said["lines"]), "lines")
+    if any(ctx.tts.acts(ctx.voice_of(who)[0]) for who in ("balthazar", "octopus")):
+        ctx.llm.release()  # Both do not fit on the graphics card.
+    try:
+        speak(ctx, said, lengths)
+    finally:
+        ctx.tts.release()
     fits, reason = pace.plan(lengths, min(pace.LONGEST, ctx.config["limits"]["max_duration_ms"]))
     if not fits:
         tries = ctx.notes("script").get("lengths", 0)
@@ -170,6 +163,24 @@ def voice(ctx):
             raise StageError(f"The script does not get the right length. {reason}", permanent=True)
         raise GoBack("script", [reason], {"lengths": tries + 1, "round": 1, "changes": [reason]})
     ctx.log(f"The speech fits: {fits[1] / 1000:.1f} seconds.")
+
+
+def speak(ctx, said, lengths):
+    for number, line in enumerate(said["lines"], 1):
+        ctx.check()
+        name, speed = ctx.voice_of(line["speaker"])
+        loudness = manner.LOUDNESS[manner.volume(line)]
+        direction = manner.direction(line) if ctx.tts.acts(name) else ""
+        # Lines that were spoken before are kept, so a small change to the script costs one line.
+        spoken = ctx.job / "state/voices" / digest(line["text"], name, speed, ctx.tts.name_of(name), loudness, direction)
+        if not (spoken / "voice.alignment.json").exists():
+            save_line(spoken, "voice", line["text"], ctx.tts.synthesize(line["text"], name, speed, direction), ctx.tts.name_of(name), name, speed, loudness)
+        alignment = {**read_json(spoken / "voice.alignment.json"), "line_id": line["id"]}
+        (ctx.out / "audio").mkdir(exist_ok=True)
+        shutil.copyfile(spoken / "voice.wav", ctx.out / f"audio/{line['id']}.wav")
+        write_json(ctx.out / f"audio/{line['id']}.alignment.json", require(alignment, "alignment"))
+        lengths.append(alignment["duration_ms"])
+        ctx.progress(number, len(said["lines"]), "lines")
 
 
 # ---- Pictures ----
@@ -439,7 +450,7 @@ def packaging(ctx):
     write_json(ctx.out / "reports/production_report.json", require({
         "schema_version": "1.0", "kind": "production_report", "job_id": ctx.id, "engine_version": info["engine"]["version"],
         "schema_versions": {kind: "1.0" for kind in ("project", "timeline", "script", "storyboard")},
-        "models": [{"role": "language model", "name": ctx.llm.name}, *({"role": f"voice of {who}", "name": ctx.tts.name, "version": name} for who, name in voices.items()),
+        "models": [{"role": "language model", "name": ctx.llm.name}, *({"role": f"voice of {who}", "name": ctx.tts.name_of(ctx.voice_of(who)[0]), "version": name} for who, name in voices.items()),
                    {"role": "renderer", "name": " ".join(str(v) for k, v in data["renderer"].items() if k in ("backend", "device", "library", "driver_version"))}, {"role": "video encoder", "name": data["video_encoder"], "version": data["ffmpeg"][:80]}],
         "duration_ms": round(data["frames"] * 1000 * data["fps"]["den"] / data["fps"]["num"]), "checks": read_json(ctx.job / "reports/final_qa.json")["checks"],
         "frames_hash": digest([chunk["frames_hash"] for chunk in data["chunks"]]), "outputs": outputs,

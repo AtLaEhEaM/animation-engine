@@ -231,6 +231,83 @@ def test_voices(folder):
     refuses(ProviderError, lambda: tts.check_voice("somebody.wav"), "stock voice")
 
 
+# Behave like PyTorch and qwen-tts, and speak in tones: loud when told to shout. The first try of a long text says too little.
+TORCH = """
+bfloat16 = float32 = None
+class cuda:
+    is_available = staticmethod(lambda: False)
+seed = 0
+def manual_seed(value):
+    global seed
+    seed = value
+"""
+QWEN = """
+import numpy, torch
+class Qwen3TTSModel:
+    @classmethod
+    def from_pretrained(cls, folder, **more):
+        print("noise that is not an answer")
+        return cls()
+    def generate_custom_voice(self, text, language, speaker, instruct):
+        if text == "Fail.":
+            raise RuntimeError("out of memory")
+        rate, parts = 24000, [numpy.zeros(9000)]
+        words = text.split()[:1] if len(text.split()) > 5 and torch.seed == 1000 else text.split()
+        for i, word in enumerate(words):
+            t = numpy.arange(rate * (60 + 40 * len(word)) // 1000) / rate
+            parts += [0.3 * numpy.sin(2 * numpy.pi * (300 + 130 * (len(word) % 7)) * t), numpy.zeros(rate if i == 1 else 700)]
+        return [numpy.concatenate(parts)], rate
+"""
+
+
+def test_acting_voices(folder):
+    from orchestrator.agents import manner
+    say = lambda text="Hello.", **more: {"text": text, "expression": "neutral", "annotation": "", **more}
+    assert [manner.volume(each) for each in (say(), say(annotation="Whispering, close"), say(annotation="shouting"), say("Help!", expression="panicked"), say(expression="panicked"))] == ["normal", "whisper", "shout", "shout", "normal"]
+    assert manner.direction(say(annotation="shouting (loud)", expression="angry")) == "Shout at the top of your voice, angrily, with a hard, tense voice. The mood: shouting loud."
+    (folder / "torch.py").write_text(TORCH), (folder / "qwen_tts.py").write_text(QWEN), (folder / "model").mkdir()
+    before, os.environ["PYTHONPATH"] = os.environ.get("PYTHONPATH"), str(folder)
+    guide = tts.FakeTts()
+    acting = tts.QwenTts(sys.executable, folder / "model", guide)
+    voices = tts.Voices(guide, acting)
+    try:
+        assert voices.acts("qw_fu") and not voices.acts("am_puck") and voices.name_of("qw_fu") == "qwen3_tts" and voices.name_of("am_puck") == "fake"
+        line = "The pointer gets a new box today."
+        said = voices.synthesize(line, "qw_aiden", direction="Speak.")
+        assert [w["text"] for w in said.words] == line.split() and all(a["end_ms"] <= b["start_ms"] for a, b in zip(said.words, said.words[1:]))
+        assert 1500 < len(said.samples) * 1000 / said.rate < 3000, "the second try is taken, and long pauses are shortened"
+        assert tts.save_line(folder, "line_01", line, said, "qwen3_tts", "qw_aiden", 1.0, 0.5) and not problems(read_json(folder / "line_01.alignment.json"), "alignment")
+        refuses(ProviderError, lambda: voices.synthesize("Fail.", "qw_aiden"), "out of memory")
+        assert voices.synthesize("It goes on.", "qw_ryan").words
+        refuses(ProviderError, lambda: voices.synthesize("Hello.", "qw_nobody"), "no expressive voice")
+        process = acting.process
+        voices.release()
+        assert process.poll() is not None and acting.process is None
+        assert "not installed" in str(refuses(ProviderError, lambda: tts.QwenTts(None, None, guide).synthesize("Hello.", "qw_fu")))
+    finally:
+        voices.release()
+        os.environ.pop("PYTHONPATH") if before is None else os.environ.update(PYTHONPATH=before)
+
+
+def test_word_times(folder):
+    """The same words, slower and in another tone, are found again."""
+    import numpy
+    from orchestrator.providers import align
+
+    def spoken(stretch, tone):
+        now, words, parts, chance = 100, [], [numpy.zeros(2400)], numpy.random.default_rng(3)
+        for i in range(6):
+            length = int(stretch * (180 + 60 * (i % 3)))
+            t = numpy.arange(24 * length) / 24000
+            parts += [0.2 * sum(numpy.sin(2 * numpy.pi * f * t) for f in (tone, 500 + 420 * i, 2900 - 300 * i)) + 0.01 * chance.normal(size=len(t)), numpy.zeros(24 * 40)]
+            words.append({"text": str(i), "start_ms": now, "end_ms": now + length})
+            now += length + 40
+        return numpy.concatenate(parts), words
+    (one, known), (other, wanted) = spoken(1.0, 120), spoken(1.6, 190)
+    found = align.aligned(one, 24000, known, other, 24000)
+    assert max(abs(a[key] - b[key]) for a, b in zip(found, wanted) for key in ("start_ms", "end_ms")) <= 60, found
+
+
 def test_research(folder):
     (folder / "notes").mkdir()
     (folder / "notes/hash_table.md").write_text("A hash table finds a key with a hash function.")

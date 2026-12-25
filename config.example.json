@@ -40,6 +40,10 @@
     "speeds": {
       "balthazar": 1.0,
       "octopus": 1.08
+    },
+    "expressive": {
+      "python": "",
+      "model": ""
     }
   },
   "research": {

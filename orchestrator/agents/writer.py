@@ -74,7 +74,7 @@ Rules:
 - Dry humour. One running joke, which comes back in the last lines.
 - The last line is by the octopus: a complete sentence that a viewer remembers, with the main idea in it.
 - Write everything as it is spoken: "O of one", not "O(1)". No symbols, no code, no stage directions in the text.
-- annotation: the feeling and the movement in a few words, for example "whispering, leaning in". A different one in every line.
+- annotation: the feeling and the movement in a few words, for example "whispering, leaning in". A different one in every line. One or two lines in the whole dialogue are shouted and one is whispered, where a real person would do it: begin their annotation with "shouting" or "whispering". They sound best short.
 - mood of the octopus: red for warning or anger, yellow for excitement, purple for explaining, green for calm and approval."""
     if previous:
         prompt += f"""

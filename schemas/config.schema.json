@@ -246,6 +246,21 @@
               "maximum": 2
             }
           }
+        },
+        "expressive": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Voices that act, with the IDs qw_aiden, qw_ryan, qw_dylan and qw_fu. Only for kokoro_onnx, which gives their word times. Without it they are not on offer.",
+          "properties": {
+            "python": {
+              "type": "string",
+              "description": "The Python program of an environment with the package qwen-tts and PyTorch."
+            },
+            "model": {
+              "type": "string",
+              "description": "The folder of Qwen3-TTS-12Hz-1.7B-CustomVoice."
+            }
+          }
         }
       }
     },

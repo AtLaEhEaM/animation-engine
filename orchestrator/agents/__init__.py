@@ -3,7 +3,7 @@
 PROMPT_VERSION is part of the input hash of every stage that asks the model, so changing a prompt makes old results
 out of date. Raise it with every change.
 """
-PROMPT_VERSION = 8
+PROMPT_VERSION = 9
 
 CHANNEL = """You work for a channel of short, funny animated lessons for people who are new to programming.
 Two characters talk in a studio:

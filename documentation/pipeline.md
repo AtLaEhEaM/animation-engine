@@ -20,6 +20,7 @@ To change settings, copy `config.example.json` to `config.json`. The most useful
 | `llm.reasoning_effort` | `none`, or `low` to `high` to let the model think before it answers. Slower. |
 | `llm.context_tokens` | How much the model reads at once. Lower it if memory is short, but not below 12000. |
 | `tts.voices`, `tts.speeds` | Kokoro's stock voices for the two characters |
+| `tts.expressive` | Voices that act: they shout, whisper and sound sad or smug as the script says. `python` is the Python of an environment with the package `qwen-tts` and PyTorch, `model` the folder of Qwen3-TTS-12Hz-1.7B-CustomVoice (4.5 GB, Apache 2.0). They need about 4 GB of a graphics card, take turns with the language model, and need 3 to 4 s for each second of speech. Then choose one of `qw_aiden`, `qw_ryan`, `qw_dylan` and `qw_fu` on the Characters page |
 | `research.provider` | `wikipedia`, or `none` to stay offline |
 | `research.contact` | A web address or an email that Wikipedia sees. It refuses programs that name none |
 | `approvals` | Where a job waits for you: `script`, `storyboard`, `preview`, `final` |
