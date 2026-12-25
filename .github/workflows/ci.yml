@@ -24,6 +24,20 @@ jobs:
       - run: python tools/check_specs.py
       - run: python tools/build_shaders.py --check
 
+  publishing:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "10.0.x"
+      - run: dotnet test tests/dashboard
+
   # A phase is finished when its exit check passes here.
   windows:
     runs-on: windows-2022

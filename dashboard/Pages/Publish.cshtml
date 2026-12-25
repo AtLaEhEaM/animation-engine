@@ -1,0 +1,91 @@
+@page
+@{ ViewData["Title"] = "Publish"; }
+@section Head {
+    <link rel="stylesheet" href="~/css/publish.css" asp-append-version="true">
+}
+@section Scripts {
+    <script type="module" src="~/js/publish.js" asp-append-version="true"></script>
+}
+<h1>Publish</h1>
+<p id="trouble" class="bad notice" role="alert" hidden></p>
+
+<section aria-labelledby="accounts-title">
+    <h2 id="accounts-title">Accounts</h2>
+    <div id="accounts" class="accounts"></div>
+</section>
+
+<section aria-labelledby="new-title">
+    <h2 id="new-title">New post</h2>
+    <form id="post" class="panel post">
+        <div class="preview">
+            <label for="video">Video</label>
+            <select id="video" required></select>
+            <video id="player" controls preload="metadata" hidden></video>
+            <p id="facts" class="quiet"></p>
+            <details>
+                <summary>Use another file on this PC</summary>
+                <div class="row">
+                    <input id="path" aria-label="Full path of an MP4 file" placeholder="C:\Videos\lesson.mp4">
+                    <button type="button" id="add">Add</button>
+                </div>
+            </details>
+        </div>
+        <div class="fields">
+            <label for="title">Title <span class="quiet" id="title-count"></span></label>
+            <input id="title" required maxlength="100">
+            <label for="description">Description and hashtags <span class="quiet" id="description-count"></span></label>
+            <textarea id="description" rows="6"></textarea>
+            <p class="quiet">Instagram and TikTok get the title and description together as the caption.</p>
+            <fieldset id="sites">
+                <legend>Send to</legend>
+            </fieldset>
+            <div id="youtube-options" class="pair" hidden>
+                <div>
+                    <label for="visibility">Who can see it on YouTube</label>
+                    <select id="visibility">
+                        <option value="public">Everyone</option>
+                        <option value="unlisted">Anyone with the link</option>
+                        <option value="private">Only me</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="kids">Is it made for kids? (YouTube asks)</label>
+                    <select id="kids">
+                        <option value="">Choose</option>
+                        <option value="no">No</option>
+                        <option value="yes">Yes</option>
+                    </select>
+                </div>
+            </div>
+            <label class="tick"><input type="checkbox" id="ai"> Label it as made with AI on YouTube and Instagram</label>
+            <p id="refusal" class="bad" role="alert" hidden></p>
+            <div class="row">
+                <button type="button" class="main" id="publish">Publish</button>
+                <button type="button" id="again" hidden>Send a second copy</button>
+            </div>
+        </div>
+    </form>
+</section>
+
+<section aria-labelledby="posts-title">
+    <h2 id="posts-title">Sent videos</h2>
+    <div id="posts" class="posts" aria-live="polite"></div>
+</section>
+
+<dialog id="setup" class="panel" aria-labelledby="setup-title">
+    <form id="setup-form">
+        <h2 id="setup-title"></h2>
+        <ol id="steps"></ol>
+        <label for="app-id" id="app-id-label"></label>
+        <input id="app-id" required autocomplete="off" spellcheck="false">
+        <label for="app-secret" id="app-secret-label"></label>
+        <input id="app-secret" type="password" autocomplete="off">
+        <p class="quiet">Kept on this PC only, encrypted by Windows. Your password for the site is never needed here.</p>
+        <label class="tick" id="secure-row"><input type="checkbox" id="secure"> Meta did not accept the address that starts with http</label>
+        <p id="setup-refusal" class="bad" role="alert" hidden></p>
+        <div class="row">
+            <button class="main">Save</button>
+            <button type="button" id="setup-close">Cancel</button>
+        </div>
+    </form>
+</dialog>

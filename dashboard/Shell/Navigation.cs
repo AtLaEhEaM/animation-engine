@@ -9,5 +9,6 @@ public static class Navigation
     public static readonly IReadOnlyList<NavigationItem> Items =
     [
         new("/characters", "Characters"),
+        new("/publish", "Publish"),
     ];
 }
