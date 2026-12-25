@@ -16,18 +16,6 @@
 
 namespace ae {
 
-struct TextData {
-    enum class Align { left, center, right };
-    std::string text;
-    std::string font;
-    double size = 0.0;
-    double line_height = 0.0;  // World units.
-    Color color;
-    Align align = Align::center;
-    double max_width = 0.0;  // 0 means no wrapping.
-    double reveal = 1.0;     // Fraction of the characters shown.
-};
-
 struct SpriteData {
     std::string asset;
     int frame = 0;

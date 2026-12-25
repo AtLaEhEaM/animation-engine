@@ -4,6 +4,8 @@
 #include <cstdio>
 #include <set>
 
+#include "core/font_metrics.h"
+
 namespace ae {
 namespace {
 
@@ -11,20 +13,6 @@ std::string code_point_name(std::uint32_t code_point) {
     char text[16];
     std::snprintf(text, sizeof text, "U+%04X", code_point);
     return text;
-}
-
-// The text must be valid UTF-8, which the JSON parser guarantees.
-std::vector<std::uint32_t> code_points(const std::string& text) {
-    std::vector<std::uint32_t> out;
-    for (const char c : text) {
-        const auto byte = static_cast<unsigned char>(c);
-        if (byte < 0x80) out.push_back(byte);
-        else if (byte >= 0xF0) out.push_back(byte & 0x07u);
-        else if (byte >= 0xE0) out.push_back(byte & 0x0Fu);
-        else if (byte >= 0xC0) out.push_back(byte & 0x1Fu);
-        else if (!out.empty()) out.back() = out.back() << 6 | (byte & 0x3Fu);
-    }
-    return out;
 }
 
 }  // namespace

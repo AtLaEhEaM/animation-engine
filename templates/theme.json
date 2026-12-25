@@ -17,7 +17,8 @@
     "inter_semibold": "fonts/Inter-SemiBold.ttf",
     "inter_bold": "fonts/Inter-Bold.ttf",
     "mono_regular": "fonts/JetBrainsMono-Regular.ttf",
-    "mono_bold": "fonts/JetBrainsMono-Bold.ttf"
+    "mono_bold": "fonts/JetBrainsMono-Bold.ttf",
+    "math_regular": "fonts/STIXTwoMath-Regular.ttf"
   },
   "text_styles": {
     "title": {
