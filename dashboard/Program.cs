@@ -50,9 +50,27 @@ catch (IOException)
     return 1;
 }
 Console.WriteLine($"The dashboard is at {address}. Close this window to stop it.");
-if (args.Contains("--open")) OpenBrowser(address);
+if (args.Contains("--open"))
+{
+    // A double-click on start-dashboard.cmd should be all it takes.
+    await StartVideoServiceAsync(app.Services.GetRequiredService<VideoService>());
+    OpenBrowser(address);
+}
 await app.WaitForShutdownAsync();
 return 0;
+
+static async Task StartVideoServiceAsync(VideoService service)
+{
+    if (await service.RunsAsync()) return;
+    try
+    {
+        service.Start();
+    }
+    catch (System.ComponentModel.Win32Exception)
+    {
+        // The pages say that it does not run, and offer to start it.
+    }
+}
 
 static void OpenBrowser(string address)
 {

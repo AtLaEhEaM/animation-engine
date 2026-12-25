@@ -1,0 +1,39 @@
+@page "/new"
+@{ ViewData["Title"] = "New video"; }
+@section Head {
+    <link rel="stylesheet" href="~/css/production.css" asp-append-version="true">
+}
+@section Scripts {
+    <script type="module" src="~/js/new.js"></script>
+}
+<h1>New video</h1>
+<partial name="_Service" />
+<form id="brief" class="panel form">
+    <div>
+        <label for="topic">What should it explain?</label>
+        <input id="topic" required maxlength="300" placeholder="How recursion works" autofocus>
+    </div>
+    <div>
+        <label for="details">Wishes <span class="quiet">(optional, one on each line)</span></label>
+        <textarea id="details" rows="4" placeholder="Use a phone book as the example"></textarea>
+    </div>
+    <div>
+        <label for="audience">For whom?</label>
+        <input id="audience" placeholder="beginner programmers">
+    </div>
+    <fieldset id="format">
+        <legend>Shape</legend>
+        <label class="tick"><input type="radio" name="format" value="vertical"> Vertical, for Shorts, Reels and TikTok</label>
+        <label class="tick"><input type="radio" name="format" value="wide" checked> Wide, for YouTube</label>
+    </fieldset>
+    <fieldset id="approvals">
+        <legend>Stop and ask me after</legend>
+        <label class="tick"><input type="checkbox" value="script"> the script</label>
+        <label class="tick"><input type="checkbox" value="storyboard"> the picture plan</label>
+        <label class="tick"><input type="checkbox" value="preview"> the preview</label>
+        <label class="tick"><input type="checkbox" value="final"> the final video</label>
+    </fieldset>
+    <label class="tick"><input type="checkbox" id="urgent"> Make it before the others in the queue</label>
+    <div class="row"><button class="main" id="send">Make the video</button></div>
+    <p class="quiet">What the language model does not know it may invent. For a special subject, put a page of facts as a .md or .txt file into the folder "notes" first, with the subject in its name.</p>
+</form>

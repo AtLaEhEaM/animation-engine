@@ -66,11 +66,25 @@ public sealed class VideoService(EngineHome home, IHostApplicationLifetime life,
         }
     }
 
+    public async Task<bool> RunsAsync()
+    {
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+        try
+        {
+            using var got = await _http.GetAsync("/api/v1/jobs?limit=1", limit.Token);
+            return true;
+        }
+        catch (Exception problem) when (problem is HttpRequestException or OperationCanceledException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>Starts the service in a window of its own. If it runs already, the second one ends by itself.</summary>
     public void Start()
     {
         var start = OperatingSystem.IsWindows()
-            ? new ProcessStartInfo(Path.Combine(home.Folder, "start-video-service.cmd")) { UseShellExecute = true, WindowStyle = ProcessWindowStyle.Minimized }
+            ? new ProcessStartInfo(Path.Combine(home.Folder, "start-video-service.cmd")) { UseShellExecute = true }
             : new ProcessStartInfo("python3", ["-m", "orchestrator", "serve"]);
         start.WorkingDirectory = home.Folder;
         using var process = Process.Start(start);
