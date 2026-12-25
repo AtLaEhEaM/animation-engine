@@ -297,8 +297,8 @@ Vec2 Stage::point_of(std::size_t node, const std::string& name, Ticks time) cons
     return world_of(node, time).map(middle);
 }
 
-std::optional<std::size_t> Stage::find(const std::string& id) const {
-    const auto found = std::find_if(nodes.begin(), nodes.end(), [&](const Node& each) { return each.id == id; });
+std::optional<std::size_t> Stage::find(const std::string& name) const {
+    const auto found = std::find_if(nodes.begin(), nodes.end(), [&](const Node& each) { return each.id == name; });
     return found == nodes.end() ? std::nullopt : std::optional(static_cast<std::size_t>(found - nodes.begin()));
 }
 
