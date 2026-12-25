@@ -4,6 +4,10 @@
 #include <cctype>
 #include <fstream>
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
 namespace ae {
 
 fs::path path_from_utf8(std::string_view text) { return fs::path(std::u8string(text.begin(), text.end())); }
@@ -53,6 +57,17 @@ bool write_file_atomic(const fs::path& path, std::span<const std::byte> bytes) {
         return false;
     }
     return true;
+}
+
+fs::path executable_path() {
+#ifdef _WIN32
+    std::wstring name(32768, L'\0');
+    name.resize(GetModuleFileNameW(nullptr, name.data(), static_cast<DWORD>(name.size())));
+    return fs::path(name);
+#else
+    std::error_code error;
+    return fs::read_symlink("/proc/self/exe", error);
+#endif
 }
 
 bool is_inside(const fs::path& root, const fs::path& path) {

@@ -19,12 +19,14 @@ struct Session {
     fs::path assets;               // Empty means home/assets.
     std::optional<fs::path> workspace;  // Projects must be inside. Without one, each project is its own workspace.
     std::string renderer = "auto";  // Who draws: "gpu", "cpu", or "auto" for the GPU if there is a real one.
+    std::function<void(const Json&)> log;  // Called with progress, if set.
     std::vector<Access> allowed = {Access::read, Access::write_project, Access::render};
 };
 
 struct Outcome {
     int exit_code = 0;
     std::string project_id;
+    std::string render_id;
     Json data = Json::object();
     Json outputs = Json::array();
     Diagnostics diagnostics;

@@ -5,27 +5,21 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
-#include <ctime>
 #include <mutex>
 #include <random>
 #include <thread>
 
 #include "build_id.h"
 #include "compile/layout_check.h"
+#include "core/clock.h"
 #include "core/hash.h"
+#include "export/render_job.h"
 #include "render/compare.h"
 
 namespace ae {
 namespace {
 
 constexpr const char* kApiVersion = "1.0";
-
-struct Profile {
-    const char* name;
-    int width;
-    int height;
-};
-constexpr Profile kProfiles[] = {{"draft", 640, 360}, {"preview", 960, 540}, {"final", 1920, 1080}};
 
 const char* access_name(Access access) {
     switch (access) {
@@ -119,6 +113,22 @@ std::optional<OpenedProject> open(const Session& session, const std::string& fol
     }
     check_picture(*compiled, valid, outcome.diagnostics);
     return OpenedProject{std::move(library), std::move(valid), std::move(compiled), std::move(resources)};
+}
+
+// The GPU or the CPU, as the session wants.
+std::optional<Renderer> choose_renderer(const Session& session, const OpenedProject& opened, Outcome& outcome) {
+    std::shared_ptr<GpuDevice> gpu;
+    if (session.renderer != "cpu") {
+        const bool must = session.renderer == "gpu";
+        std::string why_not;
+        gpu = graphics(must, why_not);
+        if (!gpu && must) {
+            fail(outcome, Exit::render_failed, "E_GPU", "No graphics card can be used: " + why_not);
+            return std::nullopt;
+        }
+        if (!gpu) outcome.diagnostics.add("W_NO_GPU", "The CPU draws, because no graphics card can be used: " + why_not);
+    }
+    return Renderer(opened.compiled, opened.resources, std::move(gpu));
 }
 
 Outcome info(const Session& session, const Json&) {
@@ -229,8 +239,8 @@ Outcome resolve(const Session& session, const Json& params) {
 Outcome preview(const Session& session, const Json& params) {
     Outcome out;
     const auto profile_name = params["profile"].get<std::string>();
-    const auto* profile = std::find_if(std::begin(kProfiles), std::end(kProfiles), [&](const Profile& p) { return p.name == profile_name; });
-    if (profile == std::end(kProfiles)) return fail(out, Exit::bad_usage, "E_PARAMS", "The profile must be draft, preview or final.");
+    const Profile* profile = find_profile(profile_name);
+    if (!profile) return fail(out, Exit::bad_usage, "E_PARAMS", "The profile must be draft, preview or final.");
 
     const auto folder_name = params["project"].get<std::string>();
     const auto renderer = open_project(session, folder_name, out);
@@ -249,15 +259,16 @@ Outcome preview(const Session& session, const Json& params) {
     if (relative.has_root_path() || has_reserved_name(path_to_utf8(relative)) || !is_inside(folder, target) || relative.extension() != ".png")
         return fail(out, Exit::not_permitted, "E_PATH_FORBIDDEN", "The output must be a .png file inside the project folder.");
 
-    const BLImage image = renderer->render(frame, profile->width, profile->height);
+    const PictureFormat format = format_of(*profile, project.width, project.height, project.fps);
+    const BLImage image = renderer->render(frame, format.width, format.height);
     const std::vector<std::byte> png = encode_png(image);
     if (!write_file_atomic(target, png)) return fail(out, Exit::file_error, "E_IO", "Cannot write \"" + name + "\".");
 
     const Shot& shot = project.shot_at(frame_time(frame, project.fps));
     out.data = {{"frame", frame},
                 {"at_ms", at},
-                {"width", profile->width},
-                {"height", profile->height},
+                {"width", format.width},
+                {"height", format.height},
                 {"shot", shot.id},
                 {"stage", project.stages[shot.stage].id},
                 {"frame_hash", frame_hash(image)},
@@ -340,17 +351,79 @@ Outcome gpu_check(const Session& session, const Json& params) {
     return out;
 }
 
-std::string timestamp(std::chrono::system_clock::time_point time) {
-    const std::time_t seconds = std::chrono::system_clock::to_time_t(time);
-    std::tm parts{};
-#ifdef _WIN32
-    gmtime_s(&parts, &seconds);
-#else
-    gmtime_r(&seconds, &parts);
-#endif
-    char text[32];
-    std::strftime(text, sizeof text, "%Y-%m-%dT%H:%M:%SZ", &parts);
-    return text;
+// Makes a video. `params` may name a profile, one chunk to show alone, or one to draw again.
+Outcome render(const Session& session, const Json& params, const std::string& profile) {
+    Outcome out;
+    RenderRequest request;
+    request.profile = profile;
+    request.chunk = params.value("only_chunk", "");
+    request.redo = params.value("redo_chunk", "");
+    request.encoder = params.value("encoder", "auto");
+    request.ffmpeg = params.value("ffmpeg", "");
+    request.workers = params.value("workers", 0);
+    request.log = session.log;
+    if (!find_profile(profile)) return fail(out, Exit::bad_usage, "E_PARAMS", "The profile must be draft, preview or final.");
+    const std::vector<std::string> encoders = {"auto", "h264_nvenc", "h264_amf", "h264_qsv", "libx264"};
+    if (std::find(encoders.begin(), encoders.end(), request.encoder) == encoders.end()) return fail(out, Exit::bad_usage, "E_PARAMS", "The encoder must be auto, h264_nvenc, h264_amf, h264_qsv or libx264.");
+    if (request.workers < 0 || request.workers > 64) return fail(out, Exit::bad_usage, "E_PARAMS", "The number of workers must be from 1 to 64, or 0 to let the engine choose.");
+
+    auto opened = open(session, params["project"].get<std::string>(), out);
+    if (!opened) return out;
+    const auto renderer = choose_renderer(session, *opened, out);
+    if (!renderer) return out;
+    request.renderer = describe_renderer(*renderer);
+    std::string why_not;
+    // The card also matters when the CPU draws, because it may still encode.
+    if (const auto card = renderer->gpu() ? nullptr : graphics(false, why_not); card || renderer->gpu()) {
+        const GpuDevice& gpu = card ? *card : *renderer->gpu();
+        request.graphics = gpu.name() + " " + gpu.driver();
+    }
+    try {
+        RenderReport report = render_video(*renderer, opened->valid, opened->library, request, out.diagnostics);
+        out.data = std::move(report.data);
+        out.outputs = std::move(report.outputs);
+        out.render_id = std::move(report.render_id);
+    } catch (const ExportError& error) {
+        static const std::map<std::string, int> codes = {{"E_FFMPEG", Exit::tool_failed}, {"E_IO", Exit::file_error}, {"E_CANCELLED", Exit::cancelled}, {"E_REF_UNKNOWN", Exit::not_found}, {"E_ASSET_FORMAT", Exit::invalid}, {"E_CHUNK_COVERAGE", Exit::invalid}};
+        const auto code = codes.find(error.code);
+        fail(out, code == codes.end() ? int{Exit::render_failed} : code->second, error.code, error.what());
+    }
+    return out;
+}
+
+Outcome render_preview(const Session& session, const Json& params) { return render(session, params, params.value("profile", "preview")); }
+Outcome render_final(const Session& session, const Json& params) { return render(session, params, "final"); }
+Outcome render_chunk(const Session& session, const Json& params) { return render(session, params, params.value("profile", "final")); }
+
+// The folder of a project whose renders are asked about. The project itself need not be valid.
+std::optional<fs::path> render_folder(const Session& session, const Json& params, Outcome& out) {
+    const auto name = params["project"].get<std::string>();
+    const fs::path folder = path_from_utf8(name);
+    std::error_code error;
+    if (!fs::is_directory(folder, error)) fail(out, Exit::not_found, "E_IO", "There is no folder called \"" + name + "\".");
+    else if (session.workspace && !is_inside(*session.workspace, folder)) fail(out, Exit::not_permitted, "E_PATH_FORBIDDEN", "\"" + name + "\" is outside the workspace.");
+    else return folder;
+    return std::nullopt;
+}
+
+Outcome render_inspect(const Session& session, const Json& params) {
+    Outcome out;
+    const auto folder = render_folder(session, params, out);
+    if (!folder) return out;
+    auto state = inspect_render(*folder, params.value("render", ""));
+    if (!state) return fail(out, Exit::not_found, "E_REF_UNKNOWN", "There is no such render in this project.");
+    out.render_id = state->status.value("render_id", "");
+    out.data = {{"running", state->running}, {"status", std::move(state->status)}};
+    return out;
+}
+
+Outcome render_cancel(const Session& session, const Json& params) {
+    Outcome out;
+    const auto folder = render_folder(session, params, out);
+    if (!folder) return out;
+    if (!cancel_render(*folder, params.value("render", ""))) return fail(out, Exit::not_found, "E_REF_UNKNOWN", "There is no such render that still runs.");
+    out.data = {{"cancelling", true}};
+    return out;
 }
 
 Result wrap(const std::string& name, Outcome outcome, std::chrono::system_clock::time_point started_at, std::chrono::steady_clock::time_point started) {
@@ -367,8 +440,9 @@ Result wrap(const std::string& name, Outcome outcome, std::chrono::system_clock:
                      {"outputs", std::move(outcome.outputs)},
                      {"warnings", Json::array()},
                      {"timing",
-                      {{"started_at", timestamp(started_at)},
+                      {{"started_at", utc_timestamp(started_at)},
                        {"duration_ms", std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count()}}}};
+    if (!outcome.render_id.empty()) envelope["render_id"] = outcome.render_id;
     if (!outcome.project_id.empty()) envelope["project_id"] = outcome.project_id;
     for (const Diagnostic& warning : outcome.diagnostics.warnings()) envelope["warnings"].push_back(warning.to_json());
     if (outcome.diagnostics.ok()) {
@@ -388,25 +462,19 @@ const std::vector<Operation>& operations() {
         {"project.validate", "animator project validate <dir>", Access::read, "Checks a project and reports every problem found, with file, line and a suggestion.", validate},
         {"timeline.resolve", "animator timeline resolve <dir>", Access::read, "Lists the final time of every shot, clip, audio item and event in milliseconds.", resolve},
         {"scene.preview", "animator scene preview <dir> --at <ms>", Access::render, "Draws one moment of a project as a PNG.", preview},
-        {"engine.gpu_check", "animator gpu-check <dir>", Access::render, "Draws up to 60 frames of a project with the GPU and the CPU, and compares looks, repeatability and speed.", gpu_check}};
+        {"engine.gpu_check", "animator gpu-check <dir>", Access::render, "Draws up to 60 frames of a project with the GPU and the CPU, and compares looks, repeatability and speed.", gpu_check},
+        {"render.preview", "animator render preview <dir> [--chunk <id>]", Access::render, "Makes a small video with sound, of the whole project or one chunk, in previews/.", render_preview},
+        {"render.final", "animator render final <dir>", Access::render, "Makes the finished video with sound and subtitles in final/. Chunks that have not changed are not drawn again.", render_final},
+        {"render.regenerate_chunk", "animator render chunk <dir> <chunk>", Access::render, "Draws one chunk again and puts the finished video together.", render_chunk},
+        {"render.inspect", "animator render inspect <dir> [--render <id>]", Access::read, "Shows the state of the latest render or a named one.", render_inspect},
+        {"render.cancel", "animator render cancel <dir> [--render <id>]", Access::render, "Stops a running render. Its finished chunks are kept.", render_cancel}};
     return all;
 }
 
 std::optional<Renderer> open_project(const Session& session, const std::string& folder, Outcome& outcome) {
     auto opened = open(session, folder, outcome);
     if (!opened) return std::nullopt;
-    std::shared_ptr<GpuDevice> gpu;
-    if (session.renderer != "cpu") {
-        const bool must = session.renderer == "gpu";
-        std::string why_not;
-        gpu = graphics(must, why_not);
-        if (!gpu && must) {
-            fail(outcome, Exit::render_failed, "E_GPU", "No graphics card can be used: " + why_not);
-            return std::nullopt;
-        }
-        if (!gpu) outcome.diagnostics.add("W_NO_GPU", "The CPU draws, because no graphics card can be used: " + why_not);
-    }
-    return Renderer(std::move(opened->compiled), std::move(opened->resources), std::move(gpu));
+    return choose_renderer(session, *opened, outcome);
 }
 
 Json describe_renderer(const Renderer& renderer) {

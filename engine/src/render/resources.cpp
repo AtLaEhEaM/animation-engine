@@ -85,6 +85,7 @@ std::shared_ptr<const Resources> Resources::load(const CompiledProject& project,
         std::vector<BLImage> levels = {std::move(image)};
         while (std::min(levels.back().width(), levels.back().height()) > 1 && levels.size() < 8) levels.push_back(half_size(levels.back()));
         out->images_.emplace(id, std::move(levels));
+        out->image_files_.emplace(id, asset.entry["sha256"].get<std::string>());
     }
 
     // Every text an object shows at any time must be in its font.
@@ -136,6 +137,13 @@ std::shared_ptr<const Resources> Resources::load(const CompiledProject& project,
             if (key.value && key.value->is_string()) check_glyphs(clip.target, key.value->get<std::string>(), valid.files.timeline, clip.pointer);
     }
     return diagnostics.ok() ? out : nullptr;
+}
+
+std::string Resources::identity(const BLImage* image) const {
+    for (const auto& [id, levels] : images_)
+        for (std::size_t level = 0; level < levels.size(); ++level)
+            if (&levels[level] == image) return image_files_.at(id) + "/" + std::to_string(level);
+    return "";
 }
 
 }  // namespace ae

@@ -35,7 +35,14 @@ struct MouthCue {
     std::string shape;          // One of the eight shapes of speech.
 };
 
+struct SpokenWord {
+    std::string text;
+    std::int64_t start_ms = 0;  // From the start of the line.
+    std::int64_t end_ms = 0;
+};
+
 struct Speech {
+    std::vector<SpokenWord> words;
     std::vector<MouthCue> cues;  // In order, without overlaps. The mouth rests in between.
     std::vector<std::int64_t> beats;  // Starts of the words that gestures follow.
     std::vector<double> loudness;

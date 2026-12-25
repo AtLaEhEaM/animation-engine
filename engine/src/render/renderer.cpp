@@ -503,15 +503,44 @@ BLImage Renderer::render(std::int64_t frame, int width, int height) const {
     return image;
 }
 
-std::string frame_hash(const BLImage& image) {
+std::string Renderer::content_hash(std::int64_t frame, int width, int height) const {
+    const GpuFrame content = record(frame, width, height);
+    std::string all;
+    const auto add = [&]<typename T>(const std::vector<T>& list) { all += xxh128_hex(std::as_bytes(std::span(list))) + " "; };
+    const auto number = [&](auto value) { all += std::to_string(value) + " "; };
+    number(width);
+    number(height);
+    number(content.background.value);
+    for (const auto& page : content.mask_pages) add(page);
+    for (const BLImage& soft : content.soft) add(frame_pixels(soft));
+    for (const GpuLayer& layer : content.layers) {
+        number(layer.depth);
+        for (const int edge : {layer.bounds.x0, layer.bounds.y0, layer.bounds.x1, layer.bounds.y1, layer.place.page, layer.place.x, layer.place.y}) number(edge);
+        std::vector<GpuQuad> quads;
+        quads.reserve(layer.draws.size());
+        for (const GpuDraw& draw : layer.draws) {
+            quads.push_back(draw.quad);
+            number(draw.mask_page);
+            number(static_cast<int>(draw.source));
+            number(draw.index);
+            if (draw.image) all += resources_->identity(draw.image) + " ";
+        }
+        add(quads);
+    }
+    return xxh128_hex(std::as_bytes(std::span(all)));
+}
+
+std::vector<std::byte> frame_pixels(const BLImage& image) {
     BLImageData data;
     image.get_data(&data);
     const std::size_t row = static_cast<std::size_t>(data.size.w) * 4;
     std::vector<std::byte> pixels(row * static_cast<std::size_t>(data.size.h));
     for (int y = 0; y < data.size.h; ++y)
         std::memcpy(pixels.data() + static_cast<std::size_t>(y) * row, static_cast<const std::byte*>(data.pixel_data) + y * data.stride, row);
-    return xxh128_hex(pixels);
+    return pixels;
 }
+
+std::string frame_hash(const BLImage& image) { return xxh128_hex(frame_pixels(image)); }
 
 std::vector<std::byte> encode_png(const BLImage& image) {
     BLImageCodec codec;

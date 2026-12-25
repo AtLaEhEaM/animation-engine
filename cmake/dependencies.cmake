@@ -19,6 +19,9 @@ ae_declare(cli11 https://github.com/CLIUtils/CLI11/archive/cbd58a3696887b34c7094
 ae_declare(xxhash https://github.com/Cyan4973/xxHash/archive/c87183a77d67f7d37e3d2d1b7eaac5e7c695e4f0.tar.gz # 0.8.4
   ed9fa05b338a5b308eca0c25e93fe4ba8e3adfaa6f94bedf1f39b0a0d1010751
   SOURCE_SUBDIR unused) # Header only.
+ae_declare(miniaudio https://github.com/mackron/miniaudio/archive/877ea4a7c2601c7b0f2a44e83dfac42e6470fea6.tar.gz # 0.11.26
+  b142cefa199ec27cfe77c5da7514d4a82fdc208444dd0abef947efeada14b60d
+  SOURCE_SUBDIR unused) # Only its decoders, and stb_vorbis.
 ae_declare(catch2 https://github.com/catchorg/Catch2/archive/08092139210881f01a34e60c5f2fd6afa0ea4024.tar.gz # 3.16.1
   c66daf9f31712f673ebdffb074c90b5d7e61ea50adc6a1d2db95e798af027940)
 
@@ -36,5 +39,5 @@ foreach(feature CAMERA JOYSTICK HAPTIC HIDAPI SENSOR POWER DIALOG TRAY)
   set(SDL_${feature} OFF CACHE BOOL "" FORCE)
 endforeach()
 
-FetchContent_MakeAvailable(blend2d sdl3 nlohmann_json cli11 xxhash catch2)
+FetchContent_MakeAvailable(blend2d sdl3 nlohmann_json cli11 xxhash miniaudio catch2)
 list(APPEND CMAKE_MODULE_PATH "${catch2_SOURCE_DIR}/extras")
