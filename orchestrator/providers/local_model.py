@@ -151,7 +151,7 @@ class Server:
         if "not within the file bounds" in low:
             return "The model file is not complete. Download it again."
         if any(sign in low for sign in ("out of memory", "failed to allocate", "unable to allocate", "outofdevicememory", "bad_alloc")):
-            return "There is not enough free memory for the model. Close other programs, or lower llm.context_tokens, and try again."
+            return "There is not enough free memory for the model. Close other programs and try again."
         lines = [re.sub(r"^[\d.]+ [A-Z] ", "", line).strip() for line in text.splitlines() if line.strip()]
         said = [line for line in lines if "error" in line.lower() or "failed" in line.lower()] or lines[-1:]
         return f"llama.cpp stopped: {said[0][:300] if said else f'exit code {code}'}. Everything it said is in {self.log}."
@@ -190,11 +190,11 @@ class GgufLlm(LocalLlm):
     def model(self):
         """The chosen model, or the largest one in the folder. Raises ProviderError if there is none."""
         if not self.folder:
-            raise ProviderError("No model folder is chosen. Choose the folder with your .gguf file in the settings (llm.model_folder).", permanent=True)
+            raise ProviderError("No model folder is chosen. Choose the folder with your .gguf file under Settings.", permanent=True)
         try:
             whole, broken = models(self.folder)
         except FileNotFoundError:
-            raise ProviderError(f"The model folder {self.folder} does not exist. Is the drive connected? Otherwise choose another folder in the settings (llm.model_folder).", permanent=True) from None
+            raise ProviderError(f"The model folder {self.folder} does not exist. Is the drive connected? Otherwise choose another folder under Settings.", permanent=True) from None
         except OSError as error:
             raise ProviderError(f"The model folder {self.folder} cannot be read: {error.strerror or error}.", permanent=True) from None
         if not whole:
