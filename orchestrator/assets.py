@@ -250,7 +250,7 @@ class Library:
                 return path.read_bytes()
             if picture.mode.startswith("I"):  # 16 bits of grey.
                 picture = picture.convert("I").point(lambda value: value / 257).convert("L")
-            clear = "A" in picture.getbands() or "transparency" in picture.info
+            clear = picture.convert("RGBA").getchannel("A").getextrema()[0] < 255
             picture = picture.convert("RGBA" if clear else "RGB")
             if profile:
                 try:
