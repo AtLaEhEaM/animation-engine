@@ -110,6 +110,12 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temporary:
     assert streams["video"]["profile"] == "High" and streams["video"]["nb_read_packets"] == "360", streams
     run("render", "final", first)  # Replaces it.
 
+    # A vertical project, half the size
+    tall = work / "tall"
+    shutil.copytree(ROOT / "examples/vertical_demo", tall, ignore=skip)
+    upright = run("render", "preview", tall, "--chunk", json.loads((tall / "timeline/timeline.json").read_text("utf-8"))["chunks"][0]["id"])["data"]
+    assert (upright["width"], upright["height"]) == (540, 960), upright
+
     # Sound: the project with voices and music
     loud = work / "loud"
     shutil.copytree(ROOT / "examples/memory_leak", loud, ignore=skip)
