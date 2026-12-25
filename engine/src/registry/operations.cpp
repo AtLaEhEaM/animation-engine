@@ -281,8 +281,6 @@ Outcome preview(const Session& session, const Json& params) {
 
 // Draws the same frames with the GPU and with the CPU, and compares looks, repeatability and speed.
 Outcome gpu_check(const Session& session, const Json& params) {
-    constexpr int kWidth = 1920;
-    constexpr int kHeight = 1080;
     constexpr std::int64_t kFrames = 60;
     Outcome out;
     Session choice = session;
@@ -293,6 +291,8 @@ Outcome gpu_check(const Session& session, const Json& params) {
     const auto cpu = open_project(choice, params["project"].get<std::string>(), out);
     if (!cpu) return out;
 
+    const int width = static_cast<int>(gpu->project().width);
+    const int height = static_cast<int>(gpu->project().height);
     std::vector<std::int64_t> frames;
     const std::int64_t all = gpu->project().frames;
     for (std::int64_t i = 0; i < std::min(all, kFrames); ++i) frames.push_back(i * all / std::min(all, kFrames));
@@ -302,13 +302,13 @@ Outcome gpu_check(const Session& session, const Json& params) {
         std::atomic<std::size_t> next = 0;
         std::mutex mutex;
         std::exception_ptr error;
-        renderer.render(frames.front(), kWidth, kHeight);  // Loads artwork, which is not what is measured.
+        renderer.render(frames.front(), width, height);  // Loads artwork, which is not what is measured.
         const auto start = std::chrono::steady_clock::now();
         std::vector<std::thread> pool;
         for (unsigned i = 0; i < threads; ++i)
             pool.emplace_back([&] {
                 try {
-                    for (std::size_t turn; (turn = next++) < frames.size();) images[turn] = renderer.render(frames[turn], kWidth, kHeight);
+                    for (std::size_t turn; (turn = next++) < frames.size();) images[turn] = renderer.render(frames[turn], width, height);
                 } catch (...) {
                     const std::scoped_lock lock(mutex);
                     error = std::current_exception();
@@ -339,8 +339,8 @@ Outcome gpu_check(const Session& session, const Json& params) {
     }
     out.data = {{"renderer", describe_renderer(*gpu)},
                 {"frames", frames.size()},
-                {"width", kWidth},
-                {"height", kHeight},
+                {"width", width},
+                {"height", height},
                 {"repeatable", repeatable},
                 {"looks_the_same", worst.psnr >= 45.0},
                 {"lowest_psnr_db", std::round(worst.psnr * 10.0) / 10.0},

@@ -74,7 +74,7 @@ int run(int argc, char** argv) {
     CLI::App* preview = scene_group->add_subcommand("preview", "Draw one moment of a project as a PNG");
     preview->add_option("dir", project, "Project folder")->required();
     preview->add_option("--at", at_ms, "Time in milliseconds");
-    preview->add_option("--profile", profile, "draft (640x360), preview (960x540) or final (1920x1080)");
+    preview->add_option("--profile", profile, "draft (640x360), preview (960x540) or final (1920x1080). Vertical projects are turned: 1080x1920");
     preview->add_option("--out", out, "PNG path inside the project folder (default: previews/frame_<ms>.png)");
     preview->add_flag("--window", window, "Open a window instead of writing a file. Arrow keys move in time, R reloads, Esc closes");
 

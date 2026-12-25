@@ -5,6 +5,7 @@
 #include <set>
 
 #include "core/font_metrics.h"
+#include "render/renderer.h"
 
 namespace ae {
 namespace {
@@ -85,8 +86,18 @@ std::shared_ptr<const Resources> Resources::load(const CompiledProject& project,
         std::vector<BLImage> levels = {std::move(image)};
         while (std::min(levels.back().width(), levels.back().height()) > 1 && levels.size() < 8) levels.push_back(half_size(levels.back()));
         out->images_.emplace(id, std::move(levels));
-        out->image_files_.emplace(id, asset.entry["sha256"].get<std::string>());
     }
+
+    std::set<std::string> grey_effects;
+    for (const Stage& stage : project.stages)
+        for (const Effect& effect : stage.effects) {
+            if (effect.kind != Effect::Kind::grey_world || !grey_effects.insert(effect.id).second) continue;
+            for (const auto& [id, levels] : out->images_)
+                for (const BLImage& level : levels) out->greyed_.emplace(std::pair(effect.id, &level), grey_image(level, effect.keep, effect.tolerance));
+        }
+    const auto identify = [&](const BLImage& image) { out->identities_.emplace(&image, frame_hash(image)); };
+    for (const auto& [id, levels] : out->images_) std::for_each(levels.begin(), levels.end(), identify);
+    for (const auto& [key, image] : out->greyed_) identify(image);
 
     // Every text an object shows at any time must be in its font.
     const auto check_glyphs = [&](const std::string& id, const std::string& shown, const JsonDoc& doc, const std::string& at) {
@@ -137,13 +148,6 @@ std::shared_ptr<const Resources> Resources::load(const CompiledProject& project,
             if (key.value && key.value->is_string()) check_glyphs(clip.target, key.value->get<std::string>(), valid.files.timeline, clip.pointer);
     }
     return diagnostics.ok() ? out : nullptr;
-}
-
-std::string Resources::identity(const BLImage* image) const {
-    for (const auto& [id, levels] : images_)
-        for (std::size_t level = 0; level < levels.size(); ++level)
-            if (&levels[level] == image) return image_files_.at(id) + "/" + std::to_string(level);
-    return "";
 }
 
 }  // namespace ae

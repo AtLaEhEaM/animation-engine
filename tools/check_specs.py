@@ -30,7 +30,8 @@ def semantic(project, timeline, folder):
     add = lambda code, where: errors.append((code, where))
 
     # Names
-    stages = {s["id"]: TEMPLATES.get(s["environment"]) for s in project["stages"]}
+    layout = ".portrait" if project["canvas"]["height"] > project["canvas"]["width"] else ""
+    stages = {s["id"]: TEMPLATES.get(s["environment"] + layout) for s in project["stages"]}
     for stage, template in stages.items():
         if template is None:
             add("E_REF_UNKNOWN", f"environment of stage {stage}")

@@ -55,7 +55,7 @@ class Sketch {
 public:
     using Align = TextData::Align;
 
-    explicit Sketch(const Theme& theme) : theme(theme) {}
+    explicit Sketch(const Theme& look) : theme(look) {}
 
     const Theme& theme;
     std::vector<VisualItem> items;

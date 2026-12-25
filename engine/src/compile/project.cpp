@@ -88,16 +88,20 @@ private:
 
     // ---- Names ----
 
+    bool portrait() const { return project_["canvas"]["height"].get<double>() > project_["canvas"]["width"].get<double>(); }
+
     void check_stages() {
+        if (project_["canvas"]["width"].get<double>() == project_["canvas"]["height"].get<double>())
+            add(in_project("/canvas", "E_VALUE_RANGE", "The picture is either 1920 x 1080 or, for a vertical video, 1080 x 1920."));
         const Json& stages = project_["stages"];
         for (std::size_t i = 0; i < stages.size(); ++i) {
             const std::string at = "/stages/" + std::to_string(i);
             const auto id = stages[i]["id"].get<std::string>();
             const auto name = stages[i]["environment"].get<std::string>();
-            const auto environment = library_.environments().find(name);
-            if (environment == library_.environments().end()) {
+            const auto environment = library_.environments(portrait()).find(name);
+            if (environment == library_.environments(portrait()).end()) {
                 add_unknown(in_project(at + "/environment", "E_REF_UNKNOWN", "There is no environment called \"" + name + "\"."), name,
-                            keys(library_.environments()));
+                            keys(library_.environments(portrait())));
                 stages_.emplace(id, nullptr);
                 continue;
             }

@@ -9,6 +9,7 @@
 #include "core/math.h"
 #include "rig/pose.h"
 #include "render/canvas.h"
+#include "render/grey.h"
 #include "render/text_layout.h"
 
 namespace ae {
@@ -166,9 +167,12 @@ double smooth(double x) { return ease({Easing::Kind::smooth_step}, x); }
 
 class Painter {
 public:
-    Painter(const Resources& resources, int width, int height, Ticks time) : resources_(resources), width_(width), height_(height), time_(time) {}
+    // `colorful` is a node that a GreyCanvas has no effect on.
+    Painter(const Resources& resources, int width, int height, Ticks time, const Node* colorful = nullptr) : resources_(resources), width_(width), height_(height), time_(time), colorful_(colorful) {}
 
     void draw_node(Canvas& canvas, const Stage& stage, const Node& node, const BLMatrix2D& parent) const {
+        if (&node == colorful_)
+            if (const auto* in_grey = dynamic_cast<const GreyCanvas*>(&canvas)) return draw_node(in_grey->inner(), stage, node, parent);
         const NodeState state = node.at(time_);
         const Transform& t = state.transform;
         const NodeContent& content = state.changed ? *state.changed : node.content;
@@ -200,7 +204,8 @@ public:
             return;
         }
 
-        const BLPoint at = center_of(stage, effect.target, effect.place, world);
+        if (effect.kind == Effect::Kind::speed_lines) return draw_speed_lines(canvas, stage, effect, world, shown);
+        const BLPoint at = center_of(stage, *effect.target, effect.place, world);
         const double scale = std::sqrt(std::fabs(world.determinant()));  // Pixels per world unit.
         const double radius = effect.radius * scale;
         if (effect.kind == Effect::Kind::spotlight) {
@@ -234,7 +239,33 @@ public:
         }
     }
 
+    // Where an effect is on the picture, in pixels. The middle if it has no target.
+    BLPoint place_of(const Stage& stage, const Effect& effect, const BLMatrix2D& world) const {
+        return effect.target ? center_of(stage, *effect.target, effect.place, world) : BLPoint(width_ / 2.0, height_ / 2.0);
+    }
+
 private:
+    // Wedges that point at the target from beyond the edge of the picture. They change twelve times a second.
+    void draw_speed_lines(Canvas& canvas, const Stage& stage, const Effect& effect, const BLMatrix2D& world, double shown) const {
+        const BLPoint at = place_of(stage, effect, world);
+        const double unit = std::sqrt(std::fabs(world.determinant()));
+        const double far = std::sqrt(static_cast<double>(width_) * width_ + static_cast<double>(height_) * height_);
+        const auto drawing = static_cast<std::uint64_t>((time_ - effect.start) * 12 / kTicksPerSecond);
+        BLPath all;
+        for (int i = 0; i < effect.count; ++i) {
+            const auto random = [&](const char* stream) { return noise(effect.seed, effect.id, stream, drawing * 1000 + static_cast<std::uint64_t>(i)); };
+            const math::SinCos way = math::sincos_degrees((i + random("angle")) * 360.0 / effect.count);
+            const double tip = effect.radius * unit * (1.0 + 0.7 * random("length"));
+            // About as wide as `size` near the edge of the picture.
+            const double half = effect.size * unit * (0.4 + 1.2 * random("width"));
+            all.move_to(at.x + way.cos * tip, at.y + way.sin * tip);
+            all.line_to(at.x + way.cos * far - way.sin * half, at.y + way.sin * far + way.cos * half);
+            all.line_to(at.x + way.cos * far + way.sin * half, at.y + way.sin * far - way.cos * half);
+            all.close();
+        }
+        canvas.fill(BLMatrix2D::make_identity(), all, with_alpha(effect.color, shown));
+    }
+
     static constexpr int kSoftWidth = 480;
     static constexpr int kSoftHeight = 270;
     static constexpr int kGlowSize = 192;
@@ -430,6 +461,7 @@ private:
     int width_;
     int height_;
     Ticks time_;
+    const Node* colorful_;
 };
 
 }  // namespace
@@ -439,11 +471,52 @@ void Renderer::draw_shot(Canvas& canvas, const Shot& shot, Ticks time, double cl
     const BLMatrix2D screen(width / project_->width, 0.0, 0.0, height / project_->height, 0.0, 0.0);
     const BLMatrix2D world = within(screen, view_of(project_->camera_at(shot, time, closer), project_->width, project_->height));
 
-    const Painter painter(*resources_, width, height, time);
+    // Only the newest grey world counts. It leaves the layers on the picture itself alone.
+    const Effect* grey_world = nullptr;
+    for (const Effect& effect : stage.effects)
+        if (effect.kind == Effect::Kind::grey_world && time >= effect.start && time < effect.end) grey_world = &effect;
+    std::optional<GreyCanvas> in_grey;
+    if (grey_world) {
+        const Ticks fade = std::min((grey_world->end - grey_world->start) / 4, ticks_from_ms(400));
+        const double shown = grey_world->strength * smooth(static_cast<double>(std::min(time - grey_world->start, grey_world->end - time)) / static_cast<double>(fade));
+        in_grey.emplace(canvas, *resources_, *grey_world, shown);
+    }
+    const Painter painter(*resources_, width, height, time, grey_world && grey_world->target ? &stage.nodes[*grey_world->target] : nullptr);
+    const auto draw_world = [&](Canvas& on, const BLMatrix2D& at) {
+        for (const Layer& layer : stage.layers)
+            if (!layer.screen_space)
+                for (const std::size_t node : layer.nodes) painter.draw_node(on, stage, stage.nodes[node], at);
+    };
     for (const Layer& layer : stage.layers) {
-        for (const std::size_t node : layer.nodes) painter.draw_node(canvas, stage, stage.nodes[node], layer.screen_space ? screen : world);
+        Canvas& on = in_grey && !layer.screen_space ? *in_grey : canvas;
+        for (const std::size_t node : layer.nodes) painter.draw_node(on, stage, stage.nodes[node], layer.screen_space ? screen : world);
         if (layer.id != "fx") continue;
-        for (const Effect& effect : stage.effects) painter.draw_effect(canvas, stage, effect, world);
+        for (const Effect& effect : stage.effects) {
+            if (effect.kind != Effect::Kind::magnifier) {
+                if (effect.kind != Effect::Kind::grey_world) painter.draw_effect(canvas, stage, effect, world);
+                continue;
+            }
+            if (time < effect.start || time >= effect.end) continue;
+            // The glass grows from nothing and shrinks away again. What it shows is drawn anew, larger, so it is sharp.
+            const Ticks fade = std::min((effect.end - effect.start) / 4, ticks_from_ms(250));
+            const double shown = smooth(static_cast<double>(std::min(time - effect.start, effect.end - time)) / static_cast<double>(fade));
+            const double pixels = width / project_->width;
+            const double radius = effect.radius * pixels * shown;
+            if (radius < 1.0) continue;
+            const BLPoint under = painter.place_of(stage, effect, world);
+            const BLPoint middle = effect.position ? BLPoint(effect.position->x * pixels, effect.position->y * pixels) : under;
+            BLMatrix2D enlarged = world;
+            enlarged.post_translate(-under.x, -under.y);
+            enlarged.post_scale(effect.zoom, effect.zoom);
+            enlarged.post_translate(middle.x, middle.y);
+            BLPath glass;
+            glass.add_circle(BLCircle(middle.x, middle.y, radius));
+            canvas.begin_layer();
+            canvas.fill(BLMatrix2D::make_identity(), BLRect(0.0, 0.0, width, height), background());
+            draw_world(in_grey ? static_cast<Canvas&>(*in_grey) : canvas, enlarged);
+            canvas.end_layer(glass);
+            canvas.stroke(BLMatrix2D::make_identity(), glass, 10.0 * pixels, BLRgba32(effect.color.argb));
+        }
     }
 }
 

@@ -286,6 +286,62 @@
       },
       "image": "visuals_demo_0872.png",
       "project": "visuals_demo"
+    },
+    {
+      "frame": 30,
+      "hashes": {
+        "linux-gcc": "d7152bf9cb2e829d58f6fa2efc9b898c"
+      },
+      "image": "vertical_demo_0030.png",
+      "project": "vertical_demo"
+    },
+    {
+      "frame": 54,
+      "hashes": {
+        "linux-gcc": "f6a50841eeca77007c3bf3ef31ea0e63"
+      },
+      "image": "vertical_demo_0054.png",
+      "project": "vertical_demo"
+    },
+    {
+      "frame": 90,
+      "hashes": {
+        "linux-gcc": "efd1feb5105b42a884a103f6a3ab62d5"
+      },
+      "image": "vertical_demo_0090.png",
+      "project": "vertical_demo"
+    },
+    {
+      "frame": 150,
+      "hashes": {
+        "linux-gcc": "009ffa2b8b8e2dc0e35fb438ac27daa6"
+      },
+      "image": "vertical_demo_0150.png",
+      "project": "vertical_demo"
+    },
+    {
+      "frame": 186,
+      "hashes": {
+        "linux-gcc": "268ded852008734311e1346be245bb4e"
+      },
+      "image": "vertical_demo_0186.png",
+      "project": "vertical_demo"
+    },
+    {
+      "frame": 234,
+      "hashes": {
+        "linux-gcc": "d1ed3c9313b4e37f15adb5269749e434"
+      },
+      "image": "vertical_demo_0234.png",
+      "project": "vertical_demo"
+    },
+    {
+      "frame": 276,
+      "hashes": {
+        "linux-gcc": "669b2aaf53aa1676e54e717a0ec2096c"
+      },
+      "image": "vertical_demo_0276.png",
+      "project": "vertical_demo"
     }
   ]
 }

@@ -10,7 +10,7 @@
 
 namespace ae::catalog {
 
-enum class ValueType { number, angle, vec2, color, string, boolean, points, choice };
+enum class ValueType { number, angle, vec2, color, string, boolean, points, choice, colors };
 
 struct Property {
     std::string path;

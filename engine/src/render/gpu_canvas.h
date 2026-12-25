@@ -94,6 +94,7 @@ public:
     void begin_layer() override;
     void end_layer(double opacity) override;
     void end_layer(const BLPoint (&corners)[4]) override;
+    void end_layer(const BLPath& outline) override;
 
 private:
     struct Open {

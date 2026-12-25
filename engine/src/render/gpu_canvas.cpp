@@ -188,13 +188,17 @@ void GpuCanvas::end_layer(double opacity) {
 }
 
 void GpuCanvas::end_layer(const BLPoint (&corners)[4]) {
+    BLPath path;
+    path.add_polygon(corners, 4);
+    end_layer(path);
+}
+
+void GpuCanvas::end_layer(const BLPath& outline) {
     const auto draw = close_layer(1.0);
     if (!draw) return;
     const BLBoxI& used = frame_.layers[draw->index].bounds;
-    BLPath path;
-    path.add_polygon(corners, 4);
     open_.back().clips.push_back(intersection(clip(), BLBox(used.x0, used.y0, used.x1, used.y1)));
-    add_path(BLMatrix2D::make_identity(), path, *draw);
+    add_path(BLMatrix2D::make_identity(), outline, *draw);
     open_.back().clips.pop_back();
 }
 

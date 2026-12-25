@@ -155,8 +155,15 @@ private:
             out.id = clip["id"].get<std::string>();
             const auto name = clip["effect"].get<std::string>();
             using enum Effect::Kind;
-            out.kind = name == "particles_pop" ? particles_pop : name == "glow_pulse" ? glow_pulse : name == "spotlight" ? spotlight : vignette;
-            if (out.kind != vignette) {
+            out.kind = name == "particles_pop" ? particles_pop : name == "glow_pulse" ? glow_pulse : name == "spotlight" ? spotlight : name == "grey_world" ? grey_world : name == "speed_lines" ? speed_lines : name == "magnifier" ? magnifier : vignette;
+            if (out.kind == grey_world) out.strength = 1.0;
+            if (out.kind == speed_lines) {
+                out.count = 60;
+                out.radius = 420.0;
+                out.size = 18.0;
+                out.color = parse_color("#FFFFFF");
+            }
+            if (out.kind != vignette && clip.contains("target") && clip["target"] != "camera") {
                 const auto [target, place] = split_ref(clip["target"].get<std::string>());
                 out.place = place;
                 const auto node = std::find_if(stage_.nodes.begin(), stage_.nodes.end(), [&, id = target](const Node& each) { return each.id == id; });
@@ -173,6 +180,11 @@ private:
             out.size = params.value("size", out.size);
             out.radius = params.value("radius", out.radius);
             out.strength = params.value("strength", out.strength);
+            out.zoom = params.value("zoom", out.zoom);
+            out.tolerance = params.value("tolerance", out.tolerance);
+            if (params.contains("position")) out.position = vec2(params["position"]);
+            if (params.contains("keep"))
+                for (const Json& color : params["keep"]) out.keep.push_back(parse_color(color.get<std::string>()));
             if (params.contains("color")) out.color = parse_color(params["color"].get<std::string>());
             stage_.effects.push_back(std::move(out));
         }
@@ -297,8 +309,8 @@ Vec2 Stage::point_of(std::size_t node, const std::string& name, Ticks time) cons
     return world_of(node, time).map(middle);
 }
 
-std::optional<std::size_t> Stage::find(const std::string& id) const {
-    const auto found = std::find_if(nodes.begin(), nodes.end(), [&](const Node& each) { return each.id == id; });
+std::optional<std::size_t> Stage::find(const std::string& name) const {
+    const auto found = std::find_if(nodes.begin(), nodes.end(), [&](const Node& each) { return each.id == name; });
     return found == nodes.end() ? std::nullopt : std::optional(static_cast<std::size_t>(found - nodes.begin()));
 }
 
@@ -423,7 +435,7 @@ std::shared_ptr<const CompiledProject> compile_project(const ValidProject& valid
     std::set<std::string> used;  // IDs of the primitive clips some node has a track for.
     for (const Json& stage : project["stages"]) {
         const auto id = stage["id"].get<std::string>();
-        const Json& environment = library.environments().at(stage["environment"].get<std::string>());
+        const Json& environment = library.environments(out->height > out->width).at(stage["environment"].get<std::string>());
         stage_index[id] = out->stages.size();
         out->stages.push_back(StageBuilder(valid, environment, library, *out, used).build(id));
     }
@@ -436,7 +448,7 @@ std::shared_ptr<const CompiledProject> compile_project(const ValidProject& valid
         each.start = ticks_from_ms(valid.start_ms.at(each.id));
         each.stage = stage_index.at(shot["stage"].get<std::string>());
         const Json& stage = project["stages"][each.stage];
-        const Json& environment = library.environments().at(stage["environment"].get<std::string>());
+        const Json& environment = library.environments(out->height > out->width).at(stage["environment"].get<std::string>());
         Camera framing_camera;
         for (const Json& framing : environment["framings"]) {
             if (framing["preset"] != shot["preset"]) continue;

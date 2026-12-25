@@ -8,6 +8,7 @@
 #include <blend2d/blend2d.h>
 
 #include "compile/scene.h"
+#include "render/grey.h"
 
 namespace ae {
 
@@ -21,13 +22,16 @@ public:
     // Level 0 is the artwork; each further level is half the size of the one before.
     const std::vector<BLImage>& image(const std::string& id) const { return images_.at(id); }
 
-    // Names a picture for as long as its file stays the same, unlike its address.
-    std::string identity(const BLImage* image) const;
+    // A hash of the pixels of an image from here.
+    const std::string& identity(const BLImage* image) const { return identities_.at(image); }
+    // How `image`, one of those above, looks to the "grey_world" effect with this ID.
+    const BLImage& greyed(const std::string& effect, const BLImage& image) const { return greyed_.at({effect, &image}); }
 
 private:
     std::map<std::string, BLFontFace> fonts_;
     std::map<std::string, std::vector<BLImage>> images_;
-    std::map<std::string, std::string> image_files_;  // SHA-256 of each.
+    std::map<const BLImage*, std::string> identities_;
+    std::map<std::pair<std::string, const BLImage*>, BLImage> greyed_;
 };
 
 // Half the size, each pixel the average of a 2 x 2 block. Odd edges repeat their last row or column.

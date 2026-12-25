@@ -124,6 +124,7 @@ Value parse_value(const Json& value, catalog::ValueType type) {
         case catalog::ValueType::boolean: return value.get<bool>();
         case catalog::ValueType::string:
         case catalog::ValueType::choice: return value.get<std::string>();
+        case catalog::ValueType::colors:  // Only effects have these, and clips cannot change them.
         case catalog::ValueType::points: break;
     }
     std::vector<Vec2> points;

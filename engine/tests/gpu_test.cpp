@@ -54,8 +54,8 @@ TEST_CASE("the GPU draws the approved frames like the CPU") {
             gpu.emplace(open_example(project, device));
             open = project;
         }
-        const BLImage want = cpu->render(frame, 1920, 1080);
-        const BLImage got = gpu->render(frame, 1920, 1080);
+        const BLImage want = full_size(*cpu, frame);
+        const BLImage got = full_size(*gpu, frame);
         if (const char* folder = std::getenv("AE_SAVE_GPU")) {
             const std::string name = project + "_" + std::to_string(frame);
             write_file_atomic(path_from_utf8(folder) / (name + "_cpu.png"), encode_png(want));
@@ -71,7 +71,7 @@ TEST_CASE("the GPU draws the approved frames like the CPU") {
 
 TEST_CASE("the GPU draws a frame the same way every time") {
     const auto device = graphics();
-    for (const auto& [name, every] : {std::pair{"studio_frame", 9}, std::pair{"sprite_movement", 7}, std::pair{"character_demo", 20}, std::pair{"visuals_demo", 37}}) {
+    for (const auto& [name, every] : {std::pair{"studio_frame", 9}, std::pair{"sprite_movement", 7}, std::pair{"character_demo", 20}, std::pair{"visuals_demo", 37}, std::pair{"vertical_demo", 17}}) {
         const Renderer renderer = open_example(name, device);
         std::vector<std::int64_t> frames;
         for (std::int64_t frame = 0; frame < renderer.project().frames; frame += every) frames.push_back(frame);
@@ -83,7 +83,7 @@ TEST_CASE("the GPU draws a frame the same way every time") {
                 workers.emplace_back([&] {
                     for (std::size_t turn; (turn = next++) < frames.size();) {
                         const std::size_t which = backwards ? frames.size() - 1 - turn : turn;
-                        hashes[which] = frame_hash(with.render(frames[which], 1920, 1080));
+                        hashes[which] = frame_hash(full_size(with, frames[which]));
                     }
                 });
             for (std::thread& worker : workers) worker.join();
@@ -138,6 +138,15 @@ TEST_CASE("both backends draw every kind of call alike") {
         c.fill(turned(0.0, 320.3, 180.6), ring, BLRgba32(0x805CC8FFu));
         c.stroke(turned(25.0, 500.0, 200.0), star, 7.5, BLRgba32(0xFFD0453Fu));
         c.stroke(none, star, 0.6, BLRgba32(0xFFFFFFFFu));
+    });
+    check("a layer cut to a circle", [&](Canvas& c) {
+        BLPath glass;
+        glass.add_circle(BLCircle(300.4, 170.7, 110.0));
+        c.begin_layer();
+        c.fill(none, BLRect(0.0, 0.0, 640.0, 360.0), BLRgba32(0xFF1A222Du));
+        c.fill(turned(10.0, 320.0, 200.0), star, BLRgba32(0xFFEDB93Au));
+        c.end_layer(glass);
+        c.stroke(none, glass, 6.0, BLRgba32(0xFF5CC8FFu));
     });
     check("rectangles that end inside pixels", [&](Canvas& c) {
         c.fill(none, BLRect(20.25, 30.5, 200.5, 0.4), BLRgba32(0xFFFFFFFFu));

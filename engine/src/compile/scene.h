@@ -82,13 +82,13 @@ struct Node {
 
 // An effect clip, with its parameters or their defaults.
 struct Effect {
-    enum class Kind { particles_pop, glow_pulse, spotlight, vignette };
+    enum class Kind { particles_pop, glow_pulse, spotlight, vignette, grey_world, speed_lines, magnifier };
     Kind kind = Kind::vignette;
     std::string id;
     Ticks start = 0;
     Ticks end = 0;
     std::uint64_t seed = 0;
-    std::size_t target = 0;  // Index of a node. A vignette does not use it.
+    std::optional<std::size_t> target;  // Index of a node. Always there for the kinds that need one.
     std::string place;       // An anchor or part of that node, or empty.
     int count = 24;
     double pulses = 1.0;
@@ -96,6 +96,10 @@ struct Effect {
     double size = 16.0;
     double radius = 260.0;
     double strength = 0.6;
+    double zoom = 2.0;
+    double tolerance = 10.0;         // Degrees of hue.
+    std::vector<Color> keep;
+    std::optional<Vec2> position;    // On the picture. Without it, a magnifier lies over its target.
     Color color{0xFF5CC8FFu};
 };
 

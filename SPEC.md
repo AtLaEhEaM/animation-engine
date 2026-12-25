@@ -7,12 +7,13 @@ Files that belong to this specification:
 | Path | Contents |
 |---|---|
 | `schemas/*.schema.json` | 19 JSON Schemas. They are the authority on file shapes; this text explains meaning. |
-| `templates/scenes/*.json` | The studio, the concept stage and the floating object stage, with coordinates |
+| `templates/scenes/*.json` | The studio, the concept stage and the floating object stage, with coordinates. `*.portrait.json` are their layouts for vertical videos. |
 | `examples/sprite_movement/` | Five seconds of tweens, keyframes, sets and a preset |
 | `templates/characters/*.json` | The rigs of Balthazar and the octopus, with their placeholder shapes |
 | `examples/character_demo/` | Fourteen seconds in which both characters act and talk, with silent stand-in audio |
 | `examples/pointer_demo/` | A valid 12-second project using placeholder art and silent stand-in audio |
-| `examples/visuals_demo/` | Thirty seconds with every component, camera action and transition, cut to a beat, without sound |
+| `examples/visuals_demo/` | Thirty seconds with the lesson components and every camera action and transition, cut to a beat, without sound |
+| `examples/vertical_demo/` | Eleven seconds of vertical video in fast cuts, with every effect made for that style, without sound |
 | `tests/invalid_cases.json` | Edits that break the sample, with the error code each must produce |
 | `tests/invalid_cases_engine.json` | More of them, for rules that only the engine checks |
 | `tools/check_specs.py` | Checks all of the above. It is the reference for the engine's validator. |
@@ -99,7 +100,7 @@ Rules for engine code:
 
 ## 4. Coordinates and drawing order
 
-- World units equal pixels of the 1920 × 1080 canvas. The origin is top left, x goes right, y goes down.
+- World units equal pixels of the canvas. The origin is top left, x goes right, y goes down.
 - Angles are in degrees, clockwise. Scale 1 is the intended size.
 - `position` places an object's pivot. For a character the pivot is between the feet (Balthazar) or at the body centre (octopus). For a rect, ellipse, text or component it is the centre. For a line, polyline or path it is the origin of its own points, so that animating the points does not move the rest of the shape.
 - Child transforms are relative to the parent's pivot: `world = parent × translate(position) × rotate × scale × translate(-pivot)`.
@@ -187,7 +188,7 @@ Every item has exactly one of `start_ms` and `start_ref`. A reference takes the 
 | `set` | An instant change |
 | `action` | A named high-level action of a character, component or the camera |
 | `preset` | A project-defined group of tweens |
-| `effect` | A visual effect: `particles_pop`, `glow_pulse`, `spotlight`, `vignette` |
+| `effect` | A visual effect, from the table below |
 
 Effects are drawn above the `fx` layer and below `overlay`. All parameters are optional, and sizes are in world units.
 
@@ -197,8 +198,11 @@ Effects are drawn above the `fx` layer and below `overlay`. All parameters are o
 | `glow_pulse` | needed | `radius` 260, `strength` 0.6, `pulses` 1, `color` `#5CC8FF` |
 | `spotlight` | needed | `radius` 260, `strength` 0.6: how dark it gets around the target |
 | `vignette` | none | `strength` 0.6 |
+| `grey_world` | optional: it keeps its colours | `keep` [], colours whose hue stays, `tolerance` 10 degrees of hue, `strength` 1 |
+| `speed_lines` | optional: they point at it, or at the middle of the picture | `count` 60, `radius` 420: how much stays free, `size` 18, `strength` 0.6, `color` `#FFFFFF` |
+| `magnifier` | needed | `zoom` 2, `radius` 260, `color` `#5CC8FF` of the rim, `position` on the picture; without it, the glass lies over its target. `radius` is in units of the picture, not of the world. |
 
-They follow the target as it moves. `spotlight` and `vignette` fade in and out. An effect whose target is not on the current shot's stage is not drawn.
+They follow the target as it moves. `spotlight`, `vignette`, `grey_world` and `speed_lines` fade in and out over a quarter of the clip, at most 400 ms, and a magnifier grows and shrinks. To have an effect in full from the first frame of a shot, start it that much earlier. `grey_world` changes neither the `overlay` layer nor other effects. An effect whose target is not on the current shot's stage is not drawn.
 
 ### 6.3 Value of a property at time t
 
@@ -330,6 +334,10 @@ Camera state is `center`, `zoom` (1 shows the full canvas) and `rotation`.
 - `dramatic_zoom` multiplies the zoom there is, by 1.5 unless told otherwise. `focus` works on characters, components and their parts, such as `memory_diagram#block_a`.
 - Transitions: `cut`, `dissolve`, `fade_black`, `wipe_left`, `wipe_right`, `zoom_through`. During one, both shots are drawn. The outgoing shot keeps animating past its end. A transition runs in the first moments of the new shot, so that a cut placed on a word or a beat stays there. It must be over before that shot ends (`E_SHOT_COVERAGE`). On the first shot it comes from the background colour.
 
+**Vertical videos.** The canvas is 1920 × 1080, or 1080 × 1920 for a vertical video; nothing else. Each environment has a layout for both, with the same ID and the same names of marks, monitors, layers and presets, and the engine takes the one that fits the canvas. Positions given as numbers, and the sizes of components, are the project's own business. In the vertical studio the main monitor is above the characters, the same size as in the wide one, and the side monitors are above it. Preview sizes are turned as well.
+
+For the vertical layouts, centre and zoom are: `studio_wide`, `concept_stage` and `floating_object_demo` 540, 960 at 1; `studio_medium` 540, 1010 at 1.12; `character_closeup` the subject's `head` at 1.7; `monitor_closeup` 540, 630 at 1.12.
+
 ## 9. Technical visuals
 
 A component is a parameterised object that draws itself, exposes parts and has its own actions. Parts are addressed as `object#part`, for example `memory_diagram#block_a`, and can be the target of arrows, pointing and camera focus.
@@ -366,12 +374,16 @@ A component is made once, from its properties and all of its actions in order of
 | `memory.stack_heap` | `stack_frames`, `width`, `height`, `show_addresses` | `push_frame`, `pop_frame`, `add_variable`, `set_value`, `allocate`, `free`, `connect_pointer`, `disconnect_pointer`, `dereference`, `highlight`, `move_object`, `mark_leaked` | 4 |
 | `memory.blocks` | `cells`, `start_address`, `cell_bytes` | `fill`, `clear`, `highlight_range` | 4 |
 | `data.array` | `values`, `labels` | `compare`, `swap`, `set_value`, `highlight`, `insert`, `remove` | 4 |
+| `ui.clock` | `time`, `style` (`hands`, `digital`), `label`, `size` | `run_to`, `highlight` | 4 |
+| `ui.meter` | `label`, `value`, `maximum`, `unit`, `warn_at`, `danger_at` | `set_value`, `pulse` | 4 |
 | `cpp.class_diagram`, `cpp.call_stack`, `cpp.compile_pipeline`, `cpp.template_expansion` | per component | per component | 4+ |
 | `net.topology` | `nodes` (`client`, `server`, `router`), `links`, `boundaries` | `send_packet`, `request`, `respond`, `drop_packet` | 4+ |
 | `ai.neural_network`, `ai.tokens`, `ai.attention`, `ai.embeddings`, `ai.pipeline` | per component | per component | 4+ |
 | `system.architecture` | `nodes` (`database`, `load_balancer`, `queue`, `cache`, `service`), `links` | `route_request`, `replicate`, `shard`, `enqueue`, `dequeue`, `fail_node`, `recover_node` | 4+ |
 
 Math supports numbers, letters, operators, Greek letters, `\frac`, `\sqrt`, `\sum`, `\int`, `\log`, superscripts, subscripts, parentheses and `\text`, and also `\prod`, `\left`, `\right`, `\quad`, function names such as `\sin` and `\max`, and common symbols such as `\leq`, `\infty` and `\partial`. Anything else is `E_MATH_UNSUPPORTED`.
+
+`ui.clock` and `ui.meter` belong on the layer `overlay`, where the camera does not move them.
 
 Rules that all of them share:
 

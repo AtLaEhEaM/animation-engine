@@ -54,6 +54,9 @@ inline Renderer open_example(const std::string& name, std::shared_ptr<GpuDevice>
     return renderer_for(read_json(folder / "project.json"), read_json(folder / "timeline/timeline.json"), folder, std::move(gpu));
 }
 
+// At the size the project is made for.
+inline BLImage full_size(const Renderer& renderer, std::int64_t frame) { return renderer.render(frame, static_cast<int>(renderer.project().width), static_cast<int>(renderer.project().height)); }
+
 inline Json studio_project() { return read_json(kRoot / "examples/studio_frame/project.json"); }
 inline Json studio_timeline() { return read_json(kRoot / "examples/studio_frame/timeline/timeline.json"); }
 
