@@ -87,6 +87,14 @@ std::shared_ptr<const Resources> Resources::load(const CompiledProject& project,
         out->images_.emplace(id, std::move(levels));
     }
 
+    std::set<std::string> grey_effects;
+    for (const Stage& stage : project.stages)
+        for (const Effect& effect : stage.effects) {
+            if (effect.kind != Effect::Kind::grey_world || !grey_effects.insert(effect.id).second) continue;
+            for (const auto& [id, levels] : out->images_)
+                for (const BLImage& level : levels) out->greyed_.emplace(std::pair(effect.id, &level), grey_image(level, effect.keep, effect.tolerance));
+        }
+
     // Every text an object shows at any time must be in its font.
     const auto check_glyphs = [&](const std::string& id, const std::string& shown, const JsonDoc& doc, const std::string& at) {
         std::set<std::uint32_t> missing;

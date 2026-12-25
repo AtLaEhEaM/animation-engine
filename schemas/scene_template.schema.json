@@ -31,6 +31,14 @@
       "type": "string",
       "minLength": 1
     },
+    "orientation": {
+      "type": "string",
+      "enum": [
+        "landscape",
+        "portrait"
+      ],
+      "description": "The picture size it is laid out for. Without it: landscape. Both layouts of a place have the same ID and use the same names."
+    },
     "bounds": {
       "type": "object",
       "additionalProperties": false,

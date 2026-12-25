@@ -1,0 +1,389 @@
+{
+  "schema_version": "1.0",
+  "kind": "project",
+  "id": "vertical_demo",
+  "title": "One word, one box",
+  "description": "A vertical video in fast cuts, with every effect made for that style: push-ins with a tilt, a grey world, speed lines, a magnifier, a clock and a meter. It has no sound.",
+  "seed": 5,
+  "canvas": {
+    "width": 1080,
+    "height": 1920,
+    "fps": {
+      "num": 30,
+      "den": 1
+    },
+    "background": "#10151C"
+  },
+  "stages": [
+    {
+      "id": "studio",
+      "environment": "technical_studio"
+    },
+    {
+      "id": "heap",
+      "environment": "concept_stage"
+    }
+  ],
+  "assets": [],
+  "objects": [
+    {
+      "id": "balthazar",
+      "type": "character",
+      "character": "balthazar",
+      "stages": [
+        "studio"
+      ],
+      "layer": "characters_front",
+      "facing": "right",
+      "expression": "neutral",
+      "transform": {
+        "mark": "left_offscreen"
+      }
+    },
+    {
+      "id": "octopus",
+      "type": "character",
+      "character": "octopus",
+      "stages": [
+        "studio"
+      ],
+      "layer": "characters_front",
+      "facing": "left",
+      "expression": "neutral",
+      "mood": "yellow",
+      "transform": {
+        "mark": "right_default"
+      }
+    },
+    {
+      "id": "code",
+      "type": "component",
+      "component": "code.window",
+      "parent": "main_monitor#screen",
+      "transform": {
+        "position": [
+          800,
+          450
+        ]
+      },
+      "props": {
+        "language": "cpp",
+        "title": "desk.cpp",
+        "width": 1480,
+        "font_size": 84,
+        "source": "while (true) {\n    int* box = new int;\n    // no delete?\n}"
+      }
+    },
+    {
+      "id": "c1_a",
+      "type": "text",
+      "text": "Blame",
+      "style": "title",
+      "size": 104,
+      "color": "#FFFFFF",
+      "stages": [
+        "studio"
+      ],
+      "layer": "overlay",
+      "z": 5,
+      "transform": {
+        "position": [
+          540,
+          190
+        ],
+        "visible": false
+      }
+    },
+    {
+      "id": "c1_b",
+      "type": "text",
+      "text": "Balthazar",
+      "style": "title",
+      "size": 104,
+      "color": "#EDB93A",
+      "stages": [
+        "studio"
+      ],
+      "layer": "overlay",
+      "z": 5,
+      "transform": {
+        "position": [
+          540,
+          306
+        ],
+        "visible": false
+      }
+    },
+    {
+      "id": "c2_b",
+      "type": "text",
+      "text": "New!",
+      "style": "title",
+      "size": 190,
+      "color": "#EDB93A",
+      "stages": [
+        "studio"
+      ],
+      "layer": "overlay",
+      "z": 5,
+      "transform": {
+        "position": [
+          540,
+          330
+        ],
+        "visible": false
+      }
+    },
+    {
+      "id": "c3_a",
+      "type": "text",
+      "text": "One word.",
+      "style": "title",
+      "size": 104,
+      "color": "#FFFFFF",
+      "stages": [
+        "studio"
+      ],
+      "layer": "overlay",
+      "z": 5,
+      "transform": {
+        "position": [
+          540,
+          200
+        ],
+        "visible": false
+      }
+    },
+    {
+      "id": "c3_b",
+      "type": "text",
+      "text": "One box.",
+      "style": "title",
+      "size": 104,
+      "color": "#EDB93A",
+      "stages": [
+        "studio"
+      ],
+      "layer": "overlay",
+      "z": 5,
+      "transform": {
+        "position": [
+          540,
+          316
+        ],
+        "visible": false
+      }
+    },
+    {
+      "id": "memory",
+      "type": "component",
+      "component": "memory.stack_heap",
+      "stages": [
+        "heap"
+      ],
+      "layer": "characters_back",
+      "transform": {
+        "position": [
+          540,
+          1010
+        ]
+      },
+      "props": {
+        "width": 960,
+        "height": 1080,
+        "show_addresses": false,
+        "stack_frames": [
+          {
+            "id": "main",
+            "label": "main()",
+            "variables": [
+              {
+                "id": "box",
+                "type": "int*"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "c4_a",
+      "type": "text",
+      "text": "And another.",
+      "style": "title",
+      "size": 90,
+      "color": "#FFFFFF",
+      "stages": [
+        "heap"
+      ],
+      "layer": "overlay",
+      "z": 5,
+      "transform": {
+        "position": [
+          540,
+          200
+        ],
+        "visible": false
+      }
+    },
+    {
+      "id": "c4_b",
+      "type": "text",
+      "text": "And another.",
+      "style": "title",
+      "size": 90,
+      "color": "#EDB93A",
+      "stages": [
+        "heap"
+      ],
+      "layer": "overlay",
+      "z": 5,
+      "transform": {
+        "position": [
+          540,
+          301
+        ],
+        "visible": false
+      }
+    },
+    {
+      "id": "clock",
+      "type": "component",
+      "component": "ui.clock",
+      "stages": [
+        "studio"
+      ],
+      "layer": "overlay",
+      "transform": {
+        "position": [
+          230,
+          240
+        ],
+        "visible": false
+      },
+      "props": {
+        "size": 260,
+        "time": "09:00"
+      }
+    },
+    {
+      "id": "meter",
+      "type": "component",
+      "component": "ui.meter",
+      "stages": [
+        "studio"
+      ],
+      "layer": "overlay",
+      "transform": {
+        "position": [
+          700,
+          240
+        ],
+        "visible": false
+      },
+      "props": {
+        "label": "Memory",
+        "value": 8,
+        "width": 560,
+        "height": 80,
+        "font_size": 60
+      }
+    },
+    {
+      "id": "c6_a",
+      "type": "text",
+      "text": "You forgot",
+      "style": "title",
+      "size": 130,
+      "color": "#FFFFFF",
+      "stages": [
+        "studio"
+      ],
+      "layer": "overlay",
+      "z": 5,
+      "transform": {
+        "position": [
+          540,
+          250
+        ],
+        "visible": false
+      }
+    },
+    {
+      "id": "c6_b",
+      "type": "text",
+      "text": "delete!",
+      "style": "title",
+      "size": 130,
+      "color": "#EDB93A",
+      "stages": [
+        "studio"
+      ],
+      "layer": "overlay",
+      "z": 5,
+      "transform": {
+        "position": [
+          540,
+          396
+        ],
+        "visible": false
+      }
+    },
+    {
+      "id": "c7_a",
+      "type": "text",
+      "text": "Every new needs",
+      "style": "title",
+      "size": 90,
+      "color": "#FFFFFF",
+      "stages": [
+        "heap"
+      ],
+      "layer": "overlay",
+      "z": 5,
+      "transform": {
+        "position": [
+          540,
+          200
+        ],
+        "visible": false
+      }
+    },
+    {
+      "id": "c7_b",
+      "type": "text",
+      "text": "one delete.",
+      "style": "title",
+      "size": 90,
+      "color": "#EDB93A",
+      "stages": [
+        "heap"
+      ],
+      "layer": "overlay",
+      "z": 5,
+      "transform": {
+        "position": [
+          540,
+          301
+        ],
+        "visible": false
+      }
+    }
+  ],
+  "audio_mix": {
+    "sample_rate": 48000,
+    "loudness_lufs": -14,
+    "true_peak_db": -1,
+    "duck_db": -14,
+    "duck_attack_ms": 120,
+    "duck_release_ms": 400,
+    "event_sounds": {}
+  },
+  "timeline": "timeline/timeline.json",
+  "export": {
+    "profile": "preview",
+    "min_duration_ms": 1000,
+    "max_duration_ms": 60000,
+    "subtitles": true
+  }
+}

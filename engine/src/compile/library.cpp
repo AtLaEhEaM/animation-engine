@@ -59,7 +59,7 @@ std::optional<Library> Library::load(const fs::path& home, const fs::path& asset
         if (item.path().extension() != ".json") continue;
         const std::string name = "templates/scenes/" + path_to_utf8(item.path().filename());
         if (auto doc = load_document(item.path(), name, "scene_template", library.schemas_, diagnostics))
-            library.environments_.emplace(doc->value()["id"].get<std::string>(), doc->value());
+            (doc->value().value("orientation", "landscape") == "portrait" ? library.portraits_ : library.environments_).emplace(doc->value()["id"].get<std::string>(), doc->value());
     }
     if (error) diagnostics.add("E_IO", "Cannot list " + path_to_utf8(home / "templates" / "scenes") + ".");
     for (const catalog::Character& character : catalog::characters()) {

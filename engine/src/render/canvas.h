@@ -36,10 +36,11 @@ public:
     virtual void pop_clip() = 0;
 
     // Draws on the side, on a transparent layer without clips, until the layer ends. Then the layer is drawn
-    // once, faded or cut to a polygon given in pixels.
+    // once, faded or cut to an outline given in pixels.
     virtual void begin_layer() = 0;
     virtual void end_layer(double opacity) = 0;
     virtual void end_layer(const BLPoint (&corners)[4]) = 0;
+    virtual void end_layer(const BLPath& outline) = 0;
 };
 
 // Draws at once, on the CPU, into `target`. Call finish() before using the image.
@@ -61,6 +62,7 @@ public:
     void begin_layer() override;
     void end_layer(double opacity) override;
     void end_layer(const BLPoint (&corners)[4]) override;
+    void end_layer(const BLPath& outline) override;
 
 private:
     struct Surface;

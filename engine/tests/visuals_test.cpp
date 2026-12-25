@@ -6,6 +6,7 @@
 #include "compile/layout_check.h"
 #include "core/font_metrics.h"
 #include "core/hash.h"
+#include "render/grey.h"
 #include "support.h"
 #include "visuals/component.h"
 
@@ -69,7 +70,7 @@ const std::set<std::string> kParams = {"E_PARAMS"};
 }  // namespace
 
 TEST_CASE("every component and action has a description and an example that works") {
-    CHECK(component_types().size() == 13);
+    CHECK(component_types().size() == 15);
     for (const ComponentType& type : component_types()) {
         INFO(type.id);
         CHECK(type.description.size() > 20);
@@ -339,4 +340,127 @@ TEST_CASE("small text and things near the edge give warnings") {
     CHECK(warned({{"label", "Fine"}}, {960, 540}).empty());
     CHECK(warned({{"label", "Tiny"}, {"font_size", 14}}, {960, 540}) == std::set<std::string>{"W_TEXT_TOO_SMALL"});
     CHECK(warned({{"label", "Edge"}}, {200, 540}) == std::set<std::string>{"W_OUTSIDE_SAFE_AREA"});
+}
+
+// ---- Effects on the whole picture, and vertical videos ----
+
+namespace {
+
+// Pixel at x, y of a frame that is 960 pixels wide.
+std::uint32_t pixel(const BLImage& image, int x, int y) {
+    BLImageData data;
+    image.get_data(&data);
+    return reinterpret_cast<const std::uint32_t*>(static_cast<const std::byte*>(data.pixel_data) + y * data.stride)[x] & 0xFFFFFFu;
+}
+bool is_grey(std::uint32_t rgb) { return (rgb >> 16) == (rgb & 0xFFu) && ((rgb >> 8) & 0xFFu) == (rgb & 0xFFu); }
+
+// Two coloured squares and the sprite of the studio frame, with one effect from 0 to 4 s.
+BLImage with_effect(const char* effect, const Json& params, std::int64_t frame, const char* target = nullptr) {
+    Documents documents = board("diagram.box", {{"label", "A"}}, Json::array());
+    const auto square = [](const char* id, const char* color, int x) {
+        return Json{{"id", id}, {"type", "shape"}, {"shape", "rect"}, {"size", {200, 200}}, {"fill", color}, {"stages", Json::array({"studio"})}, {"layer", "characters_back"}, {"transform", {{"position", {x, 300}}}}};
+    };
+    documents.project["objects"] = Json::array({square("yellow", "#EDB93A", 400), square("red", "#D0453F", 1500)});
+    Json clip = {{"id", "e"}, {"type", "effect"}, {"effect", effect}, {"start_ms", 0}, {"duration_ms", 4000}, {"params", params}};
+    if (target) clip["target"] = target;
+    documents.timeline["clips"] = Json::array({clip});
+    return renderer_for(documents.project, documents.timeline).render(frame, 960, 540);
+}
+
+}  // namespace
+
+TEST_CASE("a grey world keeps the chosen hues") {
+    const std::vector<Color> keep = {parse_color("#EDB93A")};
+    CHECK(grey(parse_color("#EDB93A"), keep, 12.0, 1.0) == parse_color("#EDB93A"));
+    CHECK(grey(parse_color("#776020"), keep, 12.0, 1.0) == parse_color("#776020"));  // Darker, but as yellow.
+    CHECK(is_grey(grey(parse_color("#D0453F"), keep, 12.0, 1.0).argb & 0xFFFFFFu));
+    CHECK(grey(parse_color("#D0453F"), keep, 12.0, 0.0) == parse_color("#D0453F"));
+    CHECK((grey(parse_color("#D0453F80"), {}, 0.0, 1.0).argb >> 24) == (parse_color("#D0453F80").argb >> 24));
+
+    const Json only_yellow = {{"keep", Json::array({"#EDB93A"})}};
+    const BLImage middle = with_effect("grey_world", only_yellow, 60);
+    CHECK(pixel(middle, 200, 150) == 0xEDB93Au);
+    CHECK(is_grey(pixel(middle, 750, 150)));
+    CHECK(pixel(with_effect("grey_world", only_yellow, 150), 750, 150) == 0xD0453Fu);  // It is over.
+    const BLImage target = with_effect("grey_world", Json::object(), 60, "red");
+    CHECK(pixel(target, 750, 150) == 0xD0453Fu);
+    CHECK(is_grey(pixel(target, 200, 150)));
+}
+
+TEST_CASE("a magnifier shows its target larger, also elsewhere") {
+    const BLImage plain = with_effect("vignette", {{"strength", 0}}, 60);
+    REQUIRE(pixel(plain, 480, 400) != 0xEDB93Au);
+    const BLImage glass = with_effect("magnifier", {{"position", {960, 800}}, {"radius", 150}, {"zoom", 3}}, 60, "yellow");
+    CHECK(pixel(glass, 480, 400) == 0xEDB93Au);
+    CHECK(pixel(glass, 480 + 65, 400) == 0xEDB93Au);  // The square is 300 pixels wide in there and fills it.
+    CHECK(pixel(glass, 480 + 90, 400) == pixel(plain, 480 + 90, 400));
+}
+
+TEST_CASE("speed lines leave the middle free") {
+    const BLImage plain = with_effect("vignette", {{"strength", 0}}, 60);
+    const BLImage lines = with_effect("speed_lines", {{"radius", 500}}, 60);
+    CHECK(frame_hash(plain) != frame_hash(lines));
+    for (int x = 280; x < 680; x += 7) CHECK(pixel(lines, x, 270) == pixel(plain, x, 270));
+}
+
+TEST_CASE("a clock only runs forward") {
+    const auto hour_at = [](const char* from, const char* to, std::int64_t ms) {
+        return picture(renderer_for(board("ui.clock", {{"time", from}, {"style", "digital"}}, Json::array({action("a", "run_to", 0, {{"time", to}})})).project,
+                                    board("ui.clock", {{"time", from}, {"style", "digital"}}, Json::array({action("a", "run_to", 0, {{"time", to}})})).timeline), ms);
+    };
+    CHECK(hour_at("09:00", "17:30", 900) == hour_at("08:00", "17:30", 900));
+    CHECK(hour_at("23:00", "01:00", 900) == hour_at("00:30", "01:00", 900));
+    CHECK(codes("ui.clock", {{"time", "25:00"}}, Json::array()) == kParams);
+    CHECK(codes("ui.meter", {{"label", "Memory"}, {"value", 120}}, Json::array()) == kParams);
+}
+
+TEST_CASE("a vertical project uses the vertical layout of the same places") {
+    Documents documents = board("diagram.box", {{"label", "A"}}, Json::array());
+    documents.project["canvas"]["width"] = 1080;
+    documents.project["canvas"]["height"] = 1920;
+    documents.project["objects"][0]["transform"] = {{"mark", "center"}};
+    const auto project = compiled(documents);
+    const Stage& stage = project->stages[0];
+    CHECK(stage.bounds.height > stage.bounds.width);
+    CHECK(stage.point_of(stage.find("it").value(), "", 0) == Vec2{540, 960});
+    CHECK(camera(*project, 0).zoom == 1.0);
+
+    documents.project["canvas"]["height"] = 1080;
+    Diagnostics diagnostics;
+    CHECK(codes(documents, diagnostics) == std::set<std::string>{"E_VALUE_RANGE"});
+}
+
+TEST_CASE("both layouts of a place use the same names") {
+    for (const auto& [id, wide] : library().environments()) {
+        INFO(id);
+        REQUIRE(library().environments(true).contains(id));
+        const Json& tall = library().environments(true).at(id);
+        for (const auto& [list, key] : {std::pair{"layers", "id"}, std::pair{"marks", "id"}, std::pair{"objects", "id"}, std::pair{"framings", "preset"}}) {
+            std::set<std::string> a;
+            std::set<std::string> b;
+            for (const Json& each : wide[list]) a.insert(each[key].get<std::string>());
+            for (const Json& each : tall[list]) b.insert(each[key].get<std::string>());
+            CHECK(a == b);
+        }
+    }
+}
+
+TEST_CASE("a grey world takes the colour out of images too") {
+    const fs::path folder = kRoot / "examples/sprite_movement";
+    const Json project = read_json(folder / "project.json");
+    Json timeline = read_json(folder / "timeline/timeline.json");
+    const auto colours = [&] {
+        const BLImage image = renderer_for(project, timeline, folder).render(68, 960, 540);
+        int out = 0;
+        for (int y = 0; y < 540; ++y)
+            for (int x = 0; x < 960; ++x) out += !is_grey(pixel(image, x, y));
+        return out;
+    };
+    CHECK(colours() > 10000);
+    Json clips = Json::array();
+    for (const Json& clip : timeline["clips"])
+        if (clip["type"] != "effect") clips.push_back(clip);
+    clips.push_back({{"id", "grey"}, {"type", "effect"}, {"effect", "grey_world"}, {"start_ms", 0}, {"duration_ms", 5000}});
+    timeline["clips"] = clips;
+    CHECK(colours() == 0);
 }
