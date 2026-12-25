@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using AnimationEngine.Dashboard.Publishing;
 using AnimationEngine.Dashboard.Shell;
 using Microsoft.Extensions.FileProviders;
 
@@ -16,6 +17,7 @@ builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning).AddFilter("M
 builder.Services.AddSingleton(home);
 builder.Services.AddRazorPages();
 // Every part of the dashboard adds its services here ...
+builder.Services.AddPublishing();
 
 var app = builder.Build();
 app.UseLocalOnly(home.Port);
@@ -24,6 +26,7 @@ app.UseStaticFiles(new StaticFileOptions { RequestPath = "/fonts", FileProvider 
 app.MapRazorPages();
 app.MapGet("/", () => Results.Redirect(Navigation.Items[0].Path));
 // ... and its routes here.
+app.MapPublishing();
 
 try
 {

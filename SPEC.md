@@ -669,6 +669,10 @@ Pages: Overview, Job (pipeline, chunks, preview player, files, logs), New video,
 
 Every preview is kept under a numbered name, so the player can compare two versions. "Open project folder" is a request to the orchestrator, which opens only that job's own folder. Raw model reasoning is not shown or stored.
 
+### 14.1 Publishing
+
+The Publish page sends a finished video to YouTube, Instagram and TikTok. DuckMan asked for it on 25 December 2026. It is the one part of the dashboard that calls services on the internet, and it does so only when someone connects an account or presses a button. Each site has its own result, and no site gets a second copy by itself. Keys are encrypted by Windows and never reach a page. See `documentation/publishing.md`.
+
 ## 15. Repository and documentation
 
 The layout follows section 14 of the blueprint, with these details:

@@ -13,4 +13,6 @@ __pycache__/
 /config.json
 /dashboard/bin/
 /dashboard/obj/
+/tests/dashboard/bin/
+/tests/dashboard/obj/
 /dashboard/app/
