@@ -6,6 +6,9 @@
 
 #ifdef _WIN32
 #include <windows.h>
+
+#include <chrono>
+#include <thread>
 #endif
 
 namespace ae {
@@ -51,6 +54,13 @@ bool write_file_atomic(const fs::path& path, std::span<const std::byte> bytes) {
         }
     }
     fs::rename(temporary, path, error);
+#ifdef _WIN32
+    // Windows refuses while another program has the old file open, which is usually over in a moment.
+    for (int wait_ms = 5; error && wait_ms <= 80; wait_ms *= 2) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(wait_ms));
+        fs::rename(temporary, path, error);
+    }
+#endif
     if (error) {
         std::error_code ignored;
         fs::remove(temporary, ignored);

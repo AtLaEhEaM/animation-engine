@@ -278,6 +278,12 @@ def test_pace(folder):
     assert pace.plan([2040] * 17)[0], "a speech that is a little short gets longer breaths"
 
 
+def test_frame_rate(folder):
+    from orchestrator.pipeline.qa import steady
+    assert steady({"r_frame_rate": "30/1", "avg_frame_rate": "30/1"}) and steady({"r_frame_rate": "30/1", "avg_frame_rate": "4377600/145919"})
+    assert not any(steady({"r_frame_rate": r, "avg_frame_rate": a}) for r, a in (("30000/1001", "30000/1001"), ("30/1", "1424/50"), ("60/1", "30/1"), ("30/1", "0/0"))) and not steady({})
+
+
 def test_documents(folder):
     write_json(folder / "a.json", {"b": 1})
     assert digest(folder / "a.json", {"x": 1, "y": 2}) == digest(folder / "a.json", {"y": 2, "x": 1}) != digest({"x": 1})

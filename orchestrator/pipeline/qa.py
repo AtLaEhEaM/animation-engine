@@ -15,6 +15,12 @@ def probe(ffprobe, video):
     return json.loads(out.stdout)
 
 
+def steady(picture):
+    """30 frames a second all the way. The average may be a hair off, because joining chunks rounds their lengths: 4377600/145919 is 0.3 ms in 47.5 s."""
+    frames, _, seconds = picture.get("avg_frame_rate", "").partition("/")
+    return picture.get("r_frame_rate") == "30/1" and abs(int(frames or 0) / (int(seconds or 0) or 1) - 30) < 0.003
+
+
 def black_parts(ffmpeg, video):
     """Start and end of black pictures, in ms."""
     out = subprocess.run([ffmpeg, "-hide_banner", "-nostats", "-i", str(video), "-an", "-vf", "scale=320:-2,blackdetect=d=0.03:pic_th=0.99:pix_th=0.02", "-f", "null", "-"], capture_output=True, timeout=600)
@@ -48,7 +54,7 @@ def inspect(video, result, warnings, project, timeline, resolved, script, review
     streams = {s["codec_type"]: s for s in found["streams"]}
     picture = streams.get("video", {})
     checks.add("picture_size", "technical", (picture.get("width"), picture.get("height")) == (width, height), f"{picture.get('width')}x{picture.get('height')}", f"{width}x{height}")
-    checks.add("frame_rate", "technical", picture.get("avg_frame_rate") == "30/1", picture.get("avg_frame_rate"), "30/1")
+    checks.add("frame_rate", "technical", steady(picture), f"{picture.get('r_frame_rate')}, {picture.get('avg_frame_rate')} on average", "30/1")
     checks.add("streams", "technical", (picture.get("codec_name"), streams.get("audio", {}).get("codec_name")) == ("h264", "aac"), ", ".join(s.get("codec_name", "?") for s in found["streams"]), "h264, aac")
     length = round(float(found["format"]["duration"]) * 1000)
     checks.add("duration", "technical", 40000 <= length <= 60050, length, "40000 to 60000 ms")

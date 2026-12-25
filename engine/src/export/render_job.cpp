@@ -92,7 +92,7 @@ private:
         value_["updated_at"] = utc_timestamp();
         written_ = Clock::now();
         const std::string text = value_.dump(2) + "\n";
-        // On Windows this fails while another program reads the file. The next update makes up for it.
+        // If this fails, because another program holds the file, the next update makes up for it.
         write_file_atomic(folder() / "status.json", std::as_bytes(std::span(text)));
     }
     void log() {
@@ -558,12 +558,22 @@ RenderReport render_video(const Renderer& renderer, const ValidProject& valid, c
     return Job(renderer, valid, library, request, diagnostics).run();
 }
 
+/// The status of a render. A render that is just starting has none yet, and on Windows it cannot be opened in the moment it is replaced, so this waits a little.
+static std::optional<std::vector<std::byte>> read_status(const fs::path& folder) {
+    std::error_code error;
+    for (int wait_ms = 5;; wait_ms *= 2) {
+        if (auto bytes = read_file(folder / "status.json")) return bytes;
+        if (wait_ms > 80 || !fs::is_directory(folder, error)) return std::nullopt;
+        std::this_thread::sleep_for(std::chrono::milliseconds(wait_ms));
+    }
+}
+
 std::optional<RenderState> inspect_render(const fs::path& project, const std::string& render_id) {
     std::string id = render_id;
     if (id.empty())
         if (const auto all = list_renders(project); !all.empty()) id = all.back();
     if (!is_render_id(id)) return std::nullopt;
-    const auto bytes = read_file(renders_folder(project) / id / "status.json");
+    const auto bytes = read_status(renders_folder(project) / id);
     if (!bytes) return std::nullopt;
     RenderState out{Json::parse(as_text(*bytes), nullptr, false), false};
     if (!out.status.is_object()) return std::nullopt;
