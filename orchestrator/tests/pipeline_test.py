@@ -72,9 +72,10 @@ def test_corrections(animator, folder):
     answers["script reviewer"].insert(0, unhappy)
     # The first draft is far too short.
     short = copy.deepcopy(answers["scriptwriter"][0])
-    short["lines"] = short["lines"][:12]
-    for line in short["lines"]:
-        line["text"] = "Too short."
+    short["exchanges"] = short["exchanges"][:6]
+    for turn in short["exchanges"]:
+        for line in [turn["balthazar"], *turn["octopus"]]:
+            line["text"] = "Too short."
     answers["scriptwriter"].insert(0, short)
     # A picture uses a cell that does not exist.
     kind = next(iter(k for k in answers["illustrator"] if k.startswith("memory.array") or k.startswith("diagram")))
@@ -84,7 +85,7 @@ def test_corrections(animator, folder):
         assert studio.attempts(id, "research") == ["failed", "completed"]
         assert studio.attempts(id, "script_review") == ["sent_back", "completed"] and studio.attempts(id, "script") == ["completed", "completed"]
         prompts = studio.asked("scriptwriter")
-        assert len(prompts) == 3 and "has only 24 words" in prompts[1] and "Say that the list is sorted." in prompts[2]
+        assert len(prompts) == 3 and "It has only" in prompts[1] and "Say that the list is sorted." in prompts[2]
         assert studio.store.job(id)["stages"][3]["status"] == "completed" and not problems(studio.store.job(id), "job")
         story = read_json(studio.folder(id) / "script/story_chunks.json")["chunks"]
         assert not problems(read_json(studio.folder(id) / "storyboard/storyboard.json"), "storyboard")
@@ -172,7 +173,7 @@ def test_kill_and_resume(animator, folder, until, moments):
     made = Studio(animator, folder, until=until)
     id = made.desk.submit("Binary search")["id"]
     for stage, frames in moments:
-        child = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), animator, "--work", str(folder), until])
+        child = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), animator, "--work", str(folder), until, stage])
         end = time.monotonic() + 600
         while True:
             assert child.poll() is None and time.monotonic() < end, f"{stage} never began"
@@ -223,9 +224,12 @@ def test_video(animator, folder):
 
 def main():
     animator = str(Path(sys.argv[1]).resolve())
-    if "--work" in sys.argv:
+    if "--work" in sys.argv:  # The process that gets killed. It lingers at the end of the stage, before the result is kept.
+        stage = next(s for s in EVERY_STAGE if s.id == sys.argv[5])
+        run = stage.run
+        stage.run = lambda ctx: (run(ctx), time.sleep(5))
         with Studio(animator, Path(sys.argv[3]), until=sys.argv[4]):
-            time.sleep(3600)
+            time.sleep(600)
     has_ffmpeg = bool(shutil.which("ffmpeg")) or any((ROOT / "tools/ffmpeg/bin").glob("ffmpeg*"))
     assert has_ffmpeg or not os.environ.get("AE_REQUIRE_FFMPEG"), "FFmpeg is missing"
     tests = {"corrections": test_corrections, "bad pictures": test_bad_pictures, "limits": test_limits, "approvals": test_approvals,

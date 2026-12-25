@@ -33,7 +33,7 @@ def clean(line):
 def script(ask, brief, sheet, cast, revision, previous=None, changes=()):
     """`cast` has the expressions and moods of each character from the manifest. `changes` are what must be better than in `previous`."""
     def line(speaker):
-        fields = {"speaker": {"const": speaker}, "annotation": text(60), "expression": one_of(cast[speaker]["expressions"])}
+        fields = {"annotation": text(60), "expression": one_of(cast[speaker]["expressions"])}
         if cast[speaker]["moods"]:
             fields["mood"] = one_of(cast[speaker]["moods"])
         return obj(**fields, actions=many(one_of(a for a in ACTIONS[speaker] if a in cast[speaker]["actions"]), 0, 1), text=text(110, 3))
@@ -52,10 +52,10 @@ This is the tone, from another video:
 {EXAMPLE}
 
 Rules:
-- 15 to 18 lines, 105 to 130 spoken words in all. Most lines have 4 to 10 words, none more than 14.
-- The first line is a shocking or funny problem that Balthazar has right now. No greeting, no introduction, no title.
-- Balthazar speaks at least 5 lines, spread over the whole video. He asks, misunderstands and jokes. Octavius explains.
-- Explain one idea with one concrete example, step by step, in a way that can be drawn. Present tense. Short sentences.
+- The dialogue is 6 exchanges. In each, Balthazar says one line and Octavius answers with one, two or three. That makes 15 to 18 lines and 105 to 130 spoken words in all. Most lines have 5 to 10 words, none more than 14.
+- The first line is a shocking or funny problem that Balthazar has right now, in his own words. No greeting, no introduction, no title.
+- Balthazar asks what the viewer would ask, misunderstands and jokes. He never explains. Octavius answers exactly what he said.
+- Explain one idea with one concrete example, step by step, in a way that can be drawn. Say the actual names and numbers at every step, and calculate them correctly. Present tense. Short sentences.
 - Say what goes wrong, why, and how to do it right.
 - Dry humour. One running joke, which comes back in the last lines.
 - The last line is by the octopus: a complete sentence that a viewer remembers, with the main idea in it.
@@ -71,10 +71,11 @@ You wrote this version:
 It has {previous['word_count']} words. It must change:
 {bullets(changes)}
 Keep what is good, and write the whole dialogue again with these changes."""
-    schema = obj(title=text(60), lines=many({"anyOf": [line("balthazar"), line("octopus")]}, 12, 20))
+    schema = obj(title=text(60), exchanges=many(obj(balthazar=line("balthazar"), octopus=many(line("octopus"), 1, 3)), 5, 7))
     answer = ask("scriptwriter", prompt, schema, f"You write short, funny and exact dialogue. {'You improve your own drafts.' if previous else ''}".strip())
     lines = []
-    for number, each in enumerate((each for each in answer["lines"] if clean(each["text"])), 1):
+    spoken = [{"speaker": speaker, **each} for turn in answer["exchanges"] for speaker, said in (("balthazar", [turn["balthazar"]]), ("octopus", turn["octopus"])) for each in said]
+    for number, each in enumerate((each for each in spoken if clean(each["text"])), 1):
         lines.append({"id": f"line_{number:02}", **each, "text": clean(each["text"])})
     return {"schema_version": "1.0", "kind": "script", "revision": revision, "title": clean(answer["title"]) or brief["topic"], "central_idea": sheet["central_idea"], "word_count": count_words(lines), "lines": lines}
 
@@ -93,11 +94,6 @@ def faults(document):
     for line in lines:
         if len(line["text"].split()) > 18:
             out.append(f"{line['id']} has {len(line['text'].split())} words. Split it or shorten it to at most 12.")
-    speakers = [line["speaker"] for line in lines]
-    if speakers.count("balthazar") < 3:
-        out.append("Balthazar speaks too little. Give him at least 5 lines.")
-    if speakers.count("octopus") < 4:
-        out.append("The octopus explains too little.")
     seen = set()
     for line in lines:
         key = re.sub(r"\W", "", line["text"].lower())

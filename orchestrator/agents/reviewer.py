@@ -4,7 +4,7 @@ from .researcher import as_text
 from .writer import LEAST, MOST, as_script
 
 JUDGED = {
-    "accuracy": "nothing in it is false or contradicts the facts, also not as a simplification that misleads",
+    "accuracy": "nothing in it is false or contradicts the facts, also not as a simplification that misleads. Calculate every step of the example again and compare each number and name; one wrong number means that it did not pass",
     "completeness": "a beginner knows the central idea afterwards, and the video has an end",
     "clarity": "every step follows from the one before, and new words are explained",
     "opening": "the first line makes people want to know more",
