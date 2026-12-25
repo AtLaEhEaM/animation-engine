@@ -22,7 +22,7 @@ $("brief").onsubmit = async event => {
     $("send").disabled = true;
     try {
         const job = await ask("/jobs", {
-            topic: $("topic").value, details: $("details").value.split("\n").map(line => line.trim()).filter(Boolean), audience: $("audience").value.trim() || null,
+            topic: $("topic").value, details: $("details").value.split("\n").map(line => line.trim()).filter(Boolean), notes: $("notes").value.trim() || null, audience: $("audience").value.trim() || null,
             format: document.querySelector("[name=format]:checked").value, priority: $("urgent").checked ? 1 : 0,
             approvals_required: [...document.querySelectorAll("#approvals input:checked")].map(box => box.value),
         });

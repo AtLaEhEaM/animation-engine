@@ -15,7 +15,7 @@ From the source instead, build the engine as the [README](../README.md) says and
 
 ## Make a video
 
-1. **New video**: type what it should explain. Everything else is optional. Choose vertical for Shorts, Reels and TikTok.
+1. **New video**: type what it should explain. Paste facts under **Notes** if it should use yours. Everything else is optional. Choose vertical for Shorts, Reels and TikTok.
 2. Its page shows each step as it happens. Where you asked for it, it stops and asks you. With "No", say what should be different.
 3. When it is finished, press play. **Publish** takes it to the Publish page.
 

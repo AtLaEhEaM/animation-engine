@@ -7,6 +7,9 @@ from .researcher import as_text
 ACTIONS = {"balthazar": ["gesture", "shrug", "think", "point", "check_watch", "react", "jump", "look_at"], "octopus": ["explain", "point", "think", "react", "jump", "wave", "look_at"]}
 LEAST, MOST = 100, 160  # Words. ASKED is what the writer is told, a little less, because models overshoot; the length of the recording decides.
 ASKED = "110 to 150"
+# Signs that are said. A minus stands between numbers or single letters; any other dash is a pause.
+SPOKEN = ((r"\s*\u00d7\s*|(?<=[\w)])\*(?=[\w(])|(?<=[\w)]) \* (?=[\w(])", "times"), (r"\s*==?\s*", "equals"), (r"(?<=[\w)])\s*\+\s*(?=[\w(])", "plus"),
+          (r"(?<=\d) [-\u2212\u2013] (?=\d)|(?<=\b[a-z])\s?[-\u2212\u2013]\s?(?=\d)|(?<=\b[A-Za-z]) [-\u2212\u2013] (?=[A-Za-z]\b)", "minus"))
 EXAMPLE = """BALTHAZAR (exhausted, checking his watch): My computer just died. Again.
 OCTOPUS (purple, smug): You killed it. With one word.
 BALTHAZAR (confused, both hands up): New? I only asked for an int!
@@ -26,6 +29,8 @@ def count_words(lines):
 
 def clean(line):
     """What the voice cannot say goes, and spaces around dashes do not make words."""
+    for sign, word in SPOKEN:
+        line = re.sub(sign, f" {word} ", line)
     line = re.sub(r"[*_`#\[\]{}<>|~]|\([^)]*\)", "", line).replace("\u2019", "'").replace("\u2018", "'").replace("\u201c", '"').replace("\u201d", '"')
     line = re.sub(r"\s*(?:\u2014|\u2013| - )\s*", ", ", line).replace("\u2026", "...")
     return " ".join(word for word in line.split() if re.search(r"[A-Za-z0-9]", word))
@@ -61,7 +66,7 @@ Rules:
 - Dry humour. One running joke, which comes back in the last lines.
 - The last line is by the octopus: a complete sentence that a viewer remembers, with the main idea in it.
 - Write everything as it is spoken: "O of one", not "O(1)". No symbols, no code, no stage directions in the text.
-- annotation: the feeling and the movement in a few words, for example "rushed, confused, pacing".
+- annotation: the feeling and the movement in a few words, for example "whispering, leaning in". A different one in every line.
 - mood of the octopus: red for warning or anger, yellow for excitement, purple for explaining, green for calm and approval."""
     if previous:
         prompt += f"""
@@ -76,7 +81,14 @@ Keep what is good, and write the whole dialogue again with these changes."""
     answer = ask("scriptwriter", prompt, schema, f"You write short, funny and exact dialogue. {'You improve your own drafts.' if previous else ''}".strip())
     lines = []
     spoken = [{"speaker": speaker, **each} for turn in answer["exchanges"] for speaker, said in (("balthazar", [turn["balthazar"]]), ("octopus", turn["octopus"])) for each in said]
-    for number, each in enumerate((each for each in spoken if clean(each["text"])), 1):
+    seen = set()
+    fresh = []
+    for each in spoken:  # Small models sometimes get caught in a loop and say the same again.
+        key = re.sub(r"\W", "", clean(each["text"]).lower())
+        if key and key not in seen:
+            fresh.append(each)
+        seen.add(key)
+    for number, each in enumerate(fresh, 1):
         lines.append({"id": f"line_{number:02}", **each, "text": clean(each["text"])})
     return {"schema_version": "1.0", "kind": "script", "revision": revision, "title": clean(answer["title"]) or brief["topic"], "central_idea": sheet["central_idea"], "word_count": count_words(lines), "lines": lines}
 

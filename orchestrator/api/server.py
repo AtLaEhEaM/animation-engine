@@ -39,6 +39,7 @@ class Closed(BaseModel):
 class NewJob(Closed):
     topic: str
     details: list[str] = []
+    notes: str | None = None
     audience: str | None = None
     format: str = "wide"
     target_duration_ms: int = 50000
@@ -121,7 +122,7 @@ def make_app(desk, worker, config_path=HOME / "config.json"):
 
     @app.post("/api/v1/jobs", name="jobs.submit")
     def submit(request: Request, body: NewJob):
-        job = desk.submit(body.topic, body.details, body.audience, body.format, body.target_duration_ms, body.approvals_required, body.priority)
+        job = desk.submit(body.topic, body.details, body.audience, body.format, body.target_duration_ms, body.approvals_required, body.priority, body.notes)
         return envelope(request, job, job["id"], status=201)
 
     @app.get("/api/v1/jobs", name="jobs.list")

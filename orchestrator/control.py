@@ -34,9 +34,9 @@ class Desk:
     def record(self, id):
         return Record(self.config.jobs / id)
 
-    def submit(self, topic, details=(), audience=None, format="wide", duration_ms=50000, approvals=None, priority=0):
+    def submit(self, topic, details=(), audience=None, format="wide", duration_ms=50000, approvals=None, priority=0, notes=None):
         """Puts a new video in the queue and returns its job."""
-        brief = {"topic": " ".join(str(topic).split()), "details": list(details), "target_duration_ms": duration_ms, "format": format, **({"audience": audience} if audience else {})}
+        brief = {"topic": " ".join(str(topic).split()), "details": list(details), "target_duration_ms": duration_ms, "format": format, **({"audience": audience} if audience else {}), **({"notes": notes.strip()} if notes and notes.strip() else {})}
         approvals = self.config["approvals"] or [] if approvals is None else list(approvals)
         shape = schema("job")["properties"]
         wrong = problems(brief, {**shape["brief"]}) + problems(approvals, shape["approvals_required"]) + ([] if len(brief["topic"]) <= 300 else ["topic: at most 300 letters. Put the rest into details."])

@@ -7,6 +7,7 @@ import copy, json, re
 
 from ..documents import slug
 from . import many, obj, one_of, text
+from .mend import mend
 from .researcher import as_text
 from .reviewer import WORDS_PER_SECOND
 
@@ -178,6 +179,8 @@ Rules:
         prompt += "\n\nYour last answer could not be used:\n" + "\n".join(f"- {m}" for m in mistakes) + "\nAvoid these mistakes."
     beat = lambda a: obj(action={"const": a["name"]}, line=one_of(line["id"] for line in lines), word=text(24), params=simple(a["params_schema"]) if a["params_schema"].get("properties") else obj())
     fields = {} if running else {"props": simple(component["props_schema"])}
+    if component["id"] == "diagram.table":  # One row compares nothing.
+        fields.get("props", {}).get("properties", {}).get("rows", {})["minItems"] = 2
     fields["beats"] = many({"anyOf": [beat(a) for a in actions]}, 1, 6)
     answer = tidy(component["id"], ask("illustrator", prompt, obj(**fields), "You fill in exact data for technical diagrams. You never invent actions or parameters."))
     by_id, beats, last = {line["id"]: line for line in lines}, [], (0, -1)
@@ -192,7 +195,7 @@ Rules:
             out["params"] = each["params"]
         beats.append(out)
     props = copy.deepcopy(running["props"]) if running else answer["props"]
-    return {"id": running["id"] if running else "v_" + chunk["id"], "component": component["id"], "surface": "main_monitor#screen", "props": props, "beats": beats}
+    return mend({"id": running["id"] if running else "v_" + chunk["id"], "component": component["id"], "surface": "main_monitor#screen", "props": props, "beats": beats}, running)
 
 
 def big_words(chunk, lines, terms):
@@ -205,6 +208,7 @@ def big_words(chunk, lines, terms):
             choice.append((line["id"], key, clean_word(words[key]).upper()))
     different = list({word: (line, at, word) for line, at, word in reversed(choice)}.values())[::-1] or [(lines[0]["id"], 0, clean_word(lines[0]["text"].split()[0]).upper()[:14])]
     picked = different[:1] + different[-1:] if len(different) > 1 else different
+    picked[0] = (lines[0]["id"], 0, picked[0][2])  # The first is there from the start, so that the picture is never empty.
     return {"id": "v_" + chunk["id"], "component": "text", "surface": "main_monitor#screen", "props": {"lines": [{"text": word, "color": color} for (_, _, word), color in zip(picked, ("white", "yellow"))]},
             "beats": [{"at": {"ref": line, "edge": "start", "word": at}, "action": "pop", "params": {"line": i}} for i, (line, at, _) in enumerate(picked, 1)]}
 

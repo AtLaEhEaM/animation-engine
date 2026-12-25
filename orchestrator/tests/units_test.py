@@ -4,6 +4,7 @@ Usage: python units_test.py
 """
 import base64, copy, io, json, os, subprocess, sys, tempfile, time, wave
 from pathlib import Path
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path[0] = str(ROOT)
@@ -15,11 +16,11 @@ except ImportError as error:
     sys.exit(0)
 
 from orchestrator import config, control
-from orchestrator.agents import illustrator, obj, researcher, reviewer, text, writer
+from orchestrator.agents import illustrator, mend, obj, researcher, reviewer, text, writer
 from orchestrator.api import server, studio
 from orchestrator.assets import Library
 from orchestrator.documents import digest, file_digest, problems, read_json, slug, write_json
-from orchestrator.pipeline import pace
+from orchestrator.pipeline import pace, stages
 from orchestrator.pipeline.runner import Record
 from orchestrator.providers import ProviderError, images, llm, local_model, research, tts
 
@@ -253,6 +254,37 @@ def test_research(folder):
     assert not found and "could not be read" in trouble[0]
 
 
+def test_notes_of_a_video(folder):
+    desk = control.Desk(settings(folder))
+    refuses(control.Refused, lambda: desk.submit("Stacks", notes="x" * 6001))
+    assert "notes" not in desk.submit("Stacks", notes="  ")["brief"]
+    given, read = desk.submit("Stacks", notes=" A stack grows down. ")["brief"], []
+    others = [{"title": t, "location": t, "text": t} for t in ("a", "b")]
+    ctx = SimpleNamespace(brief=given, job=folder, out=folder, warn=read.append, log=lambda text, data: read.append(data["documents"]), llm=SimpleNamespace(name="fake"),
+                          research=SimpleNamespace(documents=lambda topic: (others, [])), ask=lambda role, prompt, *rest: read.append(prompt) or json.loads(json.dumps(ANSWERS).replace("model_knowledge", "source_1"))["researcher"][0])
+    (folder / "brief").mkdir()
+    stages.topic(ctx)
+    stages.research(ctx)
+    assert read[0] == ["brief/brief.json", "a"] and "A stack grows down." in read[1]
+
+
+def test_mending(folder):
+    """What Qwen3 8B answered in the first real runs."""
+    def fixed(component, props, *beats):
+        return mend.mend({"id": "v", "component": component, "props": props, "beats": [{"action": action, "params": params} for action, params in beats]})
+
+    frames = [{"id": f"factorial_{n}", "label": f"factorial({n})", "variables": [{"id": "n", "type": "int", "value": n}]} for n in (5, 4, 3)]
+    found = fixed("memory.stack_heap", {"stack_frames": frames}, ("highlight", {"id": "factorial_5"}), ("push_frame", {"id": "factorial_4"}), ("add_variable", {"frame": "factorial_4", "id": "n", "value": 4}), ("push_frame", {"id": "factorial_3"}),
+                  ("add_variable", {"frame": "factorial_3", "id": "n", "value": 3}), ("highlight", {"id": "n"}))
+    assert [f["id"] for f in found["props"]["stack_frames"]] == ["factorial_5"] and found["props"]["stack_frames"][0]["variables"][0]["id"] == "n"
+    assert [b["params"]["id"] for b in found["beats"]] == ["factorial_5", "factorial_4", "n_2", "factorial_3", "n_3", "n_3"] and found["beats"][2]["params"]["label"] == "n"
+    assert "categories" not in fixed("diagram.chart", {"kind": "line", "series": [{"name": "a", "values": [5, 4, 3]}], "axes": {"categories": [""], "x_label": "Step"}}, ("draw", {}))["props"]["axes"]
+    found = fixed("diagram.table", {"columns": ["a", "b"], "rows": [["1"], ["2", "3"]]}, ("reveal_row", {"row": 2}), ("reveal_row", {"row": 3}))
+    assert found["props"]["rows"] == [["1", ""], ["2", "3"]] and [b["params"]["row"] for b in found["beats"]] == [1, 2]
+    found = fixed("diagram.math", {"latex": r"\begin{aligned} 5! &= 5 \times 4! \\ &= 120 \end{aligned}"}, ("reveal", {}), ("reveal", {}))
+    assert found["props"]["latex"] == r"5! = 5 \times 4! = 120" and len(found["beats"]) == 1, found
+
+
 def test_words(folder):
     model = llm.FakeLlm(json.loads(json.dumps(ANSWERS).replace("model_knowledge", "source_1")))
     ask = lambda role, prompt, shape, system="": model.generate_json(role, prompt, shape, system)
@@ -263,6 +295,8 @@ def test_words(folder):
     said = writer.script(ask, brief, sheet, cast, 1)
     assert not problems(said, "script") and not writer.faults(said) and "Mention phone books." in model.asked[-1][1]
     assert writer.clean("Use *new* \u2014 it\u2019s O(1)!") == "Use new, it's O!"
+    said_as = {"5 \u00d7 4 = 20": "5 times 4 equals 20", "n-1 or n * m": "n minus 1 or n times m", "C++ and level-3, 10-20": "C++ and level-3, 10-20", "**so** x + 1 == 2": "so x plus 1 equals 2", "a - no": "a, no"}
+    assert [writer.clean(line) for line in said_as] == list(said_as.values())
     long = copy.deepcopy(said)
     long["lines"][3]["text"] = "word " * 25
     assert "line_04" in " ".join(writer.faults(long))
