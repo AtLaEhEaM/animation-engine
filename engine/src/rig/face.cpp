@@ -98,14 +98,15 @@ std::vector<Vec2> between(std::vector<Vec2> top, const std::vector<Vec2>& bottom
 }
 
 void draw_eye(const FaceLayout& layout, const FacePose& pose, Vec2 look, double side, const Affine& at, std::vector<PlacedShape>& out) {
-    const double stretch = std::max(pose.eye_open, 1.0);
+    const double eye_open = side > 0.0 ? pose.right_open.value_or(pose.eye_open) : pose.eye_open;
+    const double stretch = std::max(eye_open, 1.0);
     const double w = layout.eye_size.x / 2.0 * pose.eye.size;
     const double h = layout.eye_size.y / 2.0 * pose.eye.size * lerp(1.0, stretch, 0.4);
-    const double open = std::clamp(pose.eye_open, 0.0, 1.0);
+    const double open = std::clamp(eye_open, 0.0, 1.0);
     const double upper = 1.0 - (1.0 - pose.eye.upper) * open;
     const double lower = pose.eye.lower * open;
 
-    out.push_back({oval(2.0 * w, 2.0 * h, Color{0xFFFFFFFFu}), at});
+    out.push_back({oval(2.0 * w, 2.0 * h, layout.white), at});
     const double pupil = layout.pupil * (2.0 - pose.eye.size);
     const Vec2 centre{look.x * (w - pupil * 0.62), look.y * (h - pupil * 0.62)};
     out.push_back({oval(2.0 * pupil, 2.0 * pupil, layout.iris), at * place(centre, 0.0)});
@@ -130,7 +131,14 @@ void draw_eye(const FaceLayout& layout, const FacePose& pose, Vec2 look, double 
     };
     if (upper > 0.001 || pose.eye.tilt != 0.0) out.push_back({filled(between(along(-lid_w, lid_w, [&](double x) { return -rim(x); }), along(-lid_w, lid_w, upper_edge)), layout.skin), at});
     if (lower > 0.001) out.push_back({filled(between(along(-lid_w, lid_w, lower_edge), along(-lid_w, lid_w, rim)), layout.skin), at});
-    out.push_back({stroked(along(-lid_w, lid_w, upper_edge), layout.line, 3.2), at});
+    out.push_back({stroked(along(-lid_w, lid_w, upper_edge), layout.line, std::max(3.2, layout.outline)), at});
+    if (layout.outline > 0.0) {
+        ShapeData edge = oval(2.0 * lid_w, 2.0 * lid_h, layout.line);
+        edge.stroke = edge.fill;
+        edge.fill.reset();
+        edge.stroke_width = layout.outline;
+        out.push_back({std::move(edge), at});
+    }
 
     const double raise = pose.brow * (pose.brow > 0.0 ? 11.0 : 7.0) + (side > 0.0 ? 9.0 : -4.0) * pose.eye.uneven;
     const double slope = pose.eye.tilt * 0.9 - (pose.brow < 0.0 ? pose.brow * 0.12 : 0.0);
@@ -151,7 +159,7 @@ void draw_mouth(const FaceLayout& layout, const MouthShape& mouth, const Affine&
     const auto top = [&](double x) { return middle(x) - 0.35 * h * half_open(x); };
     const auto bottom = [&](double x) { return middle(x) + 0.65 * h * half_open(x); };
     if (h < 2.0) {
-        out.push_back({stroked(along(-w, w, middle), layout.line, 4.0), at});
+        out.push_back({stroked(along(-w, w, middle), layout.line, std::max(4.0, layout.outline)), at});
         return;
     }
     out.push_back({filled(between(along(-w, w, top), along(-w, w, bottom)), Color{0xFF5A1A26u}), at});
@@ -165,7 +173,28 @@ void draw_mouth(const FaceLayout& layout, const MouthShape& mouth, const Affine&
         out.push_back({filled(between(along(-w, w, top), along(-w, w, teeth)), Color{0xFFF7F4EEu}), at});
     }
     std::vector<Vec2> rim = between(along(-w, w, top), along(-w, w, bottom));
-    out.push_back({stroked(std::move(rim), layout.line, 3.0), at});
+    if (layout.outline > 0.0) rim.push_back(rim.front());
+    out.push_back({stroked(std::move(rim), layout.line, std::max(3.0, layout.outline)), at});
+}
+
+void draw_glass(const Eyeglass& glass, const FaceLayout& layout, double startled, const Affine& at, std::vector<PlacedShape>& out) {
+    const Vec2 centre{glass.drop.x * startled, glass.drop.y * startled};
+    const Vec2 from{centre.x + glass.radius * 0.8, centre.y + glass.radius * 0.6};
+    std::vector<Vec2> chain;
+    for (int i = 0; i <= kSteps; ++i) {
+        const double p = static_cast<double>(i) / kSteps;
+        const double sag = 4.0 * p * (1.0 - p) * 10.0;
+        chain.push_back({lerp(from.x, glass.chain.x, p) + sag, lerp(from.y, glass.chain.y, p) + sag});
+    }
+    out.push_back({stroked(chain, layout.line, 0.5 * glass.width + layout.outline), at});
+    out.push_back({stroked(std::move(chain), glass.color, 0.5 * glass.width), at});
+    for (const bool gold : {false, true}) {
+        ShapeData ring = oval(2.0 * glass.radius, 2.0 * glass.radius, layout.line);
+        ring.fill.reset();
+        ring.stroke = gold ? glass.color : layout.line;
+        ring.stroke_width = gold ? glass.width : glass.width + 2.0 * layout.outline;
+        out.push_back({std::move(ring), at * place(centre, 0.0)});
+    }
 }
 
 }  // namespace
@@ -178,7 +207,7 @@ MouthShape mix(const MouthShape& a, const MouthShape& b, double p) {
             lerp(a.teeth, b.teeth, p), lerp(a.tongue, b.tongue, p), lerp(a.skew, b.skew, p)};
 }
 FacePose mix(const FacePose& a, const FacePose& b, double p) {
-    return {mix(a.eye, b.eye, p), lerp(a.eye_open, b.eye_open, p), lerp(a.brow, b.brow, p), mix(a.mouth, b.mouth, p)};
+    return {mix(a.eye, b.eye, p), lerp(a.eye_open, b.eye_open, p), lerp(a.brow, b.brow, p), mix(a.mouth, b.mouth, p), std::nullopt, 0.0};
 }
 
 const std::vector<std::string>& eye_shape_names() {
@@ -193,8 +222,9 @@ const EyeShape& eye_shape(std::string_view name) { return find(eyes(), name); }
 const MouthShape& mouth_shape(std::string_view name) { return find(mouths(), name); }
 
 void draw_face(const FaceLayout& layout, const FacePose& pose, Vec2 look, double turn, const Affine& at, std::vector<PlacedShape>& out) {
-    const double shift = turn * layout.eye_size.x * 0.42;
+    const double shift = layout.shift(turn);
     for (const double side : {-1.0, 1.0}) draw_eye(layout, pose, look, side, at * place({layout.eye.x * side + shift, layout.eye.y}, 0.0), out);
+    if (layout.glass) draw_glass(*layout.glass, layout, pose.startled, at * place({layout.eye.x + shift, layout.eye.y}, 0.0), out);
     draw_mouth(layout, pose.mouth, at * place({layout.mouth.x + shift * 1.2, layout.mouth.y}, 0.0), out);
 }
 

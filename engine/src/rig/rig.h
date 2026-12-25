@@ -2,6 +2,7 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <optional>
@@ -11,6 +12,7 @@
 #include "compile/shape.h"
 #include "core/json_doc.h"
 #include "rig/face.h"
+#include "rig/ink.h"
 
 namespace ae {
 
@@ -20,9 +22,16 @@ struct RigPart {
     Vec2 position;    // Of the joint, in the parent's space.
     int z = 0;
     std::optional<ShapeData> art;
+    std::optional<ShapeData> hatch;  // Lines over the art, in the same place.
+    // For a limb that goes on from its parent without a line between them: a piece of the parent that is
+    // drawn again over the joint, and its hatching, in the parent's space.
+    std::vector<PlacedShape> cover;
+    Vec2 shade;       // Towards the hatched side.
     Vec2 art_offset;  // From the joint to where the shape's own origin goes.
     bool recolor = false;
     double follow = 0.0;  // Degrees of follow-through per 100 units of lag.
+    bool on_face = false;             // Moves sideways with the eyes and mouth as the head turns.
+    std::uint32_t while_free = 0;     // Channel bits. Shown only while no action other than walking uses them.
     double lowest = -1.0e6;  // Limits of the rotation.
     double highest = 1.0e6;
 };
@@ -66,6 +75,7 @@ struct Rig {
     std::map<std::string, FacePose> expressions;
     std::map<std::string, MoodColors> moods;
     FaceLayout face;
+    Ink ink;
     int body = -1;    // The part that leans.
     int pelvis = -1;  // The part that carries the body and the legs, or the body itself.
     int head = -1;    // None for the octopus.

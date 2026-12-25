@@ -32,6 +32,9 @@ struct FacePose {
     double eye_open = 1.0;  // 0 to 1.5
     double brow = 0.0;      // -1 lowered, 1 raised.
     MouthShape mouth;
+    // Of this moment only, never mixed.
+    std::optional<double> right_open{};  // If the right eye blinks on its own.
+    double startled = 0.0;             // 1 when the eyes are open far enough to drop a monocle.
 };
 
 EyeShape mix(const EyeShape& a, const EyeShape& b, double p);
@@ -43,6 +46,15 @@ const std::vector<std::string>& mouth_shape_names();
 // The name must be one of the above.
 const EyeShape& eye_shape(std::string_view name);
 const MouthShape& mouth_shape(std::string_view name);
+
+// A monocle on the right eye. It falls when its owner is startled.
+struct Eyeglass {
+    double radius = 0.0;
+    double width = 0.0;
+    Color color;
+    Vec2 chain;  // Where the chain ends, and how far the glass falls. Both from the middle of the eye.
+    Vec2 drop;
+};
 
 // Where the features of one character are, relative to its "face" anchor.
 struct FaceLayout {
@@ -57,6 +69,13 @@ struct FaceLayout {
     Color skin;  // Of the lids. A recoloured character uses its mood instead.
     Color line;
     Color iris;
+    Color white{};
+    double outline = 0.0;      // Of the eyes and the mouth. 0 leaves the eyes without a line.
+    double blink_apart = 0.0;  // Milliseconds the right eye blinks after the left one.
+    std::optional<Eyeglass> glass{};
+
+    // How far the features move sideways as the head turns.
+    double shift(double turn) const { return turn * eye_size.x * 0.42; }
 };
 
 // A shape and where it is, in the space of the character.

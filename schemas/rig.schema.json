@@ -42,6 +42,46 @@
       "type": "number",
       "description": "Standing height in world units at scale 1."
     },
+    "ink": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The comic look: a line around every part, and hatching where a part has a shade.",
+      "required": [
+        "color",
+        "outline"
+      ],
+      "properties": {
+        "color": {
+          "$ref": "common.schema.json#/definitions/color"
+        },
+        "outline": {
+          "type": "number",
+          "minimum": 0
+        },
+        "hatch": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "color",
+            "spacing",
+            "width"
+          ],
+          "properties": {
+            "color": {
+              "$ref": "common.schema.json#/definitions/color"
+            },
+            "spacing": {
+              "type": "number",
+              "minimum": 3
+            },
+            "width": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        }
+      }
+    },
     "parts": {
       "type": "array",
       "items": {
@@ -128,6 +168,35 @@
           "follow": {
             "type": "number",
             "description": "Follow-through: degrees the part turns for every 100 units that it lags behind. Default 0."
+          },
+          "outline": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Width of the ink line around the part, instead of the rig's own. 0 leaves it out."
+          },
+          "shade": {
+            "allOf": [
+              {
+                "$ref": "common.schema.json#/definitions/vec2"
+              }
+            ],
+            "description": "Hatches the edge on this side, about this many units deep. Needs ink.hatch."
+          },
+          "continues": {
+            "type": "boolean",
+            "description": "This limb goes on from its parent, a capsule of the same colour, with no line across the joint."
+          },
+          "on_face": {
+            "type": "boolean",
+            "description": "Moves sideways with the eyes and mouth as the head turns."
+          },
+          "while_free": {
+            "type": "string",
+            "enum": [
+              "arm_left",
+              "arm_right"
+            ],
+            "description": "Something held: shown only while no action other than walking uses this arm."
           }
         }
       },
@@ -270,6 +339,66 @@
         },
         "iris": {
           "$ref": "common.schema.json#/definitions/color"
+        },
+        "white": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/color"
+            }
+          ],
+          "description": "Of the eyes. Default white."
+        },
+        "outline": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Width of the line around the eyes and the mouth. Default 0: none around the eyes."
+        },
+        "blink_apart": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000,
+          "description": "Milliseconds the right eye blinks after the left one. Default 0."
+        },
+        "monocle": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "On the right eye. It falls while the eyes are open more than 1.2.",
+          "required": [
+            "radius",
+            "width",
+            "color",
+            "chain",
+            "drop"
+          ],
+          "properties": {
+            "radius": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "width": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "color": {
+              "$ref": "common.schema.json#/definitions/color"
+            },
+            "chain": {
+              "allOf": [
+                {
+                  "$ref": "common.schema.json#/definitions/vec2"
+                }
+              ],
+              "description": "End of the chain, from the middle of the eye."
+            },
+            "drop": {
+              "allOf": [
+                {
+                  "$ref": "common.schema.json#/definitions/vec2"
+                }
+              ],
+              "description": "How far the glass falls."
+            }
+          }
         }
       }
     },
