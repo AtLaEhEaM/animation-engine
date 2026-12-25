@@ -8,7 +8,7 @@ ACTIONS = {"balthazar": ["gesture", "shrug", "think", "point", "check_watch", "r
 LEAST, MOST = 100, 160  # Words. ASKED is what the writer is told, a little less, because models overshoot; the length of the recording decides.
 ASKED = "110 to 150"
 # Signs that are said. A minus stands between numbers or single letters; any other dash is a pause.
-SPOKEN = ((r"\s*\u00d7\s*|(?<=[\w)])\*(?=[\w(])|(?<=[\w)]) \* (?=[\w(])", "times"), (r"\s*==?\s*", "equals"), (r"(?<=[\w)])\s*\+\s*(?=[\w(])", "plus"),
+SPOKEN = ((r"(\w)\((?!s\))([^()]+)\)", r"\1 of \2"), (r"\s*\u00d7\s*|(?<=[\w)])\*(?=[\w(])|(?<=[\w)]) \* (?=[\w(])", "times"), (r"\s*==?\s*", "equals"), (r"(?<=[\w)])\s*\+\s*(?=[\w(])", "plus"),
           (r"(?<=\d) [-\u2212\u2013] (?=\d)|(?<=\b[a-z])\s?[-\u2212\u2013]\s?(?=\d)|(?<=\b[A-Za-z]) [-\u2212\u2013] (?=[A-Za-z]\b)", "minus"))
 EXAMPLE = """BALTHAZAR (exhausted, checking his watch): My computer just died. Again.
 OCTOPUS (purple, smug): You killed it. With one word.
@@ -23,6 +23,14 @@ BALTHAZAR (excited): A pointer that does my chores? Sold.
 OCTOPUS (green, satisfied): One new, one delete. Now go to bed."""
 
 
+def bare(line):
+    """The letters alone, to see whether two lines say the same."""
+    return re.sub(r"\W", "", line.lower())
+
+
+COPIES = {bare(line.split(": ", 1)[1]) for line in EXAMPLE.splitlines() if ": " in line}
+
+
 def count_words(lines):
     return sum(len(line["text"].split()) for line in lines)
 
@@ -30,7 +38,7 @@ def count_words(lines):
 def clean(line):
     """What the voice cannot say goes, and spaces around dashes do not make words."""
     for sign, word in SPOKEN:
-        line = re.sub(sign, f" {word} ", line)
+        line = re.sub(sign, word if "\\" in word else f" {word} ", line)
     line = re.sub(r"[*_`#\[\]{}<>|~]|\([^)]*\)", "", line).replace("\u2019", "'").replace("\u2018", "'").replace("\u201c", '"').replace("\u201d", '"')
     line = re.sub(r"\s*(?:\u2014|\u2013| - )\s*", ", ", line).replace("\u2026", "...")
     return " ".join(word for word in line.split() if re.search(r"[A-Za-z0-9]", word))
@@ -54,7 +62,7 @@ Audience: {brief['audience']}
 The facts. Use only these, and say nothing technical that is not here:
 {as_text(sheet)}
 
-This is the tone, from another video:
+This is the tone, from a video about something else. Write lines of your own, and use none of these:
 {EXAMPLE}
 
 Rules:
@@ -84,7 +92,7 @@ Keep what is good, and write the whole dialogue again with these changes."""
     seen = set()
     fresh = []
     for each in spoken:  # Small models sometimes get caught in a loop and say the same again.
-        key = re.sub(r"\W", "", clean(each["text"]).lower())
+        key = bare(clean(each["text"]))
         if key and key not in seen:
             fresh.append(each)
         seen.add(key)
@@ -109,10 +117,13 @@ def faults(document):
             out.append(f"{line['id']} has {len(line['text'].split())} words. Split it or shorten it to at most 12.")
     seen = set()
     for line in lines:
-        key = re.sub(r"\W", "", line["text"].lower())
+        key = bare(line["text"])
         if key in seen:
             out.append(f"{line['id']} says the same as an earlier line. Every line must be new.")
         seen.add(key)
+    copied = [line["id"] for line in lines if bare(line["text"]) in COPIES]
+    if copied:
+        out.append(f"{', '.join(copied)}: copied from the example, which is about something else. Write new lines about the topic of this video instead.")
     if not re.search(r"[.!?]\"?$", lines[-1]["text"]):
         out.append("The last line is not a complete sentence.")
     return out

@@ -34,6 +34,22 @@ export function button(text, action, main) {
     });
 }
 
+/** Asks before a video and its files are deleted for good. Returns whether it was deleted. */
+export async function remove(job, before) {
+    const files = (await ask(`/jobs/${job.id}/files`)).files;
+    const dialog = make("dialog", { ariaLabel: "Delete this video?" }, make("h2", { textContent: "Delete this video?" }),
+        make("p", { textContent: `"${job.title}" and all its files (${size(files.reduce((sum, each) => sum + each.bytes, 0))}) are removed from this computer. This cannot be undone.` }),
+        make("form", { method: "dialog", className: "row" }, make("button", { value: "no", textContent: "Keep it", autofocus: true }), make("button", { value: "yes", className: "danger", textContent: "Delete for good" })));
+    document.body.append(dialog);
+    dialog.showModal();
+    await new Promise(done => dialog.onclose = done);
+    dialog.remove();
+    if (dialog.returnValue !== "yes") return false;
+    await before?.();
+    await ask(`/jobs/${job.id}/delete`, {});
+    return true;
+}
+
 export function say(place, text) {
     place.textContent = text;
     place.hidden = !text;

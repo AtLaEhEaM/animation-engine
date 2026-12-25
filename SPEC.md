@@ -655,6 +655,7 @@ All routes start with `/api/v1` and return the envelope in `result.schema.json`.
 |---|---|
 | `POST /jobs`, `GET /jobs`, `GET /jobs/{id}` | Submit, list, inspect |
 | `POST /jobs/{id}/pause`, `/resume`, `/cancel` | Control |
+| `POST /jobs/{id}/delete` | Removes a job and its files for good. Refused while it is being made or a file is open |
 | `POST /jobs/{id}/stages/{stage}/retry` | Retry from a stage |
 | `POST /jobs/{id}/chunks/{chunk}/regenerate` | Redo one chunk |
 | `POST /jobs/{id}/rerender` | Render an existing project again |

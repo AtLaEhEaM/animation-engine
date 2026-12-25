@@ -283,6 +283,11 @@ def test_mending(folder):
     assert found["props"]["rows"] == [["1", ""], ["2", "3"]] and [b["params"]["row"] for b in found["beats"]] == [1, 2]
     found = fixed("diagram.math", {"latex": r"\begin{aligned} 5! &= 5 \times 4! \\ &= 120 \end{aligned}"}, ("reveal", {}), ("reveal", {}))
     assert found["props"]["latex"] == r"5! = 5 \times 4! = 120" and len(found["beats"]) == 1, found
+    found = fixed("diagram.math", {"latex": r"factorial(3) &= 3 \times factorial(2) \\ factorial(2) &= 2 \times factorial(1) \\ factorial(1) &= 1"}, ("reveal", {}))
+    assert found["props"]["latex"] == r"factorial(3) = 3 \times factorial(2)", found
+    said = {"/3": 3, "value: 3": 3, ":5": 5, "/": "?", "7": 7, "a/3": "a/3", "/home": "/home"}
+    assert [illustrator.tidy("memory.stack_heap", {"value": each})["value"] for each in said] == list(said.values())
+    assert len(fixed("diagram.steps", {"items": ["a", "b"]}, *(("reveal_step", {"step": n}) for n in (1, 2, 3, 4)))["beats"]) == 2
 
 
 def test_words(folder):
@@ -294,12 +299,15 @@ def test_words(folder):
     cast = {who: {"expressions": sorted({line["expression"] for turn in ANSWERS["scriptwriter"][0]["exchanges"] for line in [turn["balthazar"], *turn["octopus"]]}), "moods": ["red", "yellow", "purple", "green"] if who == "octopus" else [], "actions": writer.ACTIONS[who]} for who in ("balthazar", "octopus")}
     said = writer.script(ask, brief, sheet, cast, 1)
     assert not problems(said, "script") and not writer.faults(said) and "Mention phone books." in model.asked[-1][1]
-    assert writer.clean("Use *new* \u2014 it\u2019s O(1)!") == "Use new, it's O!"
-    said_as = {"5 \u00d7 4 = 20": "5 times 4 equals 20", "n-1 or n * m": "n minus 1 or n times m", "C++ and level-3, 10-20": "C++ and level-3, 10-20", "**so** x + 1 == 2": "so x plus 1 equals 2", "a - no": "a, no"}
+    assert writer.clean("Use *new* \u2014 it\u2019s O(1)!") == "Use new, it's O of 1!"
+    said_as = {"5 \u00d7 4 = 20": "5 times 4 equals 20", "n-1 or n * m": "n minus 1 or n times m", "C++ and level-3, 10-20": "C++ and level-3, 10-20", "**so** x + 1 == 2": "so x plus 1 equals 2", "a - no": "a, no",
+               "factorial(3) = 3 * factorial(2)": "factorial of 3 equals 3 times factorial of 2", "f(n - 1)": "f of n minus 1", "the call(s) (sighs) of main()": "the call of main"}
     assert [writer.clean(line) for line in said_as] == list(said_as.values())
     long = copy.deepcopy(said)
     long["lines"][3]["text"] = "word " * 25
     assert "line_04" in " ".join(writer.faults(long))
+    long["lines"][3]["text"] = "And your pointer is the only map to it."
+    assert "line_04: copied" in " ".join(writer.faults(long))
     full = {**said, "word_count": 160}
     assert not writer.faults(full) and "160 words" in str(reviewer.review(ask, sheet, full)["checks"]) and reviewer.review(ask, sheet, full)["verdict"] == "approved"
     assert "take out" in " ".join(writer.faults({**said, "word_count": 161})) and "add" in " ".join(writer.faults({**said, "word_count": 99}))
@@ -369,6 +377,24 @@ def test_jobs(folder):
     one.free()
     assert not two.held()
     desk.store.close()
+
+
+def test_delete(folder):
+    desk = control.Desk(settings(folder))
+    gone, kept = (desk.submit(topic)["id"] for topic in ("Stacks", "Heaps"))
+    for id in (gone, kept):
+        (desk.config.jobs / id / "final").mkdir(parents=True)
+        (desk.config.jobs / id / "final/video.mp4").write_bytes(b"x")
+    desk.store.set_job(gone, state="running")
+    refuses(control.Refused, lambda: desk.delete(gone))
+    assert (desk.config.jobs / gone / "final/video.mp4").exists() and desk.job(gone)["state"] == "running"
+    desk.store.set_job(gone, state="completed")
+    desk.delete(gone)
+    refuses(control.Missing, lambda: desk.job(gone))
+    refuses(control.Missing, lambda: desk.delete(gone))
+    refuses(control.Missing, lambda: desk.delete(".."))
+    assert [path.name for path in desk.config.jobs.iterdir()] == [kept] and (desk.config.jobs / kept / "final/video.mp4").exists()
+    assert not desk.store.events(0, gone) and desk.job(kept)["state"] == "queued" and "deleted" in desk.store.events(0)[-1]["message"]
 
 
 def test_web_interface(folder):

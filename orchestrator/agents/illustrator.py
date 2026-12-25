@@ -14,10 +14,10 @@ from .reviewer import WORDS_PER_SECOND
 USES = {
     "code.window": "a few lines of real source code",
     "code.terminal": "a program that runs, its output or an error message",
-    "diagram.flowchart": "steps, decisions, or parts of a system that send something to each other",
+    "diagram.flowchart": "steps, decisions, calls that lead to other calls, or parts of a system that send something to each other",
     "diagram.table": "a comparison of two or three things",
-    "diagram.graph": "a tree, a linked list or a network of nodes",
-    "diagram.chart": "numbers that grow or are compared",
+    "diagram.graph": "a tree, a linked list or a network of nodes, each with a name of at most 8 letters",
+    "diagram.chart": "numbers from the facts or the script that grow or are compared. Never for something without numbers, because made-up numbers are lies",
     "diagram.steps": "a short list, ticked off one by one",
     "diagram.math": "one formula",
     "memory.stack_heap": "variables, pointers and objects on the stack and the heap",
@@ -78,7 +78,7 @@ Kinds of pictures:
 {chr(10).join(f"- {name}: {USES[name]}" for name in choices)}
 
 For each part give:
-- picture: exactly what is drawn, with real names and values from the script, and what moves in it. One or two sentences. Only things that the chosen kind can draw.
+- picture: exactly what is drawn, with real names and values from the script, and what moves in it. One or two sentences. Only things that the chosen kind can draw. The characters stand beside it: never mention them, what they do or how they feel.
 - kind: the kind of picture that explains this part best. Take "text" for at most two parts, best for the first or the last.
 - goes_on: true if this part goes on with the same picture as the part before, for example because the example is taken one step further. The kind must then be the same. Two or three parts on one picture explain better than a new picture each time."""
     schema = obj(parts=many(obj(picture=text(300), kind=one_of(choices), goes_on={"type": "boolean"}), len(parts), len(parts)))
@@ -116,6 +116,8 @@ def tidy(component, value, key=""):
         return [tidy(component, each, key) for each in value]
     if component in NAMED and key in IDENTITIES and isinstance(value, str):
         return slug(value)
+    if isinstance(value, str) and key == "value":  # Small models write "/3" or "value: 3".
+        value = re.sub(r"^(?:value)?\s*[/:=]\s*(?=-?\d|$)", "", value) or "?"
     if isinstance(value, str) and re.fullmatch(r"-?\d{1,9}(\.\d{1,4})?", value) and key in ("value", "values", "cells", "rows"):
         return float(value) if "." in value else int(value)
     return value
@@ -172,6 +174,7 @@ The kind of picture is {described(component)}
 {so_far}
 Rules:
 - Show exactly what is said, with the same names and values. Keep it small: at most 6 items (memory and arrays: at most 8 cells, each with a number or one short word), labels of one to three words, code of at most 6 lines with at most 38 characters each.
+- The characters are never in the picture. Labels name things of the lesson, not what is drawn or highlighted.
 - Give 2 to 5 beats, in the order in which they are said. Each is one action at the moment when a word is spoken: line is the line, word is a word copied from that line.
 - Everything in props is there from the start, unless an action brings it in later. Do not bring in something that is already there, and do not use anything before it is there.
 - Count correctly: check every number and index against the props."""

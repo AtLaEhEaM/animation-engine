@@ -3,7 +3,7 @@ the MCP tools all use this, so an action means the same everywhere."""
 import os, re, secrets, shutil, threading, time
 
 from . import providers
-from .documents import problems, schema
+from .documents import problems, replace, schema
 from .engine import Engine
 from .providers.local_model import SERVER
 from .pipeline.runner import Record, Runner
@@ -83,6 +83,23 @@ class Desk:
             self.store.set_job(id, state="cancelled", wish=None)
             self.store.event("Cancelled.", id)
         return self.job(id)
+
+    def delete(self, id):
+        """Removes a job with all its files, for good. Refuses while it is being made or a file of it is open."""
+        title, home = self.job(id)["title"], self.config.jobs
+        if not self.store.run("UPDATE jobs SET state = 'cancelled', wish = NULL WHERE id = ? AND state != 'running'", id):
+            raise Refused("This video is being made. Cancel it first.")
+        # Renamed first: Windows does that only if no file in it is open, so a job is never half deleted.
+        folder, away = home / id, home / f".deleted_{id}"
+        if folder.exists():
+            try:
+                replace(folder, away)
+            except OSError:
+                raise Refused("A file of this video is open in another program or a player. Close it and try again. Nothing was deleted.") from None
+        self.store.remove_job(id)
+        for left in home.glob(".deleted_job_*"):
+            shutil.rmtree(left, ignore_errors=True)
+        self.store.event(f"The video \"{title}\" was deleted.")
 
     def retry(self, id, stage=None):
         """Does a stage again, and then those after it that depend on it. Without a stage, the one that failed."""

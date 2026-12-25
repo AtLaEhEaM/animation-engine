@@ -6,7 +6,7 @@ import copy, re
 def mend(visual, running=None):
     """The picture without its usual mistakes. `running` is the picture that it goes on with."""
     visual = copy.deepcopy(visual)
-    work = {"diagram.chart": chart, "diagram.table": table, "diagram.math": formula, "memory.stack_heap": stack_heap}.get(visual["component"])
+    work = {"diagram.chart": chart, "diagram.table": table, "diagram.math": formula, "memory.stack_heap": stack_heap, "diagram.steps": steps}.get(visual["component"])
     visual["beats"] = [beat for i, beat in enumerate(visual["beats"]) if not i or (beat["action"], beat.get("params")) != (visual["beats"][i - 1]["action"], visual["beats"][i - 1].get("params"))]
     if work and (not running or work is stack_heap):
         work(visual, running)
@@ -36,7 +36,15 @@ def formula(visual, _):
     """Environments such as aligned are not needed for one formula: its lines go one after another."""
     latex = re.sub(r"\\(begin|end)\{[a-z]+\*?\}", "", visual["props"]["latex"]).replace("&", " ").replace("$", "")
     lines = [" ".join(line.split()) for line in latex.split("\\\\")]
-    visual["props"]["latex"] = re.sub(r",(?=\s*=)", "", ", ".join(line for line in [line for line in lines if line][:3])) or visual["props"]["latex"]
+    lines = [line for line in lines if line][:3]
+    while len(lines) > 1 and len(re.sub(r"\\[a-z]+|[{}_^ ]", "", "".join(lines))) > 40:  # All in one row, they would be too small to read.
+        lines.pop()
+    visual["props"]["latex"] = re.sub(r",(?=\s*=)", "", ", ".join(lines)) or visual["props"]["latex"]
+
+
+def steps(visual, _):
+    """Models go on counting after the last step."""
+    visual["beats"] = [beat for beat in visual["beats"] if beat.get("params", {}).get("step", 1) <= len(visual["props"]["items"])] or visual["beats"]
 
 
 def stack_heap(visual, running):

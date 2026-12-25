@@ -21,6 +21,8 @@ From the source instead, build the engine as the [README](../README.md) says and
 
 Below the player is the script. The ▶ button at a part jumps there, and "Make a new picture" draws only that part anew. To compare two versions, choose the second one beside "next to". "Do again" at a step repeats it and what depends on it.
 
+**Delete** removes a video and all its files from this computer, after asking. A video that is being made has to be cancelled first. What was published stays online.
+
 A failed video says why. "Try again" goes on from there; finished steps are kept. What the steps do is in [the pipeline guide](pipeline.md).
 
 ## Assets

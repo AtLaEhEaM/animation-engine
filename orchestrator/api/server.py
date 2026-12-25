@@ -136,6 +136,7 @@ def make_app(desk, worker, config_path=HOME / "config.json"):
     post("/pause", "jobs.pause", lambda id, body: desk.pause(id))
     post("/resume", "jobs.resume", lambda id, body: desk.resume(id))
     post("/cancel", "jobs.cancel", lambda id, body: desk.cancel(id))
+    post("/delete", "jobs.delete", lambda id, body: desk.delete(id))
     post("/stages/{stage}/retry", "jobs.retry", lambda id, body, stage: desk.retry(id, stage))
     post("/chunks/{chunk}/regenerate", "jobs.regenerate", lambda id, body, chunk: desk.regenerate(id, chunk, body.comment))
     post("/rerender", "jobs.rerender", lambda id, body: desk.rerender(id))
