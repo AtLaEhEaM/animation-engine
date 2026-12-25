@@ -487,36 +487,6 @@
       "color": "#4FB286"
     },
     {
-      "id": "caption_shadow",
-      "type": "text",
-      "text": " ",
-      "style": "title",
-      "size": 84,
-      "stages": [
-        "studio",
-        "word",
-        "heap",
-        "loop",
-        "title",
-        "chart",
-        "ram",
-        "crash",
-        "fix",
-        "smart",
-        "clean",
-        "sum"
-      ],
-      "layer": "overlay",
-      "transform": {
-        "position": [
-          965,
-          956
-        ]
-      },
-      "color": "#0A0D12",
-      "z": 0
-    },
-    {
       "id": "caption",
       "type": "text",
       "text": " ",
@@ -544,7 +514,8 @@
         ]
       },
       "color": "#FFFFFF",
-      "z": 1
+      "stroke": "#0A0D12",
+      "stroke_width": 20
     }
   ],
   "audio_mix": {

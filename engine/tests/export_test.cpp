@@ -86,6 +86,34 @@ TEST_CASE("the content of a frame has a hash of its own") {
     CHECK(differs);
 }
 
+TEST_CASE("a text can have an edge behind its letters") {
+    Json project = studio_project();
+    const Json timeline = studio_timeline();
+    const Renderer plain = renderer_for(project, timeline);
+    for (Json& object : project["objects"])
+        if (object["type"] == "text") object["stroke"] = "#FF00FF";
+    const auto magenta = [](const BLImage& image) {
+        std::size_t count = 0;
+        const auto pixels = frame_pixels(image);
+        for (std::size_t i = 0; i + 3 < pixels.size(); i += 4)  // Blue, green, red, unused.
+            count += static_cast<int>(pixels[i]) > 200 && static_cast<int>(pixels[i + 1]) < 60 && static_cast<int>(pixels[i + 2]) > 200;
+        return count;
+    };
+    const auto edge = [&](double width) {
+        for (Json& object : project["objects"])
+            if (object["type"] == "text") object["stroke_width"] = width;
+        const Renderer renderer = renderer_for(project, timeline);
+        std::size_t most = 0;
+        for (std::int64_t frame = 0; frame < renderer.project().frames; frame += 10) most = std::max(most, magenta(renderer.render(frame, 960, 540)));
+        return most;
+    };
+    CHECK(magenta(plain.render(30, 960, 540)) == 0);
+    CHECK(edge(0.0) == 0);
+    const std::size_t thin = edge(8.0);
+    CHECK(thin > 100);
+    CHECK(edge(20.0) > thin);
+}
+
 TEST_CASE("render IDs cannot lead out of the project") {
     for (const char* id : {"..", "../..", "a/b", "C:", "nothing_here"}) {
         CHECK_FALSE(inspect_render(kRoot / "examples/studio_frame", id));

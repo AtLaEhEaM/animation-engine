@@ -140,6 +140,7 @@ Schema: `project.schema.json`. Main rules beyond the schema:
 - All paths are relative, use forward slashes and stay inside the project folder.
 
 - A shape with neither `fill` nor `stroke` gets the theme's `panel` as fill, or `text` as stroke if it is a line or polyline. `stroke_width` defaults to 4 for those two, otherwise 2.
+- `stroke` on a text draws an edge around the letters, behind them, so half of `stroke_width` shows. Captions use it to stay readable on any picture.
 - Environment artwork is used only when the project pins its asset. Otherwise the placeholder box is drawn.
 - Coordinates, sizes and angles must be between -1000000 and 1000000. Parents may be nested 32 deep, JSON 64 deep, and a JSON file may be 16 MB.
 - A repeated key in a JSON object is an error (`E_JSON_SYNTAX`).

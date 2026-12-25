@@ -2022,18 +2022,6 @@
       }
     },
     {
-      "id": "caption_shadow_text_01",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "hook",
-        "edge": "start",
-        "word": 0
-      },
-      "value": "My computer"
-    },
-    {
       "id": "caption_text_01",
       "type": "set",
       "target": "caption",
@@ -2056,18 +2044,6 @@
         "word": 0
       },
       "value": "#FFFFFF"
-    },
-    {
-      "id": "caption_shadow_text_02",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "hook",
-        "edge": "start",
-        "word": 2
-      },
-      "value": "just DIED"
     },
     {
       "id": "caption_text_02",
@@ -2094,18 +2070,6 @@
       "value": "#FFD23F"
     },
     {
-      "id": "caption_shadow_text_03",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "hook",
-        "edge": "start",
-        "word": 4
-      },
-      "value": "Again"
-    },
-    {
       "id": "caption_text_03",
       "type": "set",
       "target": "caption",
@@ -2128,18 +2092,6 @@
         "word": 4
       },
       "value": "#FFFFFF"
-    },
-    {
-      "id": "caption_shadow_text_04",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "who",
-        "edge": "start",
-        "word": 0
-      },
-      "value": "You killed it"
     },
     {
       "id": "caption_text_04",
@@ -2166,18 +2118,6 @@
       "value": "#FFFFFF"
     },
     {
-      "id": "caption_shadow_text_05",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "who",
-        "edge": "start",
-        "word": 3
-      },
-      "value": " "
-    },
-    {
       "id": "caption_text_05",
       "type": "set",
       "target": "caption",
@@ -2200,18 +2140,6 @@
         "word": 3
       },
       "value": "#FFD23F"
-    },
-    {
-      "id": "caption_shadow_text_06",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "new1",
-        "edge": "start",
-        "word": 0
-      },
-      "value": "New?"
     },
     {
       "id": "caption_text_06",
@@ -2238,18 +2166,6 @@
       "value": "#FFFFFF"
     },
     {
-      "id": "caption_shadow_text_07",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "new1",
-        "edge": "start",
-        "word": 1
-      },
-      "value": "I only asked"
-    },
-    {
       "id": "caption_text_07",
       "type": "set",
       "target": "caption",
@@ -2272,18 +2188,6 @@
         "word": 1
       },
       "value": "#FFFFFF"
-    },
-    {
-      "id": "caption_shadow_text_08",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "new1",
-        "edge": "start",
-        "word": 4
-      },
-      "value": "for an INT"
     },
     {
       "id": "caption_text_08",
@@ -2310,18 +2214,6 @@
       "value": "#FFD23F"
     },
     {
-      "id": "caption_shadow_text_09",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "box",
-        "edge": "start",
-        "word": 0
-      },
-      "value": "New takes"
-    },
-    {
       "id": "caption_text_09",
       "type": "set",
       "target": "caption",
@@ -2344,18 +2236,6 @@
         "word": 0
       },
       "value": "#FFFFFF"
-    },
-    {
-      "id": "caption_shadow_text_10",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "box",
-        "edge": "start",
-        "word": 2
-      },
-      "value": "a BOX"
     },
     {
       "id": "caption_text_10",
@@ -2382,18 +2262,6 @@
       "value": "#FFD23F"
     },
     {
-      "id": "caption_shadow_text_11",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "box",
-        "edge": "start",
-        "word": 4
-      },
-      "value": "of memory"
-    },
-    {
       "id": "caption_text_11",
       "type": "set",
       "target": "caption",
@@ -2416,18 +2284,6 @@
         "word": 4
       },
       "value": "#FFFFFF"
-    },
-    {
-      "id": "caption_shadow_text_12",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "box",
-        "edge": "start",
-        "word": 6
-      },
-      "value": "from the HEAP"
     },
     {
       "id": "caption_text_12",
@@ -2454,18 +2310,6 @@
       "value": "#FFD23F"
     },
     {
-      "id": "caption_shadow_text_13",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "ptr",
-        "edge": "start",
-        "word": 0
-      },
-      "value": "And your pointer"
-    },
-    {
       "id": "caption_text_13",
       "type": "set",
       "target": "caption",
@@ -2488,18 +2332,6 @@
         "word": 0
       },
       "value": "#FFFFFF"
-    },
-    {
-      "id": "caption_shadow_text_14",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "ptr",
-        "edge": "start",
-        "word": 3
-      },
-      "value": "is the ONLY MAP"
     },
     {
       "id": "caption_text_14",
@@ -2526,18 +2358,6 @@
       "value": "#FFD23F"
     },
     {
-      "id": "caption_shadow_text_15",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "ptr",
-        "edge": "start",
-        "word": 7
-      },
-      "value": "to it"
-    },
-    {
       "id": "caption_text_15",
       "type": "set",
       "target": "caption",
@@ -2560,18 +2380,6 @@
         "word": 7
       },
       "value": "#FFFFFF"
-    },
-    {
-      "id": "caption_shadow_text_16",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "loop1",
-        "edge": "start",
-        "word": 0
-      },
-      "value": "Fine"
     },
     {
       "id": "caption_text_16",
@@ -2598,18 +2406,6 @@
       "value": "#FFFFFF"
     },
     {
-      "id": "caption_shadow_text_17",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "loop1",
-        "edge": "start",
-        "word": 1
-      },
-      "value": "So I put it"
-    },
-    {
       "id": "caption_text_17",
       "type": "set",
       "target": "caption",
@@ -2632,18 +2428,6 @@
         "word": 1
       },
       "value": "#FFFFFF"
-    },
-    {
-      "id": "caption_shadow_text_18",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "loop1",
-        "edge": "start",
-        "word": 5
-      },
-      "value": "in a LOOP"
     },
     {
       "id": "caption_text_18",
@@ -2670,18 +2454,6 @@
       "value": "#FFD23F"
     },
     {
-      "id": "caption_shadow_text_19",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "gasp",
-        "edge": "start",
-        "word": 0
-      },
-      "value": "You did WHAT?"
-    },
-    {
       "id": "caption_text_19",
       "type": "set",
       "target": "caption",
@@ -2704,18 +2476,6 @@
         "word": 0
       },
       "value": "#FFD23F"
-    },
-    {
-      "id": "caption_shadow_text_20",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "lost",
-        "edge": "start",
-        "word": 0
-      },
-      "value": "Next time round"
     },
     {
       "id": "caption_text_20",
@@ -2742,18 +2502,6 @@
       "value": "#FFFFFF"
     },
     {
-      "id": "caption_shadow_text_21",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "lost",
-        "edge": "start",
-        "word": 3
-      },
-      "value": "the pointer"
-    },
-    {
       "id": "caption_text_21",
       "type": "set",
       "target": "caption",
@@ -2776,18 +2524,6 @@
         "word": 3
       },
       "value": "#FFFFFF"
-    },
-    {
-      "id": "caption_shadow_text_22",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "lost",
-        "edge": "start",
-        "word": 5
-      },
-      "value": "gets a"
     },
     {
       "id": "caption_text_22",
@@ -2814,18 +2550,6 @@
       "value": "#FFFFFF"
     },
     {
-      "id": "caption_shadow_text_23",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "lost",
-        "edge": "start",
-        "word": 7
-      },
-      "value": "NEW BOX"
-    },
-    {
       "id": "caption_text_23",
       "type": "set",
       "target": "caption",
@@ -2848,18 +2572,6 @@
         "word": 7
       },
       "value": "#FFD23F"
-    },
-    {
-      "id": "caption_shadow_text_24",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "lost",
-        "edge": "start",
-        "word": 9
-      },
-      "value": "The old one"
     },
     {
       "id": "caption_text_24",
@@ -2886,18 +2598,6 @@
       "value": "#FFFFFF"
     },
     {
-      "id": "caption_shadow_text_25",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "lost",
-        "edge": "start",
-        "word": 12
-      },
-      "value": "is LOST"
-    },
-    {
       "id": "caption_text_25",
       "type": "set",
       "target": "caption",
@@ -2920,18 +2620,6 @@
         "word": 12
       },
       "value": "#FFD23F"
-    },
-    {
-      "id": "caption_shadow_text_26",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "still",
-        "edge": "start",
-        "word": 0
-      },
-      "value": "Still TAKEN"
     },
     {
       "id": "caption_text_26",
@@ -2958,18 +2646,6 @@
       "value": "#FFD23F"
     },
     {
-      "id": "caption_shadow_text_27",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "still",
-        "edge": "start",
-        "word": 2
-      },
-      "value": "Nobody can"
-    },
-    {
       "id": "caption_text_27",
       "type": "set",
       "target": "caption",
@@ -2992,18 +2668,6 @@
         "word": 2
       },
       "value": "#FFFFFF"
-    },
-    {
-      "id": "caption_shadow_text_28",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "still",
-        "edge": "start",
-        "word": 4
-      },
-      "value": "REACH IT"
     },
     {
       "id": "caption_text_28",
@@ -3030,18 +2694,6 @@
       "value": "#FFD23F"
     },
     {
-      "id": "caption_shadow_text_29",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "leak",
-        "edge": "start",
-        "word": 0
-      },
-      "value": "That"
-    },
-    {
       "id": "caption_text_29",
       "type": "set",
       "target": "caption",
@@ -3064,18 +2716,6 @@
         "word": 0
       },
       "value": "#FFFFFF"
-    },
-    {
-      "id": "caption_shadow_text_30",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "leak",
-        "edge": "start",
-        "word": 1
-      },
-      "value": "dear Balthazar"
     },
     {
       "id": "caption_text_30",
@@ -3102,18 +2742,6 @@
       "value": "#FFFFFF"
     },
     {
-      "id": "caption_shadow_text_31",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "leak",
-        "edge": "start",
-        "word": 3
-      },
-      "value": "is a"
-    },
-    {
       "id": "caption_text_31",
       "type": "set",
       "target": "caption",
@@ -3136,18 +2764,6 @@
         "word": 3
       },
       "value": "#FFFFFF"
-    },
-    {
-      "id": "caption_shadow_text_32",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "leak",
-        "edge": "start",
-        "word": 5
-      },
-      "value": " "
     },
     {
       "id": "caption_text_32",
@@ -3174,18 +2790,6 @@
       "value": "#FFD23F"
     },
     {
-      "id": "caption_shadow_text_33",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "grow",
-        "edge": "start",
-        "word": 0
-      },
-      "value": "How bad"
-    },
-    {
       "id": "caption_text_33",
       "type": "set",
       "target": "caption",
@@ -3208,18 +2812,6 @@
         "word": 0
       },
       "value": "#FFFFFF"
-    },
-    {
-      "id": "caption_shadow_text_34",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "grow",
-        "edge": "start",
-        "word": 2
-      },
-      "value": "can one"
     },
     {
       "id": "caption_text_34",
@@ -3246,18 +2838,6 @@
       "value": "#FFFFFF"
     },
     {
-      "id": "caption_shadow_text_35",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "grow",
-        "edge": "start",
-        "word": 4
-      },
-      "value": "LITTLE BOX be?"
-    },
-    {
       "id": "caption_text_35",
       "type": "set",
       "target": "caption",
@@ -3280,18 +2860,6 @@
         "word": 4
       },
       "value": "#FFD23F"
-    },
-    {
-      "id": "caption_shadow_text_36",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "hours",
-        "edge": "start",
-        "word": 0
-      },
-      "value": "One?"
     },
     {
       "id": "caption_text_36",
@@ -3318,18 +2886,6 @@
       "value": "#FFFFFF"
     },
     {
-      "id": "caption_shadow_text_37",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "hours",
-        "edge": "start",
-        "word": 1
-      },
-      "value": "You run it"
-    },
-    {
       "id": "caption_text_37",
       "type": "set",
       "target": "caption",
@@ -3352,18 +2908,6 @@
         "word": 1
       },
       "value": "#FFFFFF"
-    },
-    {
-      "id": "caption_shadow_text_38",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "hours",
-        "edge": "start",
-        "word": 4
-      },
-      "value": "a MILLION times"
     },
     {
       "id": "caption_text_38",
@@ -3390,18 +2934,6 @@
       "value": "#FFD23F"
     },
     {
-      "id": "caption_shadow_text_39",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "hours",
-        "edge": "start",
-        "word": 7
-      },
-      "value": "a minute"
-    },
-    {
       "id": "caption_text_39",
       "type": "set",
       "target": "caption",
@@ -3424,18 +2956,6 @@
         "word": 7
       },
       "value": "#FFFFFF"
-    },
-    {
-      "id": "caption_shadow_text_40",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "full",
-        "edge": "start",
-        "word": 0
-      },
-      "value": "Hour three"
     },
     {
       "id": "caption_text_40",
@@ -3462,18 +2982,6 @@
       "value": "#FFFFFF"
     },
     {
-      "id": "caption_shadow_text_41",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "full",
-        "edge": "start",
-        "word": 2
-      },
-      "value": "Memory: FULL"
-    },
-    {
       "id": "caption_text_41",
       "type": "set",
       "target": "caption",
@@ -3496,18 +3004,6 @@
         "word": 2
       },
       "value": "#FFD23F"
-    },
-    {
-      "id": "caption_shadow_text_42",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "fix1",
-        "edge": "start",
-        "word": 0
-      },
-      "value": "Okay, okay!"
     },
     {
       "id": "caption_text_42",
@@ -3534,18 +3030,6 @@
       "value": "#FFFFFF"
     },
     {
-      "id": "caption_shadow_text_43",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "fix1",
-        "edge": "start",
-        "word": 2
-      },
-      "value": "How do I"
-    },
-    {
       "id": "caption_text_43",
       "type": "set",
       "target": "caption",
@@ -3568,18 +3052,6 @@
         "word": 2
       },
       "value": "#FFFFFF"
-    },
-    {
-      "id": "caption_shadow_text_44",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "fix1",
-        "edge": "start",
-        "word": 5
-      },
-      "value": "FIX IT?"
     },
     {
       "id": "caption_text_44",
@@ -3606,18 +3078,6 @@
       "value": "#FFD23F"
     },
     {
-      "id": "caption_shadow_text_45",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "delete",
-        "edge": "start",
-        "word": 0
-      },
-      "value": "Every new"
-    },
-    {
       "id": "caption_text_45",
       "type": "set",
       "target": "caption",
@@ -3640,18 +3100,6 @@
         "word": 0
       },
       "value": "#FFFFFF"
-    },
-    {
-      "id": "caption_shadow_text_46",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "delete",
-        "edge": "start",
-        "word": 2
-      },
-      "value": "needs exactly"
     },
     {
       "id": "caption_text_46",
@@ -3678,18 +3126,6 @@
       "value": "#FFFFFF"
     },
     {
-      "id": "caption_shadow_text_47",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "delete",
-        "edge": "start",
-        "word": 4
-      },
-      "value": "ONE DELETE"
-    },
-    {
       "id": "caption_text_47",
       "type": "set",
       "target": "caption",
@@ -3712,18 +3148,6 @@
         "word": 4
       },
       "value": "#FFD23F"
-    },
-    {
-      "id": "caption_shadow_text_48",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "better",
-        "edge": "start",
-        "word": 0
-      },
-      "value": "Better still"
     },
     {
       "id": "caption_text_48",
@@ -3750,18 +3174,6 @@
       "value": "#FFFFFF"
     },
     {
-      "id": "caption_shadow_text_49",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "better",
-        "edge": "start",
-        "word": 2
-      },
-      "value": "use a"
-    },
-    {
       "id": "caption_text_49",
       "type": "set",
       "target": "caption",
@@ -3784,18 +3196,6 @@
         "word": 2
       },
       "value": "#FFFFFF"
-    },
-    {
-      "id": "caption_shadow_text_50",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "better",
-        "edge": "start",
-        "word": 4
-      },
-      "value": "UNIQUE POINTER"
     },
     {
       "id": "caption_text_50",
@@ -3822,18 +3222,6 @@
       "value": "#FFD23F"
     },
     {
-      "id": "caption_shadow_text_51",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "better",
-        "edge": "start",
-        "word": 6
-      },
-      "value": "It cleans up"
-    },
-    {
       "id": "caption_text_51",
       "type": "set",
       "target": "caption",
@@ -3856,18 +3244,6 @@
         "word": 6
       },
       "value": "#FFFFFF"
-    },
-    {
-      "id": "caption_shadow_text_52",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "better",
-        "edge": "start",
-        "word": 9
-      },
-      "value": "BY ITSELF"
     },
     {
       "id": "caption_text_52",
@@ -3894,18 +3270,6 @@
       "value": "#FFD23F"
     },
     {
-      "id": "caption_shadow_text_53",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "lazy",
-        "edge": "start",
-        "word": 0
-      },
-      "value": "A pointer"
-    },
-    {
       "id": "caption_text_53",
       "type": "set",
       "target": "caption",
@@ -3928,18 +3292,6 @@
         "word": 0
       },
       "value": "#FFFFFF"
-    },
-    {
-      "id": "caption_shadow_text_54",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "lazy",
-        "edge": "start",
-        "word": 2
-      },
-      "value": "that does"
     },
     {
       "id": "caption_text_54",
@@ -3966,18 +3318,6 @@
       "value": "#FFFFFF"
     },
     {
-      "id": "caption_shadow_text_55",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "lazy",
-        "edge": "start",
-        "word": 4
-      },
-      "value": "my CHORES?"
-    },
-    {
       "id": "caption_text_55",
       "type": "set",
       "target": "caption",
@@ -4000,18 +3340,6 @@
         "word": 4
       },
       "value": "#FFD23F"
-    },
-    {
-      "id": "caption_shadow_text_56",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "lazy",
-        "edge": "start",
-        "word": 6
-      },
-      "value": "SOLD"
     },
     {
       "id": "caption_text_56",
@@ -4038,18 +3366,6 @@
       "value": "#FFD23F"
     },
     {
-      "id": "caption_shadow_text_57",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "end",
-        "edge": "start",
-        "word": 0
-      },
-      "value": " "
-    },
-    {
       "id": "caption_text_57",
       "type": "set",
       "target": "caption",
@@ -4072,18 +3388,6 @@
         "word": 0
       },
       "value": "#FFD23F"
-    },
-    {
-      "id": "caption_shadow_text_58",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "end",
-        "edge": "start",
-        "word": 2
-      },
-      "value": " "
     },
     {
       "id": "caption_text_58",
@@ -4110,18 +3414,6 @@
       "value": "#FFD23F"
     },
     {
-      "id": "caption_shadow_text_59",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "end",
-        "edge": "start",
-        "word": 4
-      },
-      "value": "Now go"
-    },
-    {
       "id": "caption_text_59",
       "type": "set",
       "target": "caption",
@@ -4144,18 +3436,6 @@
         "word": 4
       },
       "value": "#FFFFFF"
-    },
-    {
-      "id": "caption_shadow_text_60",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "end",
-        "edge": "start",
-        "word": 6
-      },
-      "value": "to BED"
     },
     {
       "id": "caption_text_60",
@@ -4182,36 +3462,12 @@
       "value": "#FFD23F"
     },
     {
-      "id": "caption_shadow_text_61",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "hook",
-        "edge": "end",
-        "offset_ms": 200
-      },
-      "value": " "
-    },
-    {
       "id": "caption_text_61",
       "type": "set",
       "target": "caption",
       "property": "text",
       "start_ref": {
         "ref": "hook",
-        "edge": "end",
-        "offset_ms": 200
-      },
-      "value": " "
-    },
-    {
-      "id": "caption_shadow_text_62",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "who",
         "edge": "end",
         "offset_ms": 200
       },
@@ -4230,36 +3486,12 @@
       "value": " "
     },
     {
-      "id": "caption_shadow_text_63",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "ptr",
-        "edge": "end",
-        "offset_ms": 200
-      },
-      "value": " "
-    },
-    {
       "id": "caption_text_63",
       "type": "set",
       "target": "caption",
       "property": "text",
       "start_ref": {
         "ref": "ptr",
-        "edge": "end",
-        "offset_ms": 200
-      },
-      "value": " "
-    },
-    {
-      "id": "caption_shadow_text_64",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "loop1",
         "edge": "end",
         "offset_ms": 200
       },
@@ -4278,36 +3510,12 @@
       "value": " "
     },
     {
-      "id": "caption_shadow_text_65",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "gasp",
-        "edge": "end",
-        "offset_ms": 200
-      },
-      "value": " "
-    },
-    {
       "id": "caption_text_65",
       "type": "set",
       "target": "caption",
       "property": "text",
       "start_ref": {
         "ref": "gasp",
-        "edge": "end",
-        "offset_ms": 200
-      },
-      "value": " "
-    },
-    {
-      "id": "caption_shadow_text_66",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "lost",
         "edge": "end",
         "offset_ms": 200
       },
@@ -4326,18 +3534,6 @@
       "value": " "
     },
     {
-      "id": "caption_shadow_text_67",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "hours",
-        "edge": "end",
-        "offset_ms": 200
-      },
-      "value": " "
-    },
-    {
       "id": "caption_text_67",
       "type": "set",
       "target": "caption",
@@ -4350,36 +3546,12 @@
       "value": " "
     },
     {
-      "id": "caption_shadow_text_68",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "better",
-        "edge": "end",
-        "offset_ms": 200
-      },
-      "value": " "
-    },
-    {
       "id": "caption_text_68",
       "type": "set",
       "target": "caption",
       "property": "text",
       "start_ref": {
         "ref": "better",
-        "edge": "end",
-        "offset_ms": 200
-      },
-      "value": " "
-    },
-    {
-      "id": "caption_shadow_text_69",
-      "type": "set",
-      "target": "caption_shadow",
-      "property": "text",
-      "start_ref": {
-        "ref": "end",
         "edge": "end",
         "offset_ms": 200
       },

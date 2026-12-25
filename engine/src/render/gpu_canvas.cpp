@@ -4,6 +4,8 @@
 #include <cmath>
 #include <stdexcept>
 
+#include "render/text_layout.h"
+
 namespace ae {
 namespace {
 
@@ -133,13 +135,9 @@ void GpuCanvas::stroke(const BLMatrix2D& at, const BLPath& path, double width, B
 }
 
 void GpuCanvas::text(const BLMatrix2D& at, const BLPoint& origin, const BLFont& font, std::string_view line, BLRgba32 color) {
-    BLGlyphBuffer glyphs;
-    glyphs.set_utf8_text(line.data(), line.size());
     BLMatrix2D matrix = at;
     matrix.translate(origin);
-    BLPath path;
-    if (font.shape(glyphs) != BL_SUCCESS || font.get_glyph_run_outlines(glyphs.glyph_run(), path) != BL_SUCCESS) throw std::runtime_error("A text could not be drawn.");
-    add_path(matrix, path, solid(color));
+    add_path(matrix, letter_outlines(font, line), solid(color));
 }
 
 void GpuCanvas::image(const BLMatrix2D& at, const BLRect& target, const BLImage& image, const BLRectI& area, std::optional<Color> tint) {

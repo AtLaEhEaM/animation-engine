@@ -387,7 +387,15 @@ private:
             const double spare = layout.width - line.width;
             const double side = text.align == TextData::Align::left ? 0.0 : text.align == TextData::Align::right ? 1.0 : 0.5;
             const double x = spare * side - layout.width * (text.at_edge ? side : 0.5);
-            if (bytes > 0) canvas.text(matrix, BLPoint(x, y), font, std::string_view(line.text).substr(0, bytes), BLRgba32(text.color.argb));
+            if (bytes > 0) {
+                const std::string_view shown = std::string_view(line.text).substr(0, bytes);
+                if (text.stroke && text.stroke_width > 0.0) {
+                    BLMatrix2D line_matrix = matrix;
+                    line_matrix.translate(x, y);
+                    canvas.stroke(line_matrix, letter_outlines(font, shown), text.stroke_width, BLRgba32(text.stroke->argb));
+                }
+                canvas.text(matrix, BLPoint(x, y), font, shown, BLRgba32(text.color.argb));
+            }
             y += text.line_height;
         }
     }

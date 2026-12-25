@@ -643,6 +643,14 @@
         "color": {
           "$ref": "common.schema.json#/definitions/color"
         },
+        "stroke": {
+          "$ref": "common.schema.json#/definitions/color"
+        },
+        "stroke_width": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 200
+        },
         "align": {
           "type": "string",
           "enum": [
