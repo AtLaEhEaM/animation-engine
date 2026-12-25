@@ -293,6 +293,8 @@ std::shared_ptr<GpuDevice> GpuDevice::open(bool allow_software, std::string& why
     return out;
 }
 
+GraphicsThread::~GraphicsThread() { SDL_CleanupTLS(); }
+
 GpuSession::~GpuSession() {
     const std::scoped_lock lock(device_->state_->recording);
     for (const auto& [image, texture] : textures_) SDL_ReleaseGPUTexture(device_->state_->device, static_cast<SDL_GPUTexture*>(texture));

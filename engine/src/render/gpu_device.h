@@ -44,6 +44,15 @@ private:
     bool software_ = false;
 };
 
+// Keep one at the start of every thread other than the main one that may draw. SDL remembers things for each thread,
+// and gives that memory back only when told that the thread ends.
+struct GraphicsThread {
+    GraphicsThread() = default;
+    ~GraphicsThread();
+    GraphicsThread(const GraphicsThread&) = delete;
+    GraphicsThread& operator=(const GraphicsThread&) = delete;
+};
+
 // One project's use of the GPU. Holds the project's artwork in graphics memory.
 class GpuSession {
 public:

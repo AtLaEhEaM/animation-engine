@@ -110,7 +110,10 @@ private:
         if (!gpu_) gpu_ = keep_graphics_open(session_);
         ended_ = started_ = answered_ = gpu_failed_ = false;
         early_ = nullptr;
-        thread_ = std::thread([this, name = operation.name, params] { render(name, params); });
+        thread_ = std::thread([this, name = operation.name, params] {
+            const GraphicsThread uses_graphics;
+            render(name, params);
+        });
         changed_.wait(lock, [&] { return started_ || ended_; });
         if (!started_) return early_;
         render_folder_ = path_from_utf8(params["project"].get<std::string>());

@@ -222,6 +222,7 @@ Outcome gpu_check(const Session& session, const Json& params) {
         std::vector<std::thread> pool;
         for (unsigned i = 0; i < threads; ++i)
             pool.emplace_back([&] {
+                const GraphicsThread uses_graphics;
                 try {
                     for (std::size_t turn; (turn = next++) < frames.size();) images[turn] = renderer.render(frames[turn], width, height);
                 } catch (...) {

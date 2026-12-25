@@ -122,6 +122,7 @@ void in_order(std::int64_t count, int workers, const Make& make, const Take& tak
     std::exception_ptr error;
     std::vector<std::thread> pool;
     const auto work = [&] {
+        const GraphicsThread uses_graphics;
         for (;;) {
             std::int64_t turn = 0;
             {
