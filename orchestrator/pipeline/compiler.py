@@ -259,11 +259,13 @@ class Compiler:
         lines = each["visual"]["props"]["lines"]
         x, y = self.surface.middle
         size = min(230 if len(lines) > 1 else 300, self.surface.room[0] / longest(line["text"] for line in lines) / 0.64)
+        size *= min(self.scales.get(f"{id}_{i}", 1.0) for i in range(1, len(lines) + 1))
         beats = {}
         for _, _, beat in each["beats"]:
             beats.setdefault(beat.get("params", {}).get("line", 1), beat)
         for i, line in enumerate(lines, 1):
             name = f"{id}_{i}"
+            self.origin[name] = id
             self.objects.append({"id": name, "type": "text", "text": line["text"], "style": "title", "size": round(size), "stages": [stage], "layer": "characters_back", "color": COLORS[line.get("color", "white")],
                                  "transform": {"position": [x, round(y + (i - (len(lines) + 1) / 2) * size * 1.15)]}})
             if i not in beats:
@@ -272,7 +274,8 @@ class Compiler:
             begin = min(max(0, self.time(at)), self.end - 400)
             self.clip(f"{name}_hide", type="set", target=name, property="opacity", start_ms=0, value=0)
             self.clip(f"{name}_show", type="set", target=name, property="opacity", **self.when(at, begin - self.time(at)), value=1)
-            self.clip(f"{name}_grow", type="tween", target=name, property="scale", **self.when(at, begin - self.time(at)), duration_ms=220, **{"from": [1.7, 1.7]}, to=[1, 1], easing="ease_out")
+            pop = 1.7 if len(line["text"]) * 0.64 * size * 1.7 <= self.surface.room[0] else 0.6  # A long word grows, because it would start outside the picture.
+            self.clip(f"{name}_grow", type="tween", target=name, property="scale", **self.when(at, begin - self.time(at)), duration_ms=220, **{"from": [pop, pop]}, to=[1, 1], easing="ease_out")
 
     def screen_title(self, spans):
         """The monitor shows the title while the picture is only big words, which would be too much of the same."""

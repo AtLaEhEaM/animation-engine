@@ -16,7 +16,7 @@ except ImportError as error:
 
 from orchestrator import config, control
 from orchestrator.documents import file_digest, problems, read_json, write_json
-from orchestrator.pipeline import stages
+from orchestrator.pipeline import qa, stages
 from orchestrator.providers.llm import FakeLlm
 
 ANSWERS = read_json(ROOT / "orchestrator/tests/answers.json")
@@ -128,8 +128,11 @@ def test_bad_pictures(animator, folder):
                 elif isinstance(value, str) and name in ("id", "node", "from", "to", "pointer", "target"):
                     beat["params"][name] = "nowhere"
     with Studio(animator, folder, answers) as studio:
-        id = studio.desk.submit("Binary search")["id"]
-        studio.wait(id)
+        for format in ("vertical", "wide"):  # The engine has nothing to say about the big words either.
+            id = studio.desk.submit("Binary search", format=format)["id"]
+            studio.wait(id)
+            seen = studio.worker.runner.engine.do("project.validate", project=str(studio.folder(id)))["warnings"]
+            assert not [w for w in seen if w["code"] in qa.PICTURE], (format, seen)
         warned = read_json(studio.folder(id) / "state/stages/visual_planning.json")["warnings"]
         assert any("most important words" in w for w in warned), warned
         assert any("could not be used" in p for p in studio.asked("illustrator")), "the engine's words go back to the model"
@@ -209,7 +212,6 @@ def test_video(animator, folder):
     assert final["data"]["frames_reused"] > 0, "what was drawn before the crash is used"
 
     # Checks that must fail: a video with a black part, and one with a picture that is too small to be this one.
-    from orchestrator.pipeline import qa
     settings = config.Config(read_json(ROOT / "config.example.json"))
     dark = job / "state/dark.mp4"
     subprocess.run([settings.tool("ffmpeg"), "-v", "error", "-y", "-t", "6", "-i", str(job / "previews/preview_001.mp4"), "-vf", "drawbox=c=black:t=fill:enable='between(t,3,3.5)'", str(dark)], check=True)

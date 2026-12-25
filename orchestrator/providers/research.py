@@ -53,5 +53,6 @@ class Research:
             try:
                 found += from_wikipedia(topic, 2 - len(found), transport=self.transport)
             except (httpx.HTTPError, KeyError, ValueError) as error:
-                trouble.append(f"Wikipedia could not be read ({type(error).__name__}).")
+                why = f"it answered {error.response.status_code}" if isinstance(error, httpx.HTTPStatusError) else type(error).__name__
+                trouble.append(f"Wikipedia could not be read ({why}).")
         return found, trouble
