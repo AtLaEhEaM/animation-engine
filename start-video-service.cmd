@@ -1,6 +1,6 @@
 @echo off
 rem Makes the videos that wait in the queue, until this window is closed. The dashboard starts it by itself.
-rem The first start gets what is missing: Python packages into .venv, FFmpeg and the voices.
+rem The first start gets what is missing: Python packages into .venv, FFmpeg, the voices and llama.cpp.
 title Video service - close this window to stop making videos
 cd /d "%~dp0"
 if exist .venv\Scripts\python.exe goto ready

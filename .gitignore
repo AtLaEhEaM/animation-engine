@@ -10,6 +10,7 @@ __pycache__/
 /examples/*/audio/mix.wav
 /tools/ffmpeg/
 /tools/kokoro/
+/tools/llama/
 /notes/
 /settings/
 /config.json
@@ -20,5 +21,7 @@ __pycache__/
 /dashboard/app/
 /assets/inbox/
 /.venv/
-# Model files never go into the repository.
+# Language models are far too large for GitHub, and stay where they are.
 *.gguf
+*.gguf_file
+*.safetensors

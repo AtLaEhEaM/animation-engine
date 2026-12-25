@@ -15,6 +15,7 @@ class ProviderError(Exception):
 def make(config):
     """The providers that the settings ask for: llm, tts and research."""
     from ..config import secret
-    from . import llm, research, tts
+    from . import llm, local_model, research, tts
     settings = config["llm"]
-    return {"llm": llm.LocalLlm(settings, secret(settings.get("secret_ref"))), "tts": tts.make(config["tts"], config.path), "research": research.Research(config["research"], config.home)}
+    own = settings.get("provider", "server") == "gguf"
+    return {"llm": local_model.GgufLlm(settings, config) if own else llm.LocalLlm(settings, secret(settings.get("secret_ref"))), "tts": tts.make(config["tts"], config.path), "research": research.Research(config["research"], config.home)}

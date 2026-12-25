@@ -60,6 +60,12 @@
         "database": {
           "type": "string",
           "minLength": 1
+        },
+        "llama_server": {
+          "type": "string",
+          "minLength": 1,
+          "default": "tools/llama/llama-server.exe",
+          "description": "llama.cpp's server, which runs the language model when llm.provider is gguf."
         }
       }
     },
@@ -109,13 +115,32 @@
         "max_attempts"
       ],
       "properties": {
+        "provider": {
+          "type": "string",
+          "enum": [
+            "gguf",
+            "server"
+          ],
+          "default": "server",
+          "description": "gguf: the engine runs a model file from model_folder itself. server: Ollama, LM Studio or another program at \"endpoint\" runs it."
+        },
+        "model_folder": {
+          "type": "string",
+          "description": "The folder with the model's .gguf files, which are only read. Only for gguf."
+        },
+        "model_file": {
+          "type": "string",
+          "description": "Which .gguf file to use, if the folder has several; of a model in parts, the first. If it is empty or not there, the largest. Only for gguf."
+        },
         "endpoint": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "description": "Only for server."
         },
         "model": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "description": "The model's name there. Only for server."
         },
         "timeout_s": {
           "type": "integer",
@@ -135,7 +160,7 @@
           "minimum": 4096,
           "maximum": 1048576,
           "default": 16384,
-          "description": "How much the model can read at once. Only used with Ollama, whose own default is too small."
+          "description": "How much the model can read at once. Used with gguf and with Ollama, whose own default is too small."
         },
         "reasoning_effort": {
           "type": "string",

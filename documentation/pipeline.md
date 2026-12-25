@@ -8,18 +8,28 @@ You need Python 3.11 or newer, the engine and FFmpeg ([getting started](getting_
 
 1. `pip install -r orchestrator\requirements.txt`
 2. `python tools\get_kokoro.py` fetches the voices.
-3. [Ollama](https://ollama.com), and in it a language model: `ollama pull qwen3.5:9b`. It takes about 7 GB of graphics memory; with less, Ollama uses the processor too, which is slower.
+3. A language model as a GGUF file, in a folder of its own. Name the folder in the settings (`llm.model_folder`). See [the language model](#the-language-model).
+   `python tools\get_llama.py` fetches llama.cpp, the program that runs it.
 4. `python -m orchestrator doctor` tells what is still missing.
 
 To change settings, copy `config.example.json` to `config.json`. The most useful ones:
 
 | Setting | Meaning |
 |---|---|
-| `llm.model` | Any model that Ollama has. A larger one writes better scripts. |
-| `llm.endpoint` | Another server with an OpenAI-compatible interface, for example LM Studio |
+| `llm.model_folder`, `llm.model_file` | Where the GGUF files are, and which one to use if there are several. Otherwise it is the largest. |
+| `llm.reasoning_effort` | `none`, or `low` to `high` to let the model think before it answers. Slower. |
+| `llm.context_tokens` | How much the model reads at once. Lower it if memory is short, but not below 12000. |
 | `tts.voices`, `tts.speeds` | Kokoro's stock voices for the two characters |
 | `research.provider` | `wikipedia`, or `none` to stay offline |
 | `approvals` | Where a job waits for you: `script`, `storyboard`, `preview`, `final` |
+
+## The language model
+
+The engine runs the model itself. It finds the GGUF files in the folder, also a model in several parts, and only reads them. The model is loaded when a video needs it and leaves the memory again before frames are drawn. What does not fit on the graphics card runs on the processor, which is slower. The model can only be reached from this computer, with a key that is new at every start.
+
+`python -m orchestrator doctor` and the dashboard say what is wrong: the folder does not exist, a part of the model is missing, or llama.cpp is not there. If the model does not start, the reason is in `database\model_server.log`.
+
+To use Ollama, LM Studio or another program with an OpenAI-compatible interface instead, set `llm.provider` to `server`, `llm.endpoint` to its address and `llm.model` to the model's name there.
 
 ## Make videos
 

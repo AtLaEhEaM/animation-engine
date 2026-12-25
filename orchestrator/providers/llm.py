@@ -55,6 +55,7 @@ class LocalLlm(LlmProvider):
         # A local model may think long before its first word, and reading a prompt sends nothing at all.
         self.http = httpx.Client(timeout=httpx.Timeout(settings["timeout_s"], connect=10), headers=headers, transport=transport, trust_env=False)
         self.ollama = None
+        self.most = 6000  # Tokens in one answer.
 
     def _root(self):
         return self.endpoint.removesuffix("/v1")
@@ -100,17 +101,20 @@ class LocalLlm(LlmProvider):
             raise ProviderError(f"The {role}'s answer has the wrong form: " + "; ".join(wrong))
         return answer
 
+    def _extras(self):
+        """What a server with an OpenAI-compatible endpoint is asked besides."""
+        return {} if self.effort == "none" else {"reasoning_effort": self.effort}
+
     def _stream(self, messages, schema, attempt, check):
         if self._is_ollama():
             url = self._root() + "/api/chat"
             body = {"model": self.name, "messages": messages, "stream": True, "format": schema, "think": False if self.effort == "none" else self.effort, "keep_alive": "15m",
-                    "options": {"num_ctx": self.context, "temperature": self.temperature, "seed": 1000 + attempt, "num_predict": 6000}}
+                    "options": {"num_ctx": self.context, "temperature": self.temperature, "seed": 1000 + attempt, "num_predict": self.most}}
         else:
             url = self.endpoint + "/chat/completions"
-            body = {"model": self.name, "messages": messages, "stream": True, "temperature": self.temperature, "seed": 1000 + attempt, "max_tokens": 6000,
+            body = {"model": self.name, "messages": messages, "stream": True, "temperature": self.temperature, "seed": 1000 + attempt, "max_tokens": self.most,
                     "response_format": {"type": "json_schema", "json_schema": {"name": "answer", "strict": True, "schema": schema}}}
-            if self.effort != "none":
-                body["reasoning_effort"] = self.effort
+            body.update(self._extras())
         with self.http.stream("POST", url, json=body) as answer:
             if answer.status_code != 200:
                 message = answer.read().decode(errors="replace")[:300]
@@ -129,6 +133,8 @@ class LocalLlm(LlmProvider):
                         raise ProviderError("The answer was cut off, because it was too long.")
                 elif part.get("choices"):
                     yield part["choices"][0].get("delta", {}).get("content") or ""
+                    if part["choices"][0].get("finish_reason") == "length":
+                        raise ProviderError("The answer was cut off, because it was too long.")
 
     def release(self):
         if self.ollama:

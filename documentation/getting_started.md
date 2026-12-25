@@ -28,12 +28,12 @@ A project is described in [animation](animation.md). For parts to copy, see the 
 
 ## Make a video from a topic
 
-See [the production pipeline](pipeline.md). In short, with [Ollama](https://ollama.com) installed:
+See [the production pipeline](pipeline.md). In short, with a language model as a GGUF file in the folder that `llm.model_folder` names in the settings:
 
 ```
 pip install -r orchestrator\requirements.txt
 python tools\get_kokoro.py
-ollama pull qwen3.5:9b
+python tools\get_llama.py
 python -m orchestrator doctor
 python -m orchestrator run "How recursion works"
 ```

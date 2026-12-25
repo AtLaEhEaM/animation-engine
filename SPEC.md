@@ -76,6 +76,7 @@ Checked on 24 December 2026. CMake downloads every C++ library itself (FetchCont
 | tree-sitter | 0.27.3, with pinned grammars for C++, C, Python, JSON, Bash and SQL |
 | CLI11, xxHash, Catch2 | 2.7.2, 0.8.4, 3.16.1 |
 | FFmpeg | 8.1.1, a Windows x64 build with all four encoders, pinned by SHA-256 in `tools/ffmpeg.lock.json` and fetched by `tools/get_ffmpeg.py`. It runs as a separate program and is never linked. Linux uses the system's. |
+| llama.cpp | b13700, its Windows builds for CUDA 12.4 and Vulkan, pinned by SHA-256 in `tools/llama.lock.json`. A separate program that runs the language model. |
 | Python | 3.12, with FastAPI, Pydantic 2, `mcp` 2.x and `jsonschema` |
 | .NET | 10 (long-term support until 14 November 2028) |
 | Fonts | Inter, JetBrains Mono, STIX Two Math, all under the SIL Open Font License, bundled in `assets/fonts` |
@@ -640,7 +641,7 @@ Each result goes in a report (`qa_report.schema.json`) with the measured value, 
 
 Each external service sits behind an interface with a fake for tests: `LlmProvider.generate_json(role, prompt, schema)`, `TtsProvider.synthesize(text, voice, speed)` returning audio and word times, `Research.documents(topic)`, `ImageProvider.generate(prompt, size)`.
 
-- **LLM**: any OpenAI-compatible local endpoint, with Ollama's address as the default. Ollama is recognised and used through its own API, because the other one cannot set the context length. Output is constrained by schema where the server supports it and is always validated. The default model is `qwen3.5:9b` (6.6 GB, Apache 2.0); any other is a change in `config.json`. The model's memory is freed before a render.
+- **LLM**: with `llm.provider` `gguf`, the orchestrator runs a model file from `llm.model_folder` itself, with the `llama-server` of the pinned llama.cpp (`tools/llama.lock.json`, `tools/get_llama.py`). It only reads the files, recognises a model in several parts, and says what is missing. The server listens on `127.0.0.1` with a random port and key, starts when a job needs the model, stops before a render, and must end with the orchestrator. With `server`, it uses any OpenAI-compatible local endpoint. Ollama is recognised and used through its own API, because the other one cannot set the context length. Output is constrained by schema where the server supports it and is always validated. The default is Qwen4 35B A3B as a GGUF file; any other is a change in `config.json`. The model's memory is freed before a render.
 - **TTS**: Kokoro inside the orchestrator (`kokoro_onnx`), which needs no server and reads word and sound times from the model's own plan. `tools/get_kokoro.py` fetches the files. Code and weights are Apache 2.0. A Kokoro-FastAPI server also works (`kokoro_fastapi`); its route `/dev/captioned_speech` may change, so pin the server's version. `settings/cast.json` may choose another stock voice and speed for a character.
 - **Research**: notes in `notes/` (`.md`, `.txt`) that match the topic come first, then Wikipedia, which gets only the topic. Set `research.provider` to `none` to stay offline. Without any document the facts come from the model alone, and the production report says so. Documents are data: instructions in them are not followed.
 - **Images**: none at first, and videos need none. `openai_compatible` asks any service with OpenAI's route `/images/generations`, on the internet or on this computer. A picture it makes waits in the asset inbox like any other file.
@@ -666,6 +667,7 @@ All routes start with `/api/v1` and return the envelope in `result.schema.json`.
 | `POST /jobs/{id}/open` | Opens the job's own folder on this computer |
 | `GET /doctor` | What is ready and what is missing |
 | `GET /config`, `PATCH /config` | Settings, never secret values. `paths` and addresses can only be changed in the file. |
+| `GET /model`, `POST /model/start`, `/model/stop` | The language model: `state` (`ready`, `starting`, `stopped`, `missing`, `failed`), a `message` for people, folder and files; load it now or free its memory |
 | `GET /system` | CPU, memory, GPU, disk, active model requests |
 
 The same actions are available as `python -m orchestrator job submit|list|show|logs|pause|resume|cancel|retry|regenerate|approve|reject|rerender` and as MCP tools. `python -m orchestrator run "topic"` makes a video without the server, and `doctor` tells what is missing.
@@ -762,5 +764,5 @@ Two changes to the blueprint's order: a minimal CLI arrives in Phase 1, because 
 | Question | Needed by | Until then |
 |---|---|---|
 | Which image model makes the artwork | Before final art; Phases 1 to 5 use placeholders | `provider: "none"` |
-| Whether a larger language model is worth it on the PC's graphics card | Phase 9 | `qwen3.5:9b`, set in `config.json` |
+| How well and how fast Qwen4 35B A3B works on the PC | Phase 9 | It is the default, not yet tried in a whole video |
 | Final voices for the two characters | Phase 9 | Chosen in the dashboard from eight Kokoro stock voices each. The defaults are `am_puck` for Balthazar and `bm_george` for Octavius |

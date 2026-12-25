@@ -1,4 +1,5 @@
-"""Gets everything the video service needs that is not there yet: Python packages, FFmpeg and the voices.
+"""Gets everything the video service needs that is not there yet: Python packages, FFmpeg, the voices
+and llama.cpp, which runs the language model.
 
 start-video-service.cmd runs this at every start. If nothing is missing, it takes a moment and says nothing.
 Usage: <python of .venv> tools/setup.py
@@ -33,6 +34,8 @@ def main():
     if not all((HOME / "tools/kokoro" / name).is_file() for name in ("kokoro-v1.0.onnx", "voices-v1.0.bin")):
         print("Getting the voices, about 350 MB. This happens once.", flush=True)
         run("tools/get_kokoro.py")
+    if sys.platform == "win32":
+        run("tools/get_llama.py", "--if-needed")
 
 
 if __name__ == "__main__":

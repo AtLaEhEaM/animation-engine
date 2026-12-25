@@ -31,6 +31,7 @@ def serve(home):
     settings = config.load(home / "config.json")
     desk = control.Desk(settings)
     worker = control.Worker(settings, desk.store, llm=Slow(json.loads(ANSWERS.read_text("utf-8"))))
+    worker.use = lambda settings: None  # Saved settings would bring the real model back.
     assert worker.start()
     server.serve(desk, worker)
 
@@ -77,6 +78,7 @@ def use(page, shot):
     expect(page.locator("#trouble")).to_contain_text("Say what should be different")
     page.get_by_label("What should be different?", exact=True).fill("Funnier.")
     page.get_by_role("button", name="No, do it again").click()
+    expect(page.locator("#question")).to_be_hidden()
     expect(page.locator("#log")).to_contain_text("script was sent back: Funnier.", timeout=60000)
     yes = page.get_by_role("button", name="Yes, go on")
     expect(yes).to_be_visible(timeout=60000)
