@@ -70,7 +70,7 @@ if(CMAKE_BUILD_TYPE STREQUAL "Release")
   set_target_properties(animator PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/bin")
 endif()
 
-add_executable(engine_tests tests/animation_test.cpp tests/character_test.cpp tests/conformance_test.cpp tests/core_test.cpp tests/fuzz_test.cpp tests/golden_test.cpp tests/gpu_test.cpp tests/scene_test.cpp tests/schema_test.cpp tests/visuals_test.cpp)
+add_executable(engine_tests tests/animation_test.cpp tests/audio_test.cpp tests/character_test.cpp tests/conformance_test.cpp tests/core_test.cpp tests/export_test.cpp tests/fuzz_test.cpp tests/golden_test.cpp tests/gpu_test.cpp tests/scene_test.cpp tests/schema_test.cpp tests/visuals_test.cpp)
 target_compile_definitions(engine_tests PRIVATE AE_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 target_link_libraries(engine_tests PRIVATE ae_registry Catch2::Catch2WithMain)
 

@@ -6,3 +6,5 @@
 previews/
 __pycache__/
 /tests/golden/diff/
+/examples/*/final/
+/examples/*/audio/mix.wav

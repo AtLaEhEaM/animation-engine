@@ -222,9 +222,13 @@ int choose_workers(int wanted) {
 }
 
 std::string new_render_id(const fs::path& project, const std::string& profile) {
-    std::string stamp = utc_timestamp();
+    const auto now = std::chrono::system_clock::now();
+    std::string stamp = utc_timestamp(now);
     std::erase_if(stamp, [](char c) { return c == '-' || c == ':' || c == 'Z'; });
     std::replace(stamp.begin(), stamp.end(), 'T', '_');
+    char ms[8];
+    std::snprintf(ms, sizeof ms, "%03d", static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count() % 1000));
+    stamp += ms;
     std::error_code error;
     for (int i = 1;; ++i) {
         std::string id = stamp + "_" + profile + (i > 1 ? "_" + std::to_string(i) : "");

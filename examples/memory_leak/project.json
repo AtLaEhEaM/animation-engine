@@ -1,0 +1,568 @@
+{
+  "schema_version": "1.0",
+  "kind": "project",
+  "id": "memory_leak",
+  "title": "One word that eats your memory",
+  "description": "A finished 52-second lesson with voices, music, sound effects and captions, cut to a beat of 120 a minute.",
+  "seed": 120,
+  "canvas": {
+    "width": 1920,
+    "height": 1080,
+    "fps": {
+      "num": 30,
+      "den": 1
+    },
+    "background": "#10151C"
+  },
+  "stages": [
+    {
+      "id": "studio",
+      "environment": "technical_studio"
+    },
+    {
+      "id": "word",
+      "environment": "concept_stage"
+    },
+    {
+      "id": "heap",
+      "environment": "concept_stage"
+    },
+    {
+      "id": "loop",
+      "environment": "concept_stage"
+    },
+    {
+      "id": "title",
+      "environment": "concept_stage"
+    },
+    {
+      "id": "chart",
+      "environment": "concept_stage"
+    },
+    {
+      "id": "ram",
+      "environment": "concept_stage"
+    },
+    {
+      "id": "crash",
+      "environment": "concept_stage"
+    },
+    {
+      "id": "fix",
+      "environment": "concept_stage"
+    },
+    {
+      "id": "smart",
+      "environment": "concept_stage"
+    },
+    {
+      "id": "clean",
+      "environment": "concept_stage"
+    },
+    {
+      "id": "sum",
+      "environment": "concept_stage"
+    }
+  ],
+  "assets": [
+    {
+      "id": "music.groove_120",
+      "version": 1
+    },
+    {
+      "id": "sfx.buzz",
+      "version": 1
+    },
+    {
+      "id": "sfx.click",
+      "version": 1
+    },
+    {
+      "id": "sfx.ding",
+      "version": 1
+    },
+    {
+      "id": "sfx.footstep_soft",
+      "version": 1
+    },
+    {
+      "id": "sfx.pop",
+      "version": 1
+    },
+    {
+      "id": "sfx.thud",
+      "version": 1
+    },
+    {
+      "id": "sfx.whoosh",
+      "version": 1
+    }
+  ],
+  "objects": [
+    {
+      "id": "balthazar",
+      "type": "character",
+      "character": "balthazar",
+      "stages": [
+        "studio"
+      ],
+      "layer": "characters_front",
+      "facing": "right",
+      "expression": "exhausted",
+      "transform": {
+        "mark": "left_near_monitor"
+      }
+    },
+    {
+      "id": "octopus",
+      "type": "character",
+      "character": "octopus",
+      "stages": [
+        "studio"
+      ],
+      "layer": "characters_front",
+      "facing": "left",
+      "expression": "smug",
+      "mood": "purple",
+      "transform": {
+        "mark": "right_default"
+      }
+    },
+    {
+      "id": "screen",
+      "type": "component",
+      "component": "code.terminal",
+      "parent": "main_monitor#screen",
+      "transform": {
+        "position": [
+          800,
+          450
+        ]
+      },
+      "props": {
+        "title": "game.exe",
+        "width": 1480,
+        "font_size": 76
+      }
+    },
+    {
+      "id": "word_new",
+      "type": "text",
+      "text": "new",
+      "style": "title",
+      "size": 400,
+      "stages": [
+        "word"
+      ],
+      "layer": "characters_back",
+      "transform": {
+        "position": [
+          960,
+          470
+        ]
+      },
+      "color": "#EDB93A"
+    },
+    {
+      "id": "memory",
+      "type": "component",
+      "component": "memory.stack_heap",
+      "stages": [
+        "heap"
+      ],
+      "layer": "characters_back",
+      "transform": {
+        "position": [
+          960,
+          470
+        ]
+      },
+      "props": {
+        "width": 1560,
+        "height": 740,
+        "font_size": 40,
+        "stack_frames": [
+          {
+            "id": "main",
+            "label": "main()"
+          }
+        ]
+      }
+    },
+    {
+      "id": "code",
+      "type": "component",
+      "component": "code.window",
+      "stages": [
+        "loop"
+      ],
+      "layer": "characters_back",
+      "transform": {
+        "position": [
+          960,
+          470
+        ]
+      },
+      "props": {
+        "language": "cpp",
+        "title": "game.cpp",
+        "width": 1400,
+        "font_size": 72,
+        "source": "while (playing) {\n    int* p = new int(42);\n    draw(*p);\n}"
+      }
+    },
+    {
+      "id": "leak_a",
+      "type": "text",
+      "text": "MEMORY",
+      "style": "title",
+      "size": 210,
+      "stages": [
+        "title"
+      ],
+      "layer": "characters_back",
+      "transform": {
+        "position": [
+          960,
+          360
+        ]
+      },
+      "color": "#E6EDF3"
+    },
+    {
+      "id": "leak_b",
+      "type": "text",
+      "text": "LEAK",
+      "style": "title",
+      "size": 280,
+      "stages": [
+        "title"
+      ],
+      "layer": "characters_back",
+      "transform": {
+        "position": [
+          960,
+          590
+        ]
+      },
+      "color": "#D0453F"
+    },
+    {
+      "id": "usage",
+      "type": "component",
+      "component": "diagram.chart",
+      "stages": [
+        "chart"
+      ],
+      "layer": "characters_back",
+      "transform": {
+        "position": [
+          960,
+          470
+        ]
+      },
+      "props": {
+        "kind": "bar",
+        "width": 1400,
+        "height": 760,
+        "font_size": 44,
+        "axes": {
+          "x_label": "Hours of play",
+          "y_label": "Memory in use, %",
+          "categories": [
+            "0",
+            "1",
+            "2",
+            "3"
+          ]
+        },
+        "series": [
+          {
+            "name": "Used",
+            "values": [
+              4,
+              35,
+              68,
+              100
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "ram",
+      "type": "component",
+      "component": "memory.blocks",
+      "stages": [
+        "ram"
+      ],
+      "layer": "characters_back",
+      "transform": {
+        "position": [
+          960,
+          450
+        ]
+      },
+      "props": {
+        "cells": [
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        "start_address": "0x5A00",
+        "cell_width": 164,
+        "cell_height": 92,
+        "cell_bytes": 4,
+        "font_size": 54
+      }
+    },
+    {
+      "id": "crash",
+      "type": "component",
+      "component": "code.terminal",
+      "stages": [
+        "crash"
+      ],
+      "layer": "characters_back",
+      "transform": {
+        "position": [
+          960,
+          450
+        ]
+      },
+      "props": {
+        "title": "game.exe",
+        "width": 1300,
+        "height": 640,
+        "font_size": 70
+      }
+    },
+    {
+      "id": "fix",
+      "type": "component",
+      "component": "code.window",
+      "stages": [
+        "fix"
+      ],
+      "layer": "characters_back",
+      "transform": {
+        "position": [
+          960,
+          470
+        ]
+      },
+      "props": {
+        "language": "cpp",
+        "title": "game.cpp",
+        "width": 1400,
+        "font_size": 72,
+        "source": "while (playing) {\n    int* p = new int(42);\n    draw(*p);\n}"
+      }
+    },
+    {
+      "id": "smart",
+      "type": "component",
+      "component": "code.window",
+      "stages": [
+        "smart"
+      ],
+      "layer": "characters_back",
+      "transform": {
+        "position": [
+          960,
+          470
+        ]
+      },
+      "props": {
+        "language": "cpp",
+        "title": "game.cpp",
+        "width": 1660,
+        "font_size": 64,
+        "source": "while (playing) {\n    int* p = new int(42);\n    draw(*p);\n}"
+      }
+    },
+    {
+      "id": "clean",
+      "type": "component",
+      "component": "memory.stack_heap",
+      "stages": [
+        "clean"
+      ],
+      "layer": "characters_back",
+      "transform": {
+        "position": [
+          960,
+          470
+        ]
+      },
+      "props": {
+        "width": 1560,
+        "height": 740,
+        "font_size": 46,
+        "stack_frames": [
+          {
+            "id": "main",
+            "label": "main()",
+            "variables": [
+              {
+                "id": "p",
+                "type": "smart",
+                "points_to": "box"
+              }
+            ]
+          }
+        ],
+        "blocks": [
+          {
+            "id": "box",
+            "label": "int",
+            "value": 42
+          }
+        ]
+      }
+    },
+    {
+      "id": "sum_new",
+      "type": "text",
+      "text": "1 × new",
+      "style": "title",
+      "size": 190,
+      "stages": [
+        "sum"
+      ],
+      "layer": "characters_back",
+      "transform": {
+        "position": [
+          960,
+          330
+        ]
+      },
+      "color": "#EDB93A"
+    },
+    {
+      "id": "sum_del",
+      "type": "text",
+      "text": "1 × delete",
+      "style": "title",
+      "size": 190,
+      "stages": [
+        "sum"
+      ],
+      "layer": "characters_back",
+      "transform": {
+        "position": [
+          960,
+          600
+        ]
+      },
+      "color": "#4FB286"
+    },
+    {
+      "id": "caption_shadow",
+      "type": "text",
+      "text": " ",
+      "style": "title",
+      "size": 84,
+      "stages": [
+        "studio",
+        "word",
+        "heap",
+        "loop",
+        "title",
+        "chart",
+        "ram",
+        "crash",
+        "fix",
+        "smart",
+        "clean",
+        "sum"
+      ],
+      "layer": "overlay",
+      "transform": {
+        "position": [
+          965,
+          956
+        ]
+      },
+      "color": "#0A0D12",
+      "z": 0
+    },
+    {
+      "id": "caption",
+      "type": "text",
+      "text": " ",
+      "style": "title",
+      "size": 84,
+      "stages": [
+        "studio",
+        "word",
+        "heap",
+        "loop",
+        "title",
+        "chart",
+        "ram",
+        "crash",
+        "fix",
+        "smart",
+        "clean",
+        "sum"
+      ],
+      "layer": "overlay",
+      "transform": {
+        "position": [
+          960,
+          950
+        ]
+      },
+      "color": "#FFFFFF",
+      "z": 1
+    }
+  ],
+  "audio_mix": {
+    "sample_rate": 48000,
+    "loudness_lufs": -14,
+    "true_peak_db": -1,
+    "duck_db": -7,
+    "duck_attack_ms": 80,
+    "duck_release_ms": 250,
+    "event_sounds": {
+      "footstep": "sfx.footstep_soft"
+    }
+  },
+  "timeline": "timeline/timeline.json",
+  "export": {
+    "profile": "final",
+    "min_duration_ms": 40000,
+    "max_duration_ms": 60000,
+    "subtitles": true
+  }
+}
