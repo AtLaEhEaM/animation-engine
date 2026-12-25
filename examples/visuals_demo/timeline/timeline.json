@@ -1,0 +1,831 @@
+{
+  "schema_version": "1.0",
+  "kind": "timeline",
+  "project_id": "visuals_demo",
+  "duration_ms": 30000,
+  "chunks": [
+    {
+      "id": "chunk_01",
+      "start_ms": 0,
+      "end_ms": 12000,
+      "title": "Searching"
+    },
+    {
+      "id": "chunk_02",
+      "start_ms": 12000,
+      "end_ms": 30000,
+      "title": "Building"
+    }
+  ],
+  "shots": [
+    {
+      "id": "shot_hook",
+      "stage": "studio",
+      "preset": "studio_wide",
+      "start_ms": 0
+    },
+    {
+      "id": "shot_fix",
+      "stage": "fix",
+      "preset": "concept_stage",
+      "start_ms": 2000,
+      "transition_in": {
+        "type": "dissolve",
+        "duration_ms": 250
+      }
+    },
+    {
+      "id": "shot_run",
+      "stage": "run",
+      "preset": "concept_stage",
+      "start_ms": 4000,
+      "transition_in": {
+        "type": "wipe_left",
+        "duration_ms": 250
+      }
+    },
+    {
+      "id": "shot_cells",
+      "stage": "cells",
+      "preset": "concept_stage",
+      "start_ms": 6000,
+      "transition_in": {
+        "type": "cut",
+        "duration_ms": 0
+      }
+    },
+    {
+      "id": "shot_order",
+      "stage": "order",
+      "preset": "concept_stage",
+      "start_ms": 8000,
+      "transition_in": {
+        "type": "cut",
+        "duration_ms": 0
+      }
+    },
+    {
+      "id": "shot_tree",
+      "stage": "tree",
+      "preset": "concept_stage",
+      "start_ms": 10000,
+      "transition_in": {
+        "type": "zoom_through",
+        "duration_ms": 300
+      }
+    },
+    {
+      "id": "shot_chart",
+      "stage": "chart",
+      "preset": "concept_stage",
+      "start_ms": 12000,
+      "transition_in": {
+        "type": "cut",
+        "duration_ms": 0
+      }
+    },
+    {
+      "id": "shot_table",
+      "stage": "table",
+      "preset": "concept_stage",
+      "start_ms": 14000,
+      "transition_in": {
+        "type": "cut",
+        "duration_ms": 0
+      }
+    },
+    {
+      "id": "shot_cache",
+      "stage": "cache",
+      "preset": "concept_stage",
+      "start_ms": 16000,
+      "transition_in": {
+        "type": "wipe_right",
+        "duration_ms": 250
+      }
+    },
+    {
+      "id": "shot_servers",
+      "stage": "servers",
+      "preset": "concept_stage",
+      "start_ms": 18000,
+      "transition_in": {
+        "type": "cut",
+        "duration_ms": 0
+      }
+    },
+    {
+      "id": "shot_build",
+      "stage": "build",
+      "preset": "concept_stage",
+      "start_ms": 20000,
+      "transition_in": {
+        "type": "cut",
+        "duration_ms": 0
+      }
+    },
+    {
+      "id": "shot_bytes",
+      "stage": "bytes",
+      "preset": "concept_stage",
+      "start_ms": 22000,
+      "transition_in": {
+        "type": "cut",
+        "duration_ms": 0
+      }
+    },
+    {
+      "id": "shot_leak",
+      "stage": "leak",
+      "preset": "concept_stage",
+      "start_ms": 24000,
+      "transition_in": {
+        "type": "cut",
+        "duration_ms": 0
+      }
+    },
+    {
+      "id": "shot_softmax",
+      "stage": "softmax",
+      "preset": "concept_stage",
+      "start_ms": 27000,
+      "transition_in": {
+        "type": "fade_black",
+        "duration_ms": 400
+      }
+    }
+  ],
+  "clips": [
+    {
+      "id": "c01_reveal_lines",
+      "type": "action",
+      "target": "search",
+      "action": "reveal_lines",
+      "start_ms": 0,
+      "duration_ms": 1000,
+      "params": {
+        "from": 1,
+        "to": 5
+      }
+    },
+    {
+      "id": "c02_focus",
+      "type": "action",
+      "target": "camera",
+      "action": "focus",
+      "start_ms": 750,
+      "duration_ms": 750,
+      "params": {
+        "at": "search",
+        "margin": 40
+      }
+    },
+    {
+      "id": "c03_highlight_lines",
+      "type": "action",
+      "target": "search",
+      "action": "highlight_lines",
+      "start_ms": 1500,
+      "duration_ms": 500,
+      "params": {
+        "from": 2,
+        "to": 3
+      }
+    },
+    {
+      "id": "c04_replace_lines",
+      "type": "action",
+      "target": "code",
+      "action": "replace_lines",
+      "start_ms": 2250,
+      "duration_ms": 500,
+      "params": {
+        "from": 2,
+        "to": 4,
+        "source": "    auto at = lower_bound(v.begin(), v.end(), x);\n    return at - v.begin();"
+      }
+    },
+    {
+      "id": "c05_highlight_lines",
+      "type": "action",
+      "target": "code",
+      "action": "highlight_lines",
+      "start_ms": 3000,
+      "duration_ms": 500,
+      "params": {
+        "from": 2
+      }
+    },
+    {
+      "id": "c06_dramatic_zoom",
+      "type": "action",
+      "target": "camera",
+      "action": "dramatic_zoom",
+      "start_ms": 3000,
+      "duration_ms": 400,
+      "params": {
+        "zoom": 1.12
+      }
+    },
+    {
+      "id": "c07_type_command",
+      "type": "action",
+      "target": "terminal",
+      "action": "type_command",
+      "start_ms": 4200,
+      "duration_ms": 800,
+      "params": {
+        "text": "g++ -O2 search.cpp && ./a.out"
+      }
+    },
+    {
+      "id": "c08_print_output",
+      "type": "action",
+      "target": "terminal",
+      "action": "print_output",
+      "start_ms": 5100,
+      "duration_ms": 250,
+      "params": {
+        "lines": [
+          "linear   160 steps",
+          "binary     8 steps"
+        ]
+      }
+    },
+    {
+      "id": "c09_shake",
+      "type": "action",
+      "target": "camera",
+      "action": "shake",
+      "start_ms": 5100,
+      "duration_ms": 400,
+      "params": {
+        "amplitude": 10
+      }
+    },
+    {
+      "id": "c10_highlight",
+      "type": "action",
+      "target": "array",
+      "action": "highlight",
+      "start_ms": 6000,
+      "duration_ms": 500,
+      "params": {
+        "from": 0,
+        "to": 6
+      }
+    },
+    {
+      "id": "c11_highlight",
+      "type": "action",
+      "target": "array",
+      "action": "highlight",
+      "start_ms": 6500,
+      "duration_ms": 500,
+      "params": {
+        "from": 3
+      }
+    },
+    {
+      "id": "c12_highlight",
+      "type": "action",
+      "target": "array",
+      "action": "highlight",
+      "start_ms": 7000,
+      "duration_ms": 500,
+      "params": {
+        "from": 4,
+        "to": 6
+      }
+    },
+    {
+      "id": "c13_highlight",
+      "type": "action",
+      "target": "array",
+      "action": "highlight",
+      "start_ms": 7500,
+      "duration_ms": 500,
+      "params": {
+        "from": 5
+      }
+    },
+    {
+      "id": "c14_compare",
+      "type": "action",
+      "target": "sorting",
+      "action": "compare",
+      "start_ms": 8000,
+      "duration_ms": 500,
+      "params": {
+        "a": 0,
+        "b": 1
+      }
+    },
+    {
+      "id": "c15_swap",
+      "type": "action",
+      "target": "sorting",
+      "action": "swap",
+      "start_ms": 8500,
+      "duration_ms": 500,
+      "params": {
+        "a": 0,
+        "b": 1
+      }
+    },
+    {
+      "id": "c16_insert",
+      "type": "action",
+      "target": "sorting",
+      "action": "insert",
+      "start_ms": 9000,
+      "duration_ms": 500,
+      "params": {
+        "index": 2,
+        "value": 5
+      }
+    },
+    {
+      "id": "c17_remove",
+      "type": "action",
+      "target": "sorting",
+      "action": "remove",
+      "start_ms": 9500,
+      "duration_ms": 500,
+      "params": {
+        "index": 4
+      }
+    },
+    {
+      "id": "c18_reveal",
+      "type": "action",
+      "target": "graph",
+      "action": "reveal",
+      "start_ms": 10000,
+      "duration_ms": 700,
+      "params": {}
+    },
+    {
+      "id": "c19_visit",
+      "type": "action",
+      "target": "graph",
+      "action": "visit",
+      "start_ms": 10750,
+      "duration_ms": 250,
+      "params": {
+        "node": "a"
+      }
+    },
+    {
+      "id": "c20_visit",
+      "type": "action",
+      "target": "graph",
+      "action": "visit",
+      "start_ms": 11000,
+      "duration_ms": 250,
+      "params": {
+        "node": "b"
+      }
+    },
+    {
+      "id": "c21_highlight_path",
+      "type": "action",
+      "target": "graph",
+      "action": "highlight_path",
+      "start_ms": 11250,
+      "duration_ms": 500,
+      "params": {
+        "path": [
+          "a",
+          "b",
+          "e"
+        ]
+      }
+    },
+    {
+      "id": "c22_follow",
+      "type": "action",
+      "target": "camera",
+      "action": "follow",
+      "start_ms": 10000,
+      "duration_ms": 2000,
+      "params": {
+        "target": "graph",
+        "smoothing_ms": 200
+      }
+    },
+    {
+      "id": "c23_draw",
+      "type": "action",
+      "target": "growth",
+      "action": "draw",
+      "start_ms": 12000,
+      "duration_ms": 1000,
+      "params": {}
+    },
+    {
+      "id": "c24_highlight_point",
+      "type": "action",
+      "target": "growth",
+      "action": "highlight_point",
+      "start_ms": 13250,
+      "duration_ms": 750,
+      "params": {
+        "series": "Binary",
+        "point": 5
+      }
+    },
+    {
+      "id": "c25_zoom_to",
+      "type": "action",
+      "target": "camera",
+      "action": "zoom_to",
+      "start_ms": 13250,
+      "duration_ms": 500,
+      "params": {
+        "zoom": 1.08
+      }
+    },
+    {
+      "id": "c26_reveal_row",
+      "type": "action",
+      "target": "costs",
+      "action": "reveal_row",
+      "start_ms": 14000,
+      "duration_ms": 250,
+      "params": {
+        "row": 1
+      }
+    },
+    {
+      "id": "c27_reveal_row",
+      "type": "action",
+      "target": "costs",
+      "action": "reveal_row",
+      "start_ms": 14250,
+      "duration_ms": 250,
+      "params": {
+        "row": 2
+      }
+    },
+    {
+      "id": "c28_reveal_row",
+      "type": "action",
+      "target": "costs",
+      "action": "reveal_row",
+      "start_ms": 14500,
+      "duration_ms": 250,
+      "params": {
+        "row": 3
+      }
+    },
+    {
+      "id": "c29_set_cell",
+      "type": "action",
+      "target": "costs",
+      "action": "set_cell",
+      "start_ms": 15000,
+      "duration_ms": 250,
+      "params": {
+        "row": 2,
+        "column": 3,
+        "value": "O(1)"
+      }
+    },
+    {
+      "id": "c30_highlight_cell",
+      "type": "action",
+      "target": "costs",
+      "action": "highlight_cell",
+      "start_ms": 15250,
+      "duration_ms": 750,
+      "params": {
+        "row": 2,
+        "column": 3
+      }
+    },
+    {
+      "id": "c31_reveal_all",
+      "type": "action",
+      "target": "flow",
+      "action": "reveal_all",
+      "start_ms": 16000,
+      "duration_ms": 700,
+      "params": {}
+    },
+    {
+      "id": "c32_walk_path",
+      "type": "action",
+      "target": "flow",
+      "action": "walk_path",
+      "start_ms": 16800,
+      "duration_ms": 1100,
+      "params": {
+        "path": [
+          "start",
+          "check",
+          "load",
+          "answer"
+        ]
+      }
+    },
+    {
+      "id": "c33_appear",
+      "type": "action",
+      "target": "client",
+      "action": "appear",
+      "start_ms": 18000,
+      "duration_ms": 250,
+      "params": {}
+    },
+    {
+      "id": "c34_appear",
+      "type": "action",
+      "target": "server",
+      "action": "appear",
+      "start_ms": 18250,
+      "duration_ms": 250,
+      "params": {}
+    },
+    {
+      "id": "c35_draw",
+      "type": "action",
+      "target": "request",
+      "action": "draw",
+      "start_ms": 18500,
+      "duration_ms": 400,
+      "params": {}
+    },
+    {
+      "id": "c36_flow",
+      "type": "action",
+      "target": "request",
+      "action": "flow",
+      "start_ms": 18900,
+      "duration_ms": 1100,
+      "params": {
+        "count": 4
+      }
+    },
+    {
+      "id": "c37_pulse",
+      "type": "action",
+      "target": "server",
+      "action": "pulse",
+      "start_ms": 19250,
+      "duration_ms": 500,
+      "params": {}
+    },
+    {
+      "id": "c38_pan_to",
+      "type": "action",
+      "target": "camera",
+      "action": "pan_to",
+      "start_ms": 18000,
+      "duration_ms": 1750,
+      "params": {
+        "at": [
+          1000,
+          540
+        ]
+      }
+    },
+    {
+      "id": "c39_reveal_step",
+      "type": "action",
+      "target": "stages",
+      "action": "reveal_step",
+      "start_ms": 20000,
+      "duration_ms": 200,
+      "params": {
+        "step": 1
+      }
+    },
+    {
+      "id": "c40_reveal_step",
+      "type": "action",
+      "target": "stages",
+      "action": "reveal_step",
+      "start_ms": 20200,
+      "duration_ms": 200,
+      "params": {
+        "step": 2
+      }
+    },
+    {
+      "id": "c41_reveal_step",
+      "type": "action",
+      "target": "stages",
+      "action": "reveal_step",
+      "start_ms": 20400,
+      "duration_ms": 200,
+      "params": {
+        "step": 3
+      }
+    },
+    {
+      "id": "c42_reveal_step",
+      "type": "action",
+      "target": "stages",
+      "action": "reveal_step",
+      "start_ms": 20600,
+      "duration_ms": 200,
+      "params": {
+        "step": 4
+      }
+    },
+    {
+      "id": "c43_complete_step",
+      "type": "action",
+      "target": "stages",
+      "action": "complete_step",
+      "start_ms": 20900,
+      "duration_ms": 250,
+      "params": {
+        "step": 1
+      }
+    },
+    {
+      "id": "c44_complete_step",
+      "type": "action",
+      "target": "stages",
+      "action": "complete_step",
+      "start_ms": 21150,
+      "duration_ms": 250,
+      "params": {
+        "step": 2
+      }
+    },
+    {
+      "id": "c45_complete_step",
+      "type": "action",
+      "target": "stages",
+      "action": "complete_step",
+      "start_ms": 21400,
+      "duration_ms": 250,
+      "params": {
+        "step": 3
+      }
+    },
+    {
+      "id": "c46_complete_step",
+      "type": "action",
+      "target": "stages",
+      "action": "complete_step",
+      "start_ms": 21650,
+      "duration_ms": 250,
+      "params": {
+        "step": 4
+      }
+    },
+    {
+      "id": "c47_fill",
+      "type": "action",
+      "target": "cells_ram",
+      "action": "fill",
+      "start_ms": 22250,
+      "duration_ms": 250,
+      "params": {
+        "from": 4,
+        "to": 4,
+        "value": "2A"
+      }
+    },
+    {
+      "id": "c48_fill",
+      "type": "action",
+      "target": "cells_ram",
+      "action": "fill",
+      "start_ms": 22500,
+      "duration_ms": 250,
+      "params": {
+        "from": 5,
+        "to": 7,
+        "value": "00"
+      }
+    },
+    {
+      "id": "c49_highlight_range",
+      "type": "action",
+      "target": "cells_ram",
+      "action": "highlight_range",
+      "start_ms": 22750,
+      "duration_ms": 1250,
+      "params": {
+        "from": 4,
+        "to": 7,
+        "label": "int, 4 bytes"
+      }
+    },
+    {
+      "id": "c50_dereference",
+      "type": "action",
+      "target": "memory",
+      "action": "dereference",
+      "start_ms": 24000,
+      "duration_ms": 750,
+      "params": {
+        "pointer": "p"
+      }
+    },
+    {
+      "id": "c51_free",
+      "type": "action",
+      "target": "memory",
+      "action": "free",
+      "start_ms": 24750,
+      "duration_ms": 350,
+      "params": {
+        "id": "block"
+      }
+    },
+    {
+      "id": "c52_dereference",
+      "type": "action",
+      "target": "memory",
+      "action": "dereference",
+      "start_ms": 25250,
+      "duration_ms": 750,
+      "params": {
+        "pointer": "p",
+        "allow_invalid": true
+      }
+    },
+    {
+      "id": "c53_shake",
+      "type": "action",
+      "target": "camera",
+      "action": "shake",
+      "start_ms": 25550,
+      "duration_ms": 450,
+      "params": {
+        "amplitude": 14
+      }
+    },
+    {
+      "id": "c54_disconnect_pointer",
+      "type": "action",
+      "target": "memory",
+      "action": "disconnect_pointer",
+      "start_ms": 26100,
+      "duration_ms": 300,
+      "params": {
+        "from": "p"
+      }
+    },
+    {
+      "id": "c55_reveal",
+      "type": "action",
+      "target": "formula",
+      "action": "reveal",
+      "start_ms": 27250,
+      "duration_ms": 1000,
+      "params": {}
+    },
+    {
+      "id": "c56_highlight_term",
+      "type": "action",
+      "target": "formula",
+      "action": "highlight_term",
+      "start_ms": 28500,
+      "duration_ms": 1000,
+      "params": {
+        "term": "\\sum_{j=1}^{n} e^{z_j}"
+      }
+    },
+    {
+      "id": "c57_focus",
+      "type": "action",
+      "target": "camera",
+      "action": "focus",
+      "start_ms": 28350,
+      "duration_ms": 400,
+      "params": {
+        "at": "formula",
+        "margin": 180
+      }
+    },
+    {
+      "id": "c58_reset",
+      "type": "action",
+      "target": "camera",
+      "action": "reset",
+      "start_ms": 29400,
+      "duration_ms": 500,
+      "params": {}
+    },
+    {
+      "id": "octopus_wave",
+      "type": "action",
+      "target": "octopus",
+      "action": "wave",
+      "start_ms": 200,
+      "duration_ms": 1200
+    }
+  ],
+  "audio": {
+    "dialogue": [],
+    "sfx": [],
+    "music": []
+  }
+}

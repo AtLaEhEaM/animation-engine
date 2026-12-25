@@ -326,7 +326,8 @@ private:
     // Plays every component through once. This finds actions that make no sense when they happen.
     void build_components() {
         for (auto& [id, props] : component_props_) {
-            if (broken_components_.contains(id)) continue;
+            // An ID that is already taken has been reported, and names something else.
+            if (broken_components_.contains(id) || !objects_.contains(id) || !component_type_of(id)) continue;
             std::vector<ComponentAction> actions = std::move(component_actions_[id]);
             std::stable_sort(actions.begin(), actions.end(), [](const ComponentAction& a, const ComponentAction& b) { return std::pair(a.start, a.end) < std::pair(b.start, b.end); });
             bool ok = true;

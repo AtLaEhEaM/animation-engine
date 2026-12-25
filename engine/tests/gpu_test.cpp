@@ -71,7 +71,7 @@ TEST_CASE("the GPU draws the approved frames like the CPU") {
 
 TEST_CASE("the GPU draws a frame the same way every time") {
     const auto device = graphics();
-    for (const auto& [name, every] : {std::pair{"studio_frame", 9}, std::pair{"sprite_movement", 7}, std::pair{"character_demo", 20}}) {
+    for (const auto& [name, every] : {std::pair{"studio_frame", 9}, std::pair{"sprite_movement", 7}, std::pair{"character_demo", 20}, std::pair{"visuals_demo", 37}}) {
         const Renderer renderer = open_example(name, device);
         std::vector<std::int64_t> frames;
         for (std::int64_t frame = 0; frame < renderer.project().frames; frame += every) frames.push_back(frame);

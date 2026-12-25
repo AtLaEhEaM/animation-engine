@@ -502,7 +502,7 @@ ComponentType code_window_type() {
         "font_size": { "type": "number", "minimum": 12, "maximum": 200, "default": 44 },
         "line_numbers": { "type": "boolean", "default": true }
       } })json");
-    out.example = {{"language", "cpp"}, {"title", "main.cpp"}, {"source", "#include <iostream>\n\nint main() {\n    int* p = new int(42);  // on the heap\n    std::cout << *p << \"\\n\";\n    delete p;\n}"}};
+    out.example = {{"language", "cpp"}, {"height", 340}, {"title", "main.cpp"}, {"source", "#include <iostream>\n\nint main() {\n    int* p = new int(42);  // on the heap\n    std::cout << *p << \"\\n\";\n    delete p;\n}"}};
     out.parts = {"title", "line_<number>"};
     const Json range = Json::parse(R"json({ "type": "object", "additionalProperties": false, "required": ["from"],
       "properties": { "from": { "type": "integer", "minimum": 1, "maximum": 2000 }, "to": { "type": "integer", "minimum": 1, "maximum": 2000, "description": "The same as from, if left out." } } })json");

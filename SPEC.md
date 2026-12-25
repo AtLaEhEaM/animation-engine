@@ -1,6 +1,6 @@
 # Animation Engine: technical specification
 
-Version 1.3, 25 December 2026 (Phase 0, updated by Phases 1 to 3 and the GPU renderer). This turns the project blueprint into decisions that a coding agent can implement. Where the two differ, section 2 says so and this document wins. "Must" marks a requirement that a test has to cover.
+Version 1.4, 25 December 2026 (Phase 0, updated by Phases 1 to 4 and the GPU renderer). This turns the project blueprint into decisions that a coding agent can implement. Where the two differ, section 2 says so and this document wins. "Must" marks a requirement that a test has to cover.
 
 Files that belong to this specification:
 
@@ -12,6 +12,7 @@ Files that belong to this specification:
 | `templates/characters/*.json` | The rigs of Balthazar and the octopus, with their placeholder shapes |
 | `examples/character_demo/` | Fourteen seconds in which both characters act and talk, with silent stand-in audio |
 | `examples/pointer_demo/` | A valid 12-second project using placeholder art and silent stand-in audio |
+| `examples/visuals_demo/` | Thirty seconds with every component, camera action and transition, cut to a beat, without sound |
 | `tests/invalid_cases.json` | Edits that break the sample, with the error code each must produce |
 | `tests/invalid_cases_engine.json` | More of them, for rules that only the engine checks |
 | `tools/check_specs.py` | Checks all of the above. It is the reference for the engine's validator. |
@@ -326,13 +327,16 @@ Camera state is `center`, `zoom` (1 shows the full canvas) and `rotation`.
 - Each shot starts from its preset. Camera clips target `camera`, change it within the shot and must not cross into the next (`E_CAMERA_CROSSES_SHOT`).
 - Camera actions: `pan_to` (`at`), `zoom_to` (`zoom`), `focus` (`at`, [`margin`], fits an object or part), `follow` (`target`, [`smoothing_ms`]), `shake` ([`amplitude`, `frequency`]), `dramatic_zoom` ([`zoom`]), `reset`. `follow` averages the target's position over a trailing window, so it stays a pure function of time.
 - **Bounds.** After all camera motion, the visible rectangle, including rotation, must lie inside the environment's bounds. If it is too large, zoom rises just enough; then the centre is moved inside. Shake is applied before this step and uses the 5% margin.
-- Transitions: `cut`, `dissolve`, `fade_black`, `wipe_left`, `wipe_right`, `zoom_through`. During one, both shots are drawn. The outgoing shot keeps animating past its end.
+- `dramatic_zoom` multiplies the zoom there is, by 1.5 unless told otherwise. `focus` works on characters, components and their parts, such as `memory_diagram#block_a`.
+- Transitions: `cut`, `dissolve`, `fade_black`, `wipe_left`, `wipe_right`, `zoom_through`. During one, both shots are drawn. The outgoing shot keeps animating past its end. A transition runs in the first moments of the new shot, so that a cut placed on a word or a beat stays there. It must be over before that shot ends (`E_SHOT_COVERAGE`). On the first shot it comes from the background colour.
 
 ## 9. Technical visuals
 
 A component is a parameterised object that draws itself, exposes parts and has its own actions. Parts are addressed as `object#part`, for example `memory_diagram#block_a`, and can be the target of arrows, pointing and camera focus.
 
-Each component is one C++ class registered with: ID, property schema, parts, anchors, animatable properties, actions, events, one example and a validation function. Registration without a description and a working example must fail the build's test step.
+Each component is one C++ class registered with: ID, property schema, parts, anchors, animatable properties, actions, events, one example and a validation function. Registration without a description and a working example must fail the build's test step. The classes are in `engine/src/visuals`.
+
+A component is made once, from its properties and all of its actions in order of time. It plays through them, so it knows what exists at every moment and refuses what makes no sense then (`E_COMPONENT_STATE`). After that, drawing any moment is a pure function of time.
 
 ### 9.1 Layout rules
 
@@ -340,6 +344,8 @@ Each component is one C++ class registered with: ID, property schema, parts, anc
 - Theme colours and text styles come from `templates/theme.json`, created in Phase 1: background `#10151C`, panel `#1A222D`, line `#3A4757`, text `#E6EDF3`, muted `#8B9BAB`, accent `#5CC8FF`, ok `#4FB286`, warn `#EDB93A`, danger `#D0453F`.
 - Text must be at least 24 pixels high on the final frame while it is meant to be read, otherwise `W_TEXT_TOO_SMALL`. On the main monitor in `studio_wide`, that means a size of 40 or more in screen units.
 - Text and diagrams must stay within a safe area 5% inside the frame (`W_OUTSIDE_SAFE_AREA`).
+- Both warnings come from looking at the finished picture every 200 ms, outside transitions. Content of monitors is exempt from the safe area, and the small side monitors from both. While a camera move goes closer to something, what it leaves behind may be cut off.
+- Text widths are computed from the font files (`core/font_metrics`), so a layout does not depend on who draws it.
 
 ### 9.2 Catalogue
 
@@ -365,7 +371,18 @@ Each component is one C++ class registered with: ID, property schema, parts, anc
 | `ai.neural_network`, `ai.tokens`, `ai.attention`, `ai.embeddings`, `ai.pipeline` | per component | per component | 4+ |
 | `system.architecture` | `nodes` (`database`, `load_balancer`, `queue`, `cache`, `service`), `links` | `route_request`, `replicate`, `shard`, `enqueue`, `dequeue`, `fail_node`, `recover_node` | 4+ |
 
-Math supports numbers, letters, operators, Greek letters, `\frac`, `\sqrt`, `\sum`, `\int`, `\log`, superscripts, subscripts, parentheses and `\text`. Anything else is `E_MATH_UNSUPPORTED`.
+Math supports numbers, letters, operators, Greek letters, `\frac`, `\sqrt`, `\sum`, `\int`, `\log`, superscripts, subscripts, parentheses and `\text`, and also `\prod`, `\left`, `\right`, `\quad`, function names such as `\sin` and `\max`, and common symbols such as `\leq`, `\infty` and `\partial`. Anything else is `E_MATH_UNSUPPORTED`.
+
+Rules that all of them share:
+
+- Lines of code, rows, steps and chart points are numbered from 1. Array items and memory cells are numbered from 0, as in code.
+- Something that a reveal or type action names is hidden until then. Everything else is there from the start.
+- `highlight_lines` lasts until `clear_highlight` or the next `highlight_lines`. Other highlights last as long as their clip.
+- `allow_invalid` belongs to `dereference`, `free` and `set_value`. A freed block stays visible in grey.
+- `diagram.connector` follows the objects and parts it connects. Nothing can be attached to a connector.
+- Syntax colours come from a small lexer of our own for `cpp`, `c`, `python`, `json`, `bash` and `sql`. Colouring needs no full parser, and this avoids one more dependency per language.
+- Formulas use the bundled font STIX Two Math (SIL Open Font License).
+- The 4+ components are accepted and drawn as labelled boxes. `project validate` lists them under `not_checked`.
 
 ### 9.3 Worked example
 
@@ -448,6 +465,8 @@ Each error or warning has `code`, `severity` and `message`, plus whichever apply
 | Media | `E_ASSET_UNKNOWN`, `E_ASSET_MISSING`, `E_ASSET_HASH`, `E_ASSET_FORMAT`, `E_AUDIO_DURATION`, `E_DIALOGUE_OVERLAP`, `E_GLYPH_MISSING` |
 | Running | `E_PATH_FORBIDDEN`, `E_NOT_PERMITTED`, `E_IO`, `E_FFMPEG`, `E_VERIFY`, `E_CANCELLED`, `E_GPU`, `E_INTERNAL` |
 | Warnings | `W_NO_GPU`, `W_TEXT_TOO_SMALL`, `W_OUTSIDE_SAFE_AREA`, `W_UNNATURAL_SPEED`, `W_CHARACTER_COVERS_CONTENT`, `W_AUDIO_CLIPPING`, `W_ASSET_DEPRECATED`, `W_LONG_STILL` |
+
+`W_CHARACTER_COVERS_CONTENT` and `W_LONG_STILL` arrive with quality assurance in Phase 7.
 
 ### 10.5 Capability manifest
 
@@ -556,7 +575,7 @@ Each result goes in a report with the measured value, the expected value and the
 | Technical | Duration | FFprobe | 40 to 60 s |
 | Technical | Black or frozen picture | Frame hashes and mean brightness | No unplanned black frame; no identical frames for over 1.5 s |
 | Technical | Audio level | Engine mix report | -14 ± 1 LUFS, true peak at most -1 dBTP |
-| Animation | Camera bounds, safe area, text size, characters over content | Engine warnings, sampled every 100 ms | None |
+| Animation | Camera bounds, safe area, text size, characters over content | Engine warnings, sampled every 200 ms | None |
 | Animation | Speech sync | Mouth clips against alignments | Within 1 frame |
 | Animation | Unfinished transition or action | Resolved timeline | None at the end |
 | Content | All lines spoken once, in order | Script against timeline | Exact match |
@@ -635,6 +654,7 @@ Module rule: `core` depends on nothing, `compile` and `rig` on `core` and each o
 - **Conformance**: the engine must accept the sample and return the listed code for each case in `tests/invalid_cases.json`.
 - **Golden**: the ten projects in blueprint section 16. Each keeps hashes for about ten chosen frames plus small reference PNGs. A deliberate change needs `tools/bless_golden.py` and a reviewed image diff.
 - **Characters**: every action moves its character and gives the channels back, planted feet do not slide, and no point of a character jumps between moments 4 ms apart.
+- **Visuals**: the example of every component is valid, and each of its actions changes the picture. Camera moves, turned views and transitions are checked at both ends.
 - **Determinism**: each golden project rendered with 1 and N workers, and in random frame order.
 - **GPU**: every golden frame and every kind of `Canvas` call against the CPU, repeatability across threads and order, and edges against a picture drawn 16 times larger. CI has no graphics card, so it uses software drivers: Mesa's for Vulkan on Linux, and the one in Windows for Direct3D 12. Real cards are checked with `gpu-check`.
 - **Fuzz**: the JSON loader and the validator must never crash on malformed input.

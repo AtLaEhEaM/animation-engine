@@ -1,0 +1,797 @@
+{
+  "schema_version": "1.0",
+  "kind": "project",
+  "id": "visuals_demo",
+  "title": "Every technical visual, cut to a beat",
+  "description": "Shows all components, camera actions and transitions. Shots change every four beats at 120 beats per minute. It has no sound.",
+  "seed": 77,
+  "canvas": {
+    "width": 1920,
+    "height": 1080,
+    "fps": {
+      "num": 30,
+      "den": 1
+    },
+    "background": "#10151C"
+  },
+  "stages": [
+    {
+      "id": "studio",
+      "environment": "technical_studio"
+    },
+    {
+      "id": "fix",
+      "environment": "concept_stage"
+    },
+    {
+      "id": "run",
+      "environment": "concept_stage"
+    },
+    {
+      "id": "cells",
+      "environment": "concept_stage"
+    },
+    {
+      "id": "order",
+      "environment": "concept_stage"
+    },
+    {
+      "id": "tree",
+      "environment": "concept_stage"
+    },
+    {
+      "id": "chart",
+      "environment": "concept_stage"
+    },
+    {
+      "id": "table",
+      "environment": "concept_stage"
+    },
+    {
+      "id": "cache",
+      "environment": "concept_stage"
+    },
+    {
+      "id": "servers",
+      "environment": "concept_stage"
+    },
+    {
+      "id": "build",
+      "environment": "concept_stage"
+    },
+    {
+      "id": "bytes",
+      "environment": "concept_stage"
+    },
+    {
+      "id": "leak",
+      "environment": "concept_stage"
+    },
+    {
+      "id": "softmax",
+      "environment": "concept_stage"
+    }
+  ],
+  "assets": [],
+  "objects": [
+    {
+      "id": "octopus",
+      "type": "character",
+      "character": "octopus",
+      "stages": [
+        "studio"
+      ],
+      "layer": "characters_front",
+      "facing": "left",
+      "expression": "neutral",
+      "mood": "purple",
+      "transform": {
+        "mark": "right_default"
+      }
+    },
+    {
+      "id": "search",
+      "type": "component",
+      "component": "code.window",
+      "parent": "main_monitor#screen",
+      "transform": {
+        "position": [
+          800,
+          450
+        ]
+      },
+      "props": {
+        "language": "cpp",
+        "title": "search.cpp",
+        "width": 1480,
+        "font_size": 56,
+        "source": "int find(const vector<int>& v, int x) {\n    for (int i = 0; i < v.size(); ++i)\n        if (v[i] == x) return i;\n    return -1;\n}"
+      }
+    },
+    {
+      "id": "fix_title",
+      "type": "text",
+      "text": "Same answer, fewer steps",
+      "style": "title",
+      "stages": [
+        "fix"
+      ],
+      "layer": "characters_back",
+      "transform": {
+        "position": [
+          960,
+          130
+        ]
+      }
+    },
+    {
+      "id": "code",
+      "type": "component",
+      "component": "code.window",
+      "stages": [
+        "fix"
+      ],
+      "layer": "characters_back",
+      "transform": {
+        "position": [
+          960,
+          580
+        ]
+      },
+      "props": {
+        "language": "cpp",
+        "title": "search.cpp",
+        "width": 1500,
+        "font_size": 52,
+        "source": "int find(const vector<int>& v, int x) {\n    for (int i = 0; i < v.size(); ++i)\n        if (v[i] == x) return i;\n    return -1;\n}"
+      }
+    },
+    {
+      "id": "terminal",
+      "type": "component",
+      "component": "code.terminal",
+      "stages": [
+        "run"
+      ],
+      "layer": "characters_back",
+      "transform": {
+        "position": [
+          960,
+          540
+        ]
+      },
+      "props": {
+        "title": "build",
+        "width": 1400,
+        "font_size": 52
+      }
+    },
+    {
+      "id": "cells_title",
+      "type": "text",
+      "text": "Look at the middle",
+      "style": "title",
+      "stages": [
+        "cells"
+      ],
+      "layer": "characters_back",
+      "transform": {
+        "position": [
+          960,
+          130
+        ]
+      }
+    },
+    {
+      "id": "array",
+      "type": "component",
+      "component": "data.array",
+      "stages": [
+        "cells"
+      ],
+      "layer": "characters_back",
+      "transform": {
+        "position": [
+          960,
+          560
+        ]
+      },
+      "props": {
+        "values": [
+          1,
+          3,
+          5,
+          7,
+          9,
+          11,
+          13
+        ],
+        "cell_size": 190,
+        "font_size": 76
+      }
+    },
+    {
+      "id": "order_title",
+      "type": "text",
+      "text": "Out of order? Swap.",
+      "style": "title",
+      "stages": [
+        "order"
+      ],
+      "layer": "characters_back",
+      "transform": {
+        "position": [
+          960,
+          130
+        ]
+      }
+    },
+    {
+      "id": "sorting",
+      "type": "component",
+      "component": "data.array",
+      "stages": [
+        "order"
+      ],
+      "layer": "characters_back",
+      "transform": {
+        "position": [
+          960,
+          560
+        ]
+      },
+      "props": {
+        "values": [
+          7,
+          3,
+          9,
+          1
+        ],
+        "cell_size": 210,
+        "font_size": 84
+      }
+    },
+    {
+      "id": "tree_title",
+      "type": "text",
+      "text": "Half the tree is gone",
+      "style": "title",
+      "stages": [
+        "tree"
+      ],
+      "layer": "characters_back",
+      "transform": {
+        "position": [
+          960,
+          130
+        ]
+      }
+    },
+    {
+      "id": "graph",
+      "type": "component",
+      "component": "diagram.graph",
+      "stages": [
+        "tree"
+      ],
+      "layer": "characters_back",
+      "transform": {
+        "position": [
+          960,
+          555
+        ]
+      },
+      "props": {
+        "width": 1300,
+        "height": 700,
+        "node_size": 140,
+        "font_size": 56,
+        "directed": false,
+        "nodes": [
+          {
+            "id": "a",
+            "label": "8"
+          },
+          {
+            "id": "b",
+            "label": "3"
+          },
+          {
+            "id": "c",
+            "label": "10"
+          },
+          {
+            "id": "d",
+            "label": "1"
+          },
+          {
+            "id": "e",
+            "label": "6"
+          },
+          {
+            "id": "f",
+            "label": "9"
+          },
+          {
+            "id": "g",
+            "label": "14"
+          }
+        ],
+        "edges": [
+          {
+            "from": "a",
+            "to": "b"
+          },
+          {
+            "from": "a",
+            "to": "c"
+          },
+          {
+            "from": "b",
+            "to": "d"
+          },
+          {
+            "from": "b",
+            "to": "e"
+          },
+          {
+            "from": "c",
+            "to": "f"
+          },
+          {
+            "from": "c",
+            "to": "g"
+          }
+        ]
+      }
+    },
+    {
+      "id": "chart_title",
+      "type": "text",
+      "text": "Steps for more items",
+      "style": "title",
+      "stages": [
+        "chart"
+      ],
+      "layer": "characters_back",
+      "transform": {
+        "position": [
+          960,
+          130
+        ]
+      }
+    },
+    {
+      "id": "growth",
+      "type": "component",
+      "component": "diagram.chart",
+      "stages": [
+        "chart"
+      ],
+      "layer": "characters_back",
+      "transform": {
+        "position": [
+          960,
+          610
+        ]
+      },
+      "props": {
+        "kind": "line",
+        "width": 1400,
+        "height": 780,
+        "font_size": 40,
+        "axes": {
+          "x_label": "Items",
+          "y_label": "Steps",
+          "categories": [
+            10,
+            20,
+            40,
+            80,
+            160
+          ]
+        },
+        "series": [
+          {
+            "name": "Linear",
+            "values": [
+              10,
+              20,
+              40,
+              80,
+              160
+            ]
+          },
+          {
+            "name": "Binary",
+            "values": [
+              4,
+              5,
+              6,
+              7,
+              8
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "table_title",
+      "type": "text",
+      "text": "Pick your trade-off",
+      "style": "title",
+      "stages": [
+        "table"
+      ],
+      "layer": "characters_back",
+      "transform": {
+        "position": [
+          960,
+          130
+        ]
+      }
+    },
+    {
+      "id": "costs",
+      "type": "component",
+      "component": "diagram.table",
+      "stages": [
+        "table"
+      ],
+      "layer": "characters_back",
+      "transform": {
+        "position": [
+          960,
+          580
+        ]
+      },
+      "props": {
+        "width": 1500,
+        "font_size": 54,
+        "columns": [
+          "Operation",
+          "Array",
+          "List"
+        ],
+        "rows": [
+          [
+            "Read by index",
+            "O(1)",
+            "O(n)"
+          ],
+          [
+            "Insert in front",
+            "O(n)",
+            "?"
+          ],
+          [
+            "Search",
+            "O(n)",
+            "O(n)"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "cache_title",
+      "type": "text",
+      "text": "Ask the cache first",
+      "style": "title",
+      "stages": [
+        "cache"
+      ],
+      "layer": "characters_back",
+      "transform": {
+        "position": [
+          960,
+          130
+        ]
+      }
+    },
+    {
+      "id": "flow",
+      "type": "component",
+      "component": "diagram.flowchart",
+      "stages": [
+        "cache"
+      ],
+      "layer": "characters_back",
+      "transform": {
+        "position": [
+          960,
+          600
+        ]
+      },
+      "props": {
+        "direction": "right",
+        "width": 1700,
+        "height": 640,
+        "font_size": 42,
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "start",
+            "label": "Request"
+          },
+          {
+            "id": "check",
+            "kind": "decision",
+            "label": "In cache?"
+          },
+          {
+            "id": "load",
+            "label": "Read database"
+          },
+          {
+            "id": "answer",
+            "kind": "end",
+            "label": "Answer"
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "check"
+          },
+          {
+            "from": "check",
+            "to": "load",
+            "label": "no"
+          },
+          {
+            "from": "load",
+            "to": "answer"
+          },
+          {
+            "from": "check",
+            "to": "answer",
+            "label": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "id": "servers_title",
+      "type": "text",
+      "text": "One request, one server",
+      "style": "title",
+      "stages": [
+        "servers"
+      ],
+      "layer": "characters_back",
+      "transform": {
+        "position": [
+          960,
+          130
+        ]
+      }
+    },
+    {
+      "id": "client",
+      "type": "component",
+      "component": "diagram.box",
+      "stages": [
+        "servers"
+      ],
+      "layer": "characters_back",
+      "transform": {
+        "position": [
+          420,
+          580
+        ]
+      },
+      "props": {
+        "label": "Client",
+        "width": 440,
+        "height": 220,
+        "font_size": 60
+      }
+    },
+    {
+      "id": "server",
+      "type": "component",
+      "component": "diagram.box",
+      "stages": [
+        "servers"
+      ],
+      "layer": "characters_back",
+      "transform": {
+        "position": [
+          1500,
+          580
+        ]
+      },
+      "props": {
+        "label": "Server",
+        "width": 440,
+        "height": 220,
+        "font_size": 60,
+        "style": "accent"
+      }
+    },
+    {
+      "id": "request",
+      "type": "component",
+      "component": "diagram.connector",
+      "stages": [
+        "servers"
+      ],
+      "layer": "characters_back",
+      "transform": {
+        "position": [
+          0,
+          0
+        ]
+      },
+      "props": {
+        "from": "client",
+        "to": "server",
+        "label": "GET /answer",
+        "font_size": 46,
+        "stroke_width": 10
+      }
+    },
+    {
+      "id": "build_title",
+      "type": "text",
+      "text": "What a compiler does",
+      "style": "title",
+      "stages": [
+        "build"
+      ],
+      "layer": "characters_back",
+      "transform": {
+        "position": [
+          960,
+          130
+        ]
+      }
+    },
+    {
+      "id": "stages",
+      "type": "component",
+      "component": "diagram.steps",
+      "stages": [
+        "build"
+      ],
+      "layer": "characters_back",
+      "transform": {
+        "position": [
+          960,
+          590
+        ]
+      },
+      "props": {
+        "width": 560,
+        "font_size": 64,
+        "items": [
+          "Preprocess",
+          "Compile",
+          "Assemble",
+          "Link"
+        ]
+      }
+    },
+    {
+      "id": "bytes_title",
+      "type": "text",
+      "text": "One int, four bytes",
+      "style": "title",
+      "stages": [
+        "bytes"
+      ],
+      "layer": "characters_back",
+      "transform": {
+        "position": [
+          960,
+          130
+        ]
+      }
+    },
+    {
+      "id": "cells_ram",
+      "type": "component",
+      "component": "memory.blocks",
+      "stages": [
+        "bytes"
+      ],
+      "layer": "characters_back",
+      "transform": {
+        "position": [
+          960,
+          590
+        ]
+      },
+      "props": {
+        "cells": [
+          "H",
+          "i",
+          "!",
+          "\\0",
+          "",
+          "",
+          "",
+          ""
+        ],
+        "start_address": "0x7F20",
+        "cell_width": 205,
+        "cell_height": 170,
+        "font_size": 56
+      }
+    },
+    {
+      "id": "memory",
+      "type": "component",
+      "component": "memory.stack_heap",
+      "stages": [
+        "leak"
+      ],
+      "layer": "characters_back",
+      "transform": {
+        "position": [
+          960,
+          540
+        ]
+      },
+      "props": {
+        "width": 1560,
+        "height": 800,
+        "stack_frames": [
+          {
+            "id": "main",
+            "label": "main()",
+            "variables": [
+              {
+                "id": "p",
+                "type": "int*",
+                "points_to": "block"
+              }
+            ]
+          }
+        ],
+        "blocks": [
+          {
+            "id": "block",
+            "label": "int",
+            "value": 42
+          }
+        ]
+      }
+    },
+    {
+      "id": "formula",
+      "type": "component",
+      "component": "diagram.math",
+      "stages": [
+        "softmax"
+      ],
+      "layer": "characters_back",
+      "transform": {
+        "position": [
+          960,
+          540
+        ]
+      },
+      "props": {
+        "latex": "\\text{softmax}(z)_i = \\frac{e^{z_i}}{\\sum_{j=1}^{n} e^{z_j}}",
+        "font_size": 170
+      }
+    }
+  ],
+  "audio_mix": {
+    "sample_rate": 48000,
+    "loudness_lufs": -14,
+    "true_peak_db": -1,
+    "duck_db": -14,
+    "duck_attack_ms": 120,
+    "duck_release_ms": 400,
+    "event_sounds": {}
+  },
+  "timeline": "timeline/timeline.json",
+  "export": {
+    "profile": "preview",
+    "min_duration_ms": 1000,
+    "max_duration_ms": 60000,
+    "subtitles": true
+  }
+}
