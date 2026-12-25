@@ -1,0 +1,277 @@
+{
+  "schema_version": "1.0",
+  "kind": "project",
+  "id": "sprite_movement",
+  "title": "Moving objects",
+  "description": "Every kind of clip that Phase 2 draws. The tests render it forward, reversed and in random order.",
+  "seed": 421337,
+  "canvas": {
+    "width": 1920,
+    "height": 1080,
+    "fps": {
+      "num": 30,
+      "den": 1
+    },
+    "background": "#10151C"
+  },
+  "stages": [
+    {
+      "id": "stage",
+      "environment": "floating_object_demo"
+    }
+  ],
+  "assets": [
+    {
+      "id": "prop.memory_chip",
+      "version": 1
+    },
+    {
+      "id": "effect.status_light",
+      "version": 1
+    }
+  ],
+  "objects": [
+    {
+      "id": "title",
+      "type": "text",
+      "text": "Everything here is a function of time",
+      "style": "title",
+      "stages": [
+        "stage"
+      ],
+      "transform": {
+        "position": [
+          960,
+          110
+        ]
+      }
+    },
+    {
+      "id": "counter",
+      "type": "text",
+      "text": "one",
+      "style": "code",
+      "size": 48,
+      "stages": [
+        "stage"
+      ],
+      "transform": {
+        "position": [
+          1620,
+          900
+        ]
+      }
+    },
+    {
+      "id": "track",
+      "type": "shape",
+      "shape": "line",
+      "stages": [
+        "stage"
+      ],
+      "transform": {
+        "position": [
+          260,
+          520
+        ]
+      },
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          1400,
+          0
+        ]
+      ],
+      "stroke": "#3A4757",
+      "stroke_width": 6
+    },
+    {
+      "id": "ball",
+      "type": "shape",
+      "shape": "ellipse",
+      "stages": [
+        "stage"
+      ],
+      "transform": {
+        "position": [
+          260,
+          420
+        ]
+      },
+      "size": [
+        120,
+        120
+      ],
+      "fill": "#8A4FD0",
+      "z": 2
+    },
+    {
+      "id": "curve",
+      "type": "shape",
+      "shape": "path",
+      "stages": [
+        "stage"
+      ],
+      "transform": {
+        "position": [
+          260,
+          820
+        ]
+      },
+      "path": "M 0 0 C 200 -260 420 -260 620 0 Q 760 170 900 0",
+      "stroke": "#5CC8FF",
+      "stroke_width": 14
+    },
+    {
+      "id": "wave",
+      "type": "shape",
+      "shape": "polyline",
+      "stages": [
+        "stage"
+      ],
+      "transform": {
+        "position": [
+          1300,
+          760
+        ]
+      },
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          80,
+          0
+        ],
+        [
+          160,
+          0
+        ],
+        [
+          240,
+          0
+        ],
+        [
+          320,
+          0
+        ]
+      ],
+      "stroke": "#4FB286",
+      "stroke_width": 12
+    },
+    {
+      "id": "card",
+      "type": "group",
+      "stages": [
+        "stage"
+      ],
+      "z": 1,
+      "transform": {
+        "position": [
+          1500,
+          330
+        ],
+        "rotation": 350
+      }
+    },
+    {
+      "id": "card_back",
+      "type": "shape",
+      "shape": "rect",
+      "parent": "card",
+      "z": -1,
+      "size": [
+        320,
+        240
+      ],
+      "corner_radius": 8,
+      "fill": "#1A222D",
+      "stroke": "#5CC8FF",
+      "stroke_width": 4
+    },
+    {
+      "id": "chip",
+      "type": "sprite",
+      "asset": "prop.memory_chip",
+      "parent": "card",
+      "transform": {
+        "opacity": 0
+      }
+    },
+    {
+      "id": "light",
+      "type": "sprite",
+      "asset": "effect.status_light",
+      "stages": [
+        "stage"
+      ],
+      "tint": "#EDB93A",
+      "transform": {
+        "position": [
+          200,
+          250
+        ],
+        "scale": [
+          2,
+          2
+        ]
+      }
+    }
+  ],
+  "audio_mix": {
+    "sample_rate": 48000,
+    "loudness_lufs": -14,
+    "true_peak_db": -1,
+    "duck_db": -14,
+    "duck_attack_ms": 120,
+    "duck_release_ms": 400,
+    "event_sounds": {}
+  },
+  "timeline": "timeline/timeline.json",
+  "export": {
+    "profile": "preview",
+    "min_duration_ms": 1000,
+    "max_duration_ms": 60000,
+    "subtitles": false
+  },
+  "animation_presets": [
+    {
+      "id": "pop_in",
+      "duration_ms": 600,
+      "clips": [
+        {
+          "property": "opacity",
+          "offset_ms": 0,
+          "duration_ms": 200,
+          "from": 0,
+          "to": 1
+        },
+        {
+          "property": "scale",
+          "offset_ms": 0,
+          "duration_ms": 600,
+          "from": [
+            0.2,
+            0.2
+          ],
+          "to": [
+            1,
+            1
+          ],
+          "easing": {
+            "cubic_bezier": [
+              0.34,
+              1.56,
+              0.64,
+              1
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

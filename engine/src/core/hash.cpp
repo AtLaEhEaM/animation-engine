@@ -84,4 +84,12 @@ std::string xxh128_hex(std::span<const std::byte> data) {
     return to_hex(digest);
 }
 
+double noise(std::uint64_t seed, std::string_view object, std::string_view stream, std::uint64_t index) {
+    std::string input;
+    for (const std::uint64_t number : {seed, index})
+        for (int shift = 0; shift < 64; shift += 8) input += static_cast<char>((number >> shift) & 0xFFu);
+    input.append(object).append(1, '\0').append(stream);
+    return static_cast<double>(XXH64(input.data(), input.size(), 0) >> 11) / 9007199254740992.0;  // 2^53
+}
+
 }  // namespace ae

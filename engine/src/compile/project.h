@@ -5,6 +5,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "compile/library.h"
 #include "core/json_doc.h"
@@ -17,11 +18,41 @@ struct ProjectFiles {
     JsonDoc timeline;
 };
 
+// A clip that changes one property: a tween, keyframes, a set, or one part of a preset.
+struct PrimitiveClip {
+    enum class Kind { tween, keyframes, set };
+    struct Key {
+        std::int64_t time_ms = 0;
+        std::optional<Json> value;  // Missing only for the start of a tween without "from".
+        Json easing = "linear";     // Towards the next key.
+    };
+    std::string id;       // The clip's own ID, or "<clip id>/<part>" for a part of a preset.
+    std::string clip_id;  // The timeline clip it comes from.
+    std::string pointer;  // Where that clip is in the timeline file.
+    Kind kind = Kind::set;
+    std::string target;
+    std::string property;
+    std::int64_t start_ms = 0;
+    std::int64_t end_ms = 0;
+    std::vector<Key> keys;
+    std::string interpolation = "auto";
+};
+
+struct Event {
+    std::string name;
+    std::int64_t time_ms = 0;
+    std::string clip_id;
+};
+
 // A project that passed both passes.
 struct ValidProject {
     ProjectFiles files;
     // Start of every shot, clip and audio item in milliseconds, with references resolved.
     std::map<std::string, std::int64_t> start_ms;
+    // Length of every clip and audio item. Shots last until the next one starts, and sounds have no length here.
+    std::map<std::string, std::int64_t> length_ms;
+    std::vector<PrimitiveClip> clips;  // Sorted by start, then end.
+    std::vector<Event> events;         // Sorted by time, then clip.
 };
 
 // Reads <folder>/project.json and the timeline it names, and runs pass one.

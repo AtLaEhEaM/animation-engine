@@ -4,6 +4,7 @@
 #include <cstring>
 #include <limits>
 #include <set>
+#include <tuple>
 
 #include "compile/catalog.h"
 #include "compile/svg_path.h"
@@ -56,7 +57,7 @@ public:
     MeaningChecker(const ProjectFiles& files, const Library& library, Diagnostics& diagnostics)
         : files_(files), library_(library), diagnostics_(diagnostics), project_(files.project.value()), timeline_(files.timeline.value()) {}
 
-    std::map<std::string, std::int64_t> run() {
+    void run(ValidProject& out) {
         check_stages();
         check_assets();
         check_objects();
@@ -70,7 +71,10 @@ public:
             check_clips();
             check_audio();
         }
-        return start_;
+        out.start_ms = std::move(start_);
+        for (const auto& [id, item] : items_) out.length_ms.emplace(id, item.length_ms);
+        out.clips = std::move(primitives_);
+        out.events = std::move(events_);
     }
 
 private:
@@ -213,8 +217,6 @@ private:
             const std::string problem = catalog::value_problem(property, holder[property.path], out_of_range);
             if (!problem.empty()) add(in_project(at + "/" + property.path, out_of_range ? "E_VALUE_RANGE" : "E_VALUE_TYPE", problem));
         }
-        if (holder.contains("size") && holder["size"].is_array() && (holder["size"][0].get<double>() < 0 || holder["size"][1].get<double>() < 0))
-            add(in_project(at + "/size", "E_VALUE_RANGE", "Width and height cannot be negative."));
     }
 
     void check_parent(const Json& object, const std::string& at) {
@@ -334,10 +336,15 @@ private:
         return found->second;
     }
 
+    double frame_count_of(const Json& sprite) const {
+        const auto asset = pinned_.find(sprite["asset"].get<std::string>());
+        return asset != pinned_.end() && asset->second->entry.contains("frames") ? asset->second->entry["frames"]["count"].get<double>() : 1.0;
+    }
+
     void check_sprite(const Json& object, const std::string& at) {
         const AssetVersion* asset = check_asset_use(files_.project, at + "/asset", object["asset"].get<std::string>(), {"sprite", "sprite_sheet", "background"});
         if (!asset || !object.contains("frame")) return;
-        const double count = asset->entry.contains("frames") ? asset->entry["frames"]["count"].get<double>() : 1.0;
+        const double count = frame_count_of(object);
         if (object["frame"].get<double>() >= count)
             add(in_project(at + "/frame", "E_VALUE_RANGE", "The asset has " + Json(count).dump() + " frame(s), numbered from 0."));
     }
@@ -560,6 +567,7 @@ private:
 
     void check_clips() {
         // Clips that write the same property, or a property and its .x or .y, must not overlap.
+        // Presets count through their parts.
         std::map<std::pair<std::string, std::string>, std::vector<Span>> writers;
         const Json& clips = timeline_["clips"];
         for (std::size_t i = 0; i < clips.size(); ++i) {
@@ -576,25 +584,61 @@ private:
             }
             const auto type = clip["type"].get<std::string>();
             if (type == "effect") {
-                const auto name = clip["effect"].get<std::string>();
-                if (std::find(catalog::effects().begin(), catalog::effects().end(), name) == catalog::effects().end())
-                    add_unknown(in_timeline(at + "/effect", "E_REF_UNKNOWN", "There is no effect called \"" + name + "\"."), name, catalog::effects());
+                check_effect(clip, at);
             }
+            if (clip.contains("on_complete")) events_.push_back({clip["on_complete"].get<std::string>(), end, id});
             if (!clip.contains("target")) continue;
             const auto target = clip["target"].get<std::string>();
             if (!check_target(target, at + "/target")) continue;
             if (target == "camera") check_camera_clip(begin, end, at);
             if (type == "action") check_action(clip, at);
-            if (type == "preset") check_preset_clip(clip, at);
+            const std::size_t first = primitives_.size();
+            if (type == "preset") expand_preset(clip, begin, at);
             if (type == "tween" || type == "keyframes" || type == "set") {
                 check_easing(files_.timeline, clip, at);
-                const auto property = clip["property"].get<std::string>();
-                if (const auto found = find_property(target, property, files_.timeline, at + "/property")) check_clip_values(clip, *found, at);
+                if (const auto found = find_property(target, clip["property"].get<std::string>(), at + "/property")) check_clip_values(clip, *found, at);
+                primitives_.push_back(primitive(clip, begin, end, at));
+            }
+            for (std::size_t j = first; j < primitives_.size(); ++j) {
+                const PrimitiveClip& part = primitives_[j];
+                const std::string& property = part.property;
                 const std::string base = property.ends_with(".x") || property.ends_with(".y") ? property.substr(0, property.size() - 2) : property;
-                writers[{target, base}].push_back({begin, end, at, id, property});
+                writers[{target, base}].push_back({part.start_ms, part.end_ms, at, part.id, property});
             }
         }
         for (auto& [key, spans] : writers) check_overlaps(spans);
+        // Clips that share an instant keep the order of the file, so the later one in it wins.
+        std::stable_sort(primitives_.begin(), primitives_.end(), [](const PrimitiveClip& a, const PrimitiveClip& b) {
+            return std::pair(a.start_ms, a.end_ms) < std::pair(b.start_ms, b.end_ms);
+        });
+        std::stable_sort(events_.begin(), events_.end(), [](const Event& a, const Event& b) { return std::tie(a.time_ms, a.clip_id) < std::tie(b.time_ms, b.clip_id); });
+    }
+
+    static PrimitiveClip primitive(const Json& clip, std::int64_t begin, std::int64_t end, const std::string& at) {
+        PrimitiveClip out;
+        out.id = out.clip_id = clip["id"].get<std::string>();
+        out.pointer = at;
+        out.target = clip["target"].get<std::string>();
+        out.property = clip["property"].get<std::string>();
+        out.start_ms = begin;
+        out.end_ms = end;
+        out.interpolation = clip.value("interpolation", "auto");
+        if (clip["type"] == "set") {
+            out.keys.push_back({begin, clip["value"]});
+        } else if (clip["type"] == "tween") {
+            out.kind = PrimitiveClip::Kind::tween;
+            out.keys = tween_keys(clip, begin, end);
+        } else {
+            out.kind = PrimitiveClip::Kind::keyframes;
+            for (const Json& key : clip["keys"]) out.keys.push_back({begin + whole(key["offset_ms"]), key["value"], key.contains("easing") ? key["easing"] : Json("linear")});
+        }
+        return out;
+    }
+
+    static std::vector<PrimitiveClip::Key> tween_keys(const Json& clip, std::int64_t begin, std::int64_t end) {
+        PrimitiveClip::Key first{begin, std::nullopt, clip.contains("easing") ? clip["easing"] : Json("linear")};
+        if (clip.contains("from")) first.value = clip["from"];
+        return {first, {end, clip["to"]}};
     }
 
     void check_overlaps(std::vector<Span>& spans) {
@@ -612,6 +656,25 @@ private:
                 add(std::move(problem));
                 break;
             }
+        }
+    }
+
+    void check_effect(const Json& clip, const std::string& at) {
+        const auto name = clip["effect"].get<std::string>();
+        const auto& all = catalog::effects();
+        const auto effect = std::find_if(all.begin(), all.end(), [&](const catalog::Effect& each) { return each.id == name; });
+        if (effect == all.end()) return add_unknown(in_timeline(at + "/effect", "E_REF_UNKNOWN", "There is no effect called \"" + name + "\"."), name, ids_of(all));
+        if (effect->needs_target && (!clip.contains("target") || clip["target"] == "camera"))
+            add(in_timeline(at, "E_PARAMS", "\"" + name + "\" needs an object as its \"target\"."));
+        if (!clip.contains("params")) return;
+        std::vector<std::string> names;
+        for (const catalog::Property& param : effect->params) names.push_back(param.path);
+        for (const auto& [key, value] : clip["params"].items()) {
+            const std::string where = at + "/params/" + pointer_escape(key);
+            const auto param = std::find_if(effect->params.begin(), effect->params.end(), [&](const catalog::Property& each) { return each.path == key; });
+            bool out_of_range = false;
+            if (param == effect->params.end()) add_unknown(in_timeline(where, "E_PARAMS", "\"" + name + "\" has no parameter called \"" + key + "\"."), key, names);
+            else if (const std::string problem = catalog::value_problem(*param, value, out_of_range); !problem.empty()) add(in_timeline(where, "E_PARAMS", problem));
         }
     }
 
@@ -653,7 +716,8 @@ private:
             add_unknown(in_timeline(at + "/action", "E_ACTION_UNKNOWN", "\"" + target + "\" has no action called \"" + action + "\"."), action, *known);
     }
 
-    void check_preset_clip(const Json& clip, const std::string& at) {
+    // Checks a preset against its target and turns it into one primitive clip per part.
+    void expand_preset(const Json& clip, std::int64_t begin, const std::string& at) {
         const auto name = clip["preset"].get<std::string>();
         const auto preset = presets_.find(name);
         if (preset == presets_.end()) {
@@ -661,27 +725,46 @@ private:
             return;
         }
         const auto target = clip["target"].get<std::string>();
-        for (const Json& part : (*preset->second)["clips"]) {
-            const auto property = find_property(target, part["property"].get<std::string>(), files_.timeline, at + "/preset");
-            if (!property) continue;
-            check_value(*property, part["to"], at + "/preset");
-            if (part.contains("from")) check_value(*property, part["from"], at + "/preset");
+        const double scale = clip.contains("time_scale") ? clip["time_scale"].get<double>() : 1.0;
+        const auto scaled = [&](double offset) { return begin + static_cast<std::int64_t>(offset * scale); };
+        const Json& parts = (*preset->second)["clips"];
+        for (std::size_t i = 0; i < parts.size(); ++i) {
+            const Json& part = parts[i];
+            PrimitiveClip out;
+            out.clip_id = clip["id"].get<std::string>();
+            out.id = out.clip_id + "/" + std::to_string(i);
+            out.pointer = at;
+            out.kind = PrimitiveClip::Kind::tween;
+            out.target = target;
+            out.property = part["property"].get<std::string>();
+            out.start_ms = scaled(part["offset_ms"].get<double>());
+            out.end_ms = scaled(part["offset_ms"].get<double>() + part["duration_ms"].get<double>());
+            out.interpolation = part.value("interpolation", "auto");
+            out.keys = tween_keys(part, out.start_ms, out.end_ms);
+            if (const auto property = find_property(target, out.property, at + "/preset")) {
+                check_value(*property, part["to"], at + "/preset");
+                if (part.contains("from")) check_value(*property, part["from"], at + "/preset");
+                check_interpolation(out.interpolation, *property, at + "/preset");
+            }
+            primitives_.push_back(std::move(out));
         }
     }
 
     // Nothing is returned, and nothing reported, for parts and components: their properties arrive with
     // rigs (Phase 3) and components (Phase 4).
-    std::optional<catalog::Property> find_property(const std::string& target, const std::string& path, const JsonDoc& doc, const std::string& at) {
+    std::optional<catalog::Property> find_property(const std::string& target, const std::string& path, const std::string& at) {
         if (!split_ref(target).second.empty()) return std::nullopt;
         const Json* object = object_of(target);
-        const std::string type = target == "camera" ? "camera" : object ? (*object)["type"].get<std::string>() : "group";
-        const std::vector<catalog::Property> all = catalog::properties(type, type == "character" ? (*object)["character"].get<std::string>() : "");
+        const std::vector<catalog::Property> all = object ? catalog::properties_of(*object) : catalog::properties(target == "camera" ? "camera" : "group", "");
         std::vector<std::string> names;
-        for (const catalog::Property& property : all) {
-            if (property.path == path) return property;
+        for (catalog::Property property : all) {
             names.push_back(property.path);
+            if (property.path != path) continue;
+            if (path == "points") property.point_count = (*object)["points"].size();
+            if (path == "frame") property.maximum = frame_count_of(*object) - 1.0;
+            return property;
         }
-        if (type != "component") add_unknown(doc.at(at, "E_PROPERTY_UNKNOWN", "\"" + target + "\" has no property called \"" + path + "\"."), path, names);
+        if (!object || (*object)["type"] != "component") add_unknown(in_timeline(at, "E_PROPERTY_UNKNOWN", "\"" + target + "\" has no property called \"" + path + "\"."), path, names);
         return std::nullopt;
     }
 
@@ -697,9 +780,6 @@ private:
     void check_clip_values(const Json& clip, const catalog::Property& property, const std::string& at) {
         for (const char* field : {"from", "to", "value"})
             if (clip.contains(field)) check_value(property, clip[field], at + "/" + field);
-        std::vector<const Json*> lists;
-        for (const char* field : {"from", "to"})
-            if (clip.contains(field)) lists.push_back(&clip[field]);
         if (clip.contains("keys")) {
             const Json& points = clip["keys"];
             for (std::size_t i = 0; i < points.size(); ++i) {
@@ -707,21 +787,17 @@ private:
                 check_value(property, points[i]["value"], key + "/value");
                 if (i > 0 && points[i]["offset_ms"].get<double>() <= points[i - 1]["offset_ms"].get<double>())
                     add(in_timeline(key + "/offset_ms", "E_VALUE_RANGE", "Each key must come after the one before it."));
-                lists.push_back(&points[i]["value"]);
             }
         }
-        if (property.type == catalog::ValueType::points)
-            for (const Json* list : lists)
-                if (list->size() != lists.front()->size()) {
-                    add(in_timeline(at, "E_VALUE_TYPE", "Every list of points in a clip must have the same length."));
-                    break;
-                }
-        const std::string mix = clip.value("interpolation", "auto");
+        check_interpolation(clip.value("interpolation", "auto"), property, at + "/interpolation");
+    }
+
+    void check_interpolation(const std::string& mix, const catalog::Property& property, const std::string& at) {
         const bool fits = mix == "auto" || mix == "discrete" || (mix == "oklab" && property.type == catalog::ValueType::color) ||
                           (mix == "shortest_angle" && property.type == catalog::ValueType::angle) ||
                           (mix == "linear" && property.type != catalog::ValueType::string && property.type != catalog::ValueType::choice &&
                            property.type != catalog::ValueType::boolean);
-        if (!fits) add(in_timeline(at + "/interpolation", "E_VALUE_TYPE", "\"" + mix + "\" does not work for \"" + property.path + "\". Use \"auto\"."));
+        if (!fits) add(in_timeline(at, "E_VALUE_TYPE", "\"" + mix + "\" does not work for \"" + property.path + "\". Use \"auto\"."));
     }
 
     void check_easing(const JsonDoc& doc, const Json& clip, const std::string& at) {
@@ -731,6 +807,9 @@ private:
             for (const std::size_t i : {std::size_t{0}, std::size_t{2}})
                 if (curve[i].get<double>() < 0.0 || curve[i].get<double>() > 1.0)
                     add(doc.at(where + "/easing/cubic_bezier/" + std::to_string(i), "E_VALUE_RANGE", "x1 and x2 must be between 0 and 1."));
+            for (const std::size_t i : {std::size_t{1}, std::size_t{3}})
+                if (curve[i].get<double>() < -10.0 || curve[i].get<double>() > 10.0)
+                    add(doc.at(where + "/easing/cubic_bezier/" + std::to_string(i), "E_VALUE_RANGE", "y1 and y2 must be between -10 and 10."));
         };
         check(clip, at);
         if (clip.contains("keys"))
@@ -798,6 +877,8 @@ private:
     std::map<std::string, JsonDoc> alignments_;
     std::map<std::string, Item> items_;
     std::map<std::string, std::int64_t> start_;
+    std::vector<PrimitiveClip> primitives_;
+    std::vector<Event> events_;
 };
 
 }  // namespace
@@ -850,8 +931,8 @@ std::optional<ProjectFiles> load_project(const fs::path& folder, const Library& 
 }
 
 std::optional<ValidProject> check_meaning(ProjectFiles files, const Library& library, Diagnostics& diagnostics) {
-    ValidProject out{std::move(files), {}};
-    out.start_ms = MeaningChecker(out.files, library, diagnostics).run();
+    ValidProject out{std::move(files), {}, {}, {}, {}};
+    MeaningChecker(out.files, library, diagnostics).run(out);
     if (!diagnostics.ok()) return std::nullopt;
     return out;
 }

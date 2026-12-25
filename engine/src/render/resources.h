@@ -15,7 +15,7 @@ namespace ae {
 class Resources {
 public:
     // Reports fonts and images that cannot be read, and characters no font can draw.
-    static std::shared_ptr<const Resources> load(const CompiledProject& project, const JsonDoc& source, Diagnostics& diagnostics);
+    static std::shared_ptr<const Resources> load(const CompiledProject& project, const ValidProject& valid, Diagnostics& diagnostics);
 
     const BLFontFace& font(const std::string& id) const { return fonts_.at(id); }
     // Level 0 is the artwork; each further level is half the size of the one before.

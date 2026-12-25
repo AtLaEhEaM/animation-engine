@@ -23,6 +23,10 @@ struct TextLayout {
 };
 
 double measure(const BLFont& font, const std::string& text);
+// How many characters of the layout to show for a `reveal` from 0 to 1.
+std::size_t shown_characters(const TextLayout& layout, double reveal);
+// The length in bytes of the first `left` characters of a line, which are taken off `left`.
+std::size_t bytes_of_characters(const std::string& line, std::size_t& left);
 TextLayout lay_out(const BLFont& font, const TextData& text);
 
 }  // namespace ae

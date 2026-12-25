@@ -84,10 +84,11 @@ TEST_CASE("frames match the approved images") {
 }
 
 TEST_CASE("thread count and frame order do not change a pixel") {
-    for (const char* name : {"studio_frame", "pointer_demo"}) {
+    // Every frame of the moving example: this is the exit check of Phase 2.
+    for (const auto& [name, every] : {std::pair{"studio_frame", 11}, std::pair{"pointer_demo", 11}, std::pair{"sprite_movement", 1}}) {
         const Renderer renderer = open_example(name);
         std::vector<std::int64_t> frames;
-        for (std::int64_t frame = 0; frame < renderer.project().frames; frame += 11) frames.push_back(frame);
+        for (std::int64_t frame = 0; frame < renderer.project().frames; frame += every) frames.push_back(frame);
 
         const auto render_all = [&](unsigned threads, const std::vector<std::size_t>& order) {
             std::vector<std::string> hashes(frames.size());

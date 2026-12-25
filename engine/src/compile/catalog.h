@@ -20,6 +20,7 @@ struct Property {
     std::optional<double> maximum;
     std::vector<std::string> choices;  // For ValueType::choice.
     std::size_t point_count = 0;       // For ValueType::points; 0 means any.
+    bool discrete = false;             // Jumps between values unless a clip asks for something else.
 };
 
 struct Character {
@@ -38,11 +39,18 @@ const Character* find_character(std::string_view id);
 const std::vector<Component>& components();
 const Component* find_component(std::string_view id);
 const std::vector<std::string>& camera_actions();
-const std::vector<std::string>& effects();
+struct Effect {
+    std::string id;
+    bool needs_target;
+    std::vector<Property> params;  // All optional.
+};
+const std::vector<Effect>& effects();
 
 // Animatable properties of an object type ("sprite", "shape", ..., or "camera"). `character` matters
 // only for type "character".
 std::vector<Property> properties(std::string_view type, std::string_view character);
+// The properties one object of a project has. A shape has only those that its kind uses.
+std::vector<Property> properties_of(const Json& object);
 
 // Empty if `value` fits the property, otherwise a sentence saying what is wrong. `out_of_range` is set
 // when the type is right but the size is not.
