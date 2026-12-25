@@ -451,6 +451,7 @@ Every operation is registered once in C++ with its name, parameter schema, resul
 | `timeline.resolve` | `animator timeline resolve <dir>` | `resolve_timeline` | read |
 | `scene.preview` | `animator scene preview <dir> --at <ms>` (one PNG) | `preview_frame` | render |
 | `engine.gpu_check` | `animator gpu-check <dir>` | - | render |
+| `audio.mix` | `animator audio mix <dir>` | `mix_audio` | render |
 | `render.preview` | `animator render preview <dir> [--chunk C]` | `render_preview` | render |
 | `render.final` | `animator render final <dir>` | `render_final` | render |
 | `render.regenerate_chunk` | `animator render chunk <dir> <chunk>` | `regenerate_chunk` | render |

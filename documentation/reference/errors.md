@@ -51,7 +51,7 @@ Errors stop the operation. Warnings do not, but should be read.
 | `W_TEXT_TOO_SMALL` | A text is under 24 pixels high in the finished picture and hard to read. | Make it larger, or show it with a closer camera. |
 | `W_OUTSIDE_SAFE_AREA` | Text or a diagram comes within 5% of the edge of the picture. | Move it towards the middle or make it smaller. |
 | `W_UNNATURAL_SPEED` | A character travels faster or slower than looks natural. | Change the duration of the clip. |
-| `W_CHARACTER_COVERS_CONTENT` | A character stands in front of something that should be read. Not reported yet. | Move one of them. |
+| `W_CHARACTER_COVERS_CONTENT` | A character stands in front of something that should be read, for longer than half a second. | Move one of them. |
 | `W_AUDIO_CLIPPING` | The limiter turns the sound down so much that it can be heard. | Lower the loudest sounds. |
 | `W_ASSET_DEPRECATED` | The project uses an asset version that has been replaced. | Pin the newer version. |
-| `W_LONG_STILL` | Nothing moves for a long time. Not reported yet. | Add movement or shorten the part. |
+| `W_LONG_STILL` | The picture does not change at all for more than 1.5 seconds. | Add movement, such as a slow zoom_to, or shorten the part. |
