@@ -85,7 +85,10 @@ TEST_CASE("damaged values never crash validation or drawing") {
         if (!resources) continue;
         const Renderer renderer(compiled, resources);
         for (const Shot& shot : compiled->shots) renderer.render(frame_at(shot.start / kTicksPerMs, compiled->fps), 192, 108);
-        for (std::int64_t frame = 0; frame < compiled->frames; frame += 1 + compiled->frames / 6) renderer.render(frame, 192, 108);
+        for (std::int64_t frame = 0; frame < compiled->frames; frame += 1 + compiled->frames / 6) {
+            renderer.render(frame, 192, 108);
+            renderer.record(frame, 192, 108);
+        }
         ++drawn;
     }
     CHECK(drawn > 20);

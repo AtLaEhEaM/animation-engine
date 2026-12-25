@@ -6,12 +6,11 @@
 #include <algorithm>
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
-#include <cmath>
 #include <cstdlib>
-#include <limits>
 #include <numeric>
 #include <thread>
 
+#include "render/compare.h"
 #include "support.h"
 
 using namespace ae;
@@ -26,27 +25,6 @@ constexpr const char* kPlatform = "windows-gcc";
 #else
 constexpr const char* kPlatform = "linux-gcc";
 #endif
-
-double psnr(const BLImage& a, const BLImage& b) {
-    BLImageData x;
-    BLImageData y;
-    a.get_data(&x);
-    b.get_data(&y);
-    double total = 0.0;
-    for (int row = 0; row < x.size.h; ++row) {
-        const auto* p = static_cast<const std::uint8_t*>(x.pixel_data) + row * x.stride;
-        const auto* q = static_cast<const std::uint8_t*>(y.pixel_data) + row * y.stride;
-        for (int i = 0; i < x.size.w * 4; ++i)
-            if (i % 4 != 3) total += (p[i] - q[i]) * (p[i] - q[i]);
-    }
-    if (total == 0.0) return std::numeric_limits<double>::infinity();
-    return 10.0 * std::log10(255.0 * 255.0 * 3.0 * x.size.w * x.size.h / total);
-}
-
-Renderer open_example(const std::string& name) {
-    const fs::path folder = kRoot / "examples" / name;
-    return renderer_for(read_json(folder / "project.json"), read_json(folder / "timeline/timeline.json"), folder);
-}
 
 }  // namespace
 
@@ -75,7 +53,7 @@ TEST_CASE("frames match the approved images") {
         BLImage approved;
         REQUIRE(approved.read_from_data(png->data(), png->size()) == BL_SUCCESS);
         REQUIRE(approved.convert(BL_FORMAT_XRGB32) == BL_SUCCESS);
-        CHECK(psnr(image, approved) >= 45.0);
+        CHECK(compare(image, approved).psnr >= 45.0);
     }
     if (bless) {
         const std::string text = golden.dump(2) + "\n";

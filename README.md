@@ -38,6 +38,18 @@ Output is one JSON document, or readable text with `--human`. A preview is writt
 project folder. In the window, the arrow keys step through time (with Shift, by a second), R reloads the
 files after an edit, and Esc closes it.
 
+## Graphics card
+
+Frames are drawn on the graphics card, through Direct3D 12 or Vulkan. Without a usable one the engine says so
+and draws on the CPU, which looks the same. `--renderer gpu` or `--renderer cpu` forces the choice.
+
+```
+engine\bin\animator gpu-check examples\character_demo --human
+```
+
+This draws the same frames both ways and reports whether they match, whether the card repeats itself exactly,
+and how long a frame takes. Run it once on a new computer or after a driver update.
+
 ## Folders
 
 | Folder | Contents |
@@ -46,7 +58,7 @@ files after an edit, and Esc closes it.
 | `engine/tests`, `tests` | Unit, conformance, fuzz, golden image and command line tests |
 | `schemas`, `templates`, `assets` | File formats, environments, character rigs and theme, fonts and placeholder sprites |
 | `examples` | `studio_frame` (every Phase 1 object type), `sprite_movement` (every Phase 2 clip type), `character_demo` (both characters acting and talking) and `pointer_demo` (a format sample for later phases) |
-| `tools` | `check_specs.py`, `bless_golden.py`, `make_placeholder_assets.py` |
+| `tools` | `check_specs.py`, `bless_golden.py`, `build_shaders.py` (after a change to `gpu_shaders.hlsl`), `make_placeholder_assets.py` |
 
 If you change how something looks on purpose, run `python tools/bless_golden.py image <engine_tests>` and look
 at the images it writes to `tests/golden/diff` before committing.

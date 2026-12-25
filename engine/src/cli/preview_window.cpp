@@ -17,8 +17,11 @@ template <typename T>
 using Handle = std::unique_ptr<T, Closer>;
 
 struct Video {
-    Video() : ready(SDL_Init(SDL_INIT_VIDEO)) {}
-    ~Video() { SDL_Quit(); }
+    Video() : ready(SDL_InitSubSystem(SDL_INIT_VIDEO)) {}
+    // The GPU renderer uses SDL too, so this must not shut all of it down.
+    ~Video() {
+        if (ready) SDL_QuitSubSystem(SDL_INIT_VIDEO);
+    }
     bool ready;
 };
 
@@ -94,7 +97,7 @@ void show_preview_window(const Session& session, const std::string& folder, std:
             stale = true;
         } while (SDL_PollEvent(&event));
     }
-    outcome.data = {{"window", "closed"}, {"frame", frame}};
+    outcome.data = {{"window", "closed"}, {"frame", frame}, {"renderer", describe_renderer(*project)}};
 }
 
 }  // namespace ae

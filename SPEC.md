@@ -1,6 +1,6 @@
 # Animation Engine: technical specification
 
-Version 1.2, 25 December 2026 (Phase 0, updated by Phases 1 to 3). This turns the project blueprint into decisions that a coding agent can implement. Where the two differ, section 2 says so and this document wins. "Must" marks a requirement that a test has to cover.
+Version 1.3, 25 December 2026 (Phase 0, updated by Phases 1 to 3 and the GPU renderer). This turns the project blueprint into decisions that a coding agent can implement. Where the two differ, section 2 says so and this document wins. "Must" marks a requirement that a test has to cover.
 
 Files that belong to this specification:
 
@@ -40,7 +40,7 @@ An animation project is a folder of JSON and media. It can be rendered with the 
 
 | # | Decision | Why |
 |---|---|---|
-| D1 | **Blend2D draws every pixel, on the CPU. SDL3 handles only the preview window, input and preview audio.** The blueprint proposed SDL3 for rendering. | SDL's 2D renderer has no antialiasing for curves and shapes, and GPU output varies by driver. In a test at 1920×1080 (30 rotated sprites, 8 curved strokes, 14 lines of text, 60 frames), Blend2D gave bit-identical output with 1 or 4 threads, with SSE2, SSE4.1 and AVX2 code paths, and with its JIT off. It took 20 ms per frame on one thread. |
+| D1 | **The GPU draws the frames, through SDL3's GPU interface (Direct3D 12, or Vulkan). Blend2D draws them on the CPU where there is no usable GPU, and is the reference in tests.** DuckMan asked for this on 25 December 2026. Until then Blend2D drew everything. See section 12.1. | SDL's 2D renderer has no antialiasing for curves and shapes, so the GPU runs our own programs, which compute the covered part of each pixel exactly. GPU output varies a little by driver, so one video never mixes backends or graphics cards. About Blend2D: in a test at 1920×1080 (30 rotated sprites, 8 curved strokes, 14 lines of text, 60 frames), Blend2D gave bit-identical output with 1 or 4 threads, with SSE2, SSE4.1 and AVX2 code paths, and with its JIT off. It took 20 ms per frame on one thread. |
 | D2 | FreeType is not used. Blend2D reads and draws TrueType and OpenType fonts itself. | One less dependency, and glyphs scale like any other shape. Text is English-only in v1. Add HarfBuzz if complex scripts are ever needed. |
 | D3 | A project is two files: `project.json` (what exists) and `timeline.json` (what happens). | The blueprint lists both schemas. Regenerating one chunk then touches only the timeline. |
 | D4 | JSON times are whole milliseconds. Internally, time is an `int64` count of 1/705,600,000 s. | That unit divides exactly into milliseconds, 24/25/30/60 and 30000/1001 fps, and 44.1/48 kHz samples, so there is no rounding drift. |
@@ -80,9 +80,9 @@ The compiled project is a pure function: `frame = render(compiled_project, frame
 
 | Level | Promise | Test |
 |---|---|---|
-| 1 | Same engine build, any thread count, any order: identical pixels | Frame hashes equal, forward, reversed and random |
-| 2 | Same engine build on another x64 machine: identical pixels | Golden hashes in CI |
-| 3 | Different compiler or OS: visually the same | PSNR of at least 45 dB per golden frame |
+| 1 | Same engine build and same backend (for the GPU: same card and driver), any thread count, any order: identical pixels | Frame hashes equal, forward, reversed and random |
+| 2 | Same engine build on another x64 machine, drawn by the CPU: identical pixels | Golden hashes in CI |
+| 3 | Different compiler, OS, graphics card, or GPU against CPU: visually the same | PSNR of at least 45 dB per golden frame |
 
 The hash is over raw pixels, not the MP4, because encoder output depends on FFmpeg's version.
 
@@ -407,6 +407,7 @@ Every operation is registered once in C++ with its name, parameter schema, resul
 | `timeline.validate` | `animator timeline validate <file>` | - | read |
 | `timeline.resolve` | `animator timeline resolve <dir>` | - | read |
 | `scene.preview` | `animator scene preview <dir> --at <ms>` (one PNG) | `preview_frame` | render |
+| `engine.gpu_check` | `animator gpu-check <dir>` | - | render |
 | `render.preview` | `animator render preview <dir> [--chunk C]` | `render_preview` | render |
 | `render.final` | `animator render final <dir>` | `render_final` | render |
 | `render.regenerate_chunk` | `animator render chunk <dir> <chunk>` | `regenerate_chunk` | render |
@@ -418,6 +419,7 @@ Every operation is registered once in C++ with its name, parameter schema, resul
 ### 10.2 CLI behaviour
 
 - `scene preview` takes `--profile` (section 12) and `--out`, a PNG path inside the project; the default is `previews/frame_<ms>.png`. `--window` opens the preview window instead: arrow keys step in time, R reloads, Esc closes.
+- `--renderer` is `auto` (the GPU if there is a real one, otherwise the CPU with the warning `W_NO_GPU`), `gpu` (fail with `E_GPU` if there is none) or `cpu`. Results name the backend and the graphics card under `renderer`.
 - `--home` names the folder with `templates/` and `assets/`. By default it is found by walking up from the program. Without `--workspace`, each project folder is its own workspace.
 - Standard output is exactly one JSON document matching `result.schema.json`. `--human` prints readable text instead.
 - Standard error is one JSON log object per line, including progress.
@@ -444,8 +446,8 @@ Each error or warning has `code`, `severity` and `message`, plus whichever apply
 | Values | `E_VALUE_TYPE`, `E_VALUE_RANGE`, `E_PARAMS`, `E_COMPONENT_STATE`, `E_MATH_UNSUPPORTED` |
 | Time | `E_TIME_REF_CYCLE`, `E_CLIP_OUT_OF_RANGE`, `E_CLIP_OVERLAP`, `E_CHANNEL_CONFLICT`, `E_CHUNK_COVERAGE`, `E_SHOT_COVERAGE`, `E_CAMERA_CROSSES_SHOT`, `E_PRESET_STAGE_MISMATCH`, `E_DURATION_LIMIT` |
 | Media | `E_ASSET_UNKNOWN`, `E_ASSET_MISSING`, `E_ASSET_HASH`, `E_ASSET_FORMAT`, `E_AUDIO_DURATION`, `E_DIALOGUE_OVERLAP`, `E_GLYPH_MISSING` |
-| Running | `E_PATH_FORBIDDEN`, `E_NOT_PERMITTED`, `E_IO`, `E_FFMPEG`, `E_VERIFY`, `E_CANCELLED`, `E_INTERNAL` |
-| Warnings | `W_TEXT_TOO_SMALL`, `W_OUTSIDE_SAFE_AREA`, `W_UNNATURAL_SPEED`, `W_CHARACTER_COVERS_CONTENT`, `W_AUDIO_CLIPPING`, `W_ASSET_DEPRECATED`, `W_LONG_STILL` |
+| Running | `E_PATH_FORBIDDEN`, `E_NOT_PERMITTED`, `E_IO`, `E_FFMPEG`, `E_VERIFY`, `E_CANCELLED`, `E_GPU`, `E_INTERNAL` |
+| Warnings | `W_NO_GPU`, `W_TEXT_TOO_SMALL`, `W_OUTSIDE_SAFE_AREA`, `W_UNNATURAL_SPEED`, `W_CHARACTER_COVERS_CONTENT`, `W_AUDIO_CLIPPING`, `W_ASSET_DEPRECATED`, `W_LONG_STILL` |
 
 ### 10.5 Capability manifest
 
@@ -473,7 +475,7 @@ Voice files are matched to their alignment by a hash of the samples, not of the 
 
 **Audio.** The engine mixes offline to 48 kHz stereo in 32-bit float. Dialogue, SFX and music are separate buses. Music drops by `duck_db` while anyone speaks, using fades computed from the dialogue times. The mix is measured to ITU-R BS.1770, one gain brings it to -14 LUFS, and a limiter holds true peak at -1 dBTP. The mix is also saved as WAV.
 
-**Frames.** Each worker thread draws whole frames, with Blend2D in single-thread mode. A bounded queue puts them in order for FFmpeg as raw `bgra`. Working memory is capped at about 8 MB × 3 per worker plus the cache.
+**Frames.** Each worker thread prepares whole frames. The GPU draws up to three at a time, or Blend2D draws them in single-thread mode. A bounded queue puts them in order for FFmpeg as raw `bgra`. Working memory is capped at about 8 MB × 3 per worker plus the cache.
 
 **Speed goal.** At most 40 ms per frame per core on average. A 60-second video has 1800 frames, so four workers would take about 18 seconds plus encoding.
 
@@ -485,11 +487,33 @@ Voice files are matched to their alignment by a hash of the samples, not of the 
 
 Lower profiles render the same scene at a smaller scale. They do not change layout or timing.
 
-**Chunks and cache.** Each chunk is encoded as its own segment under `.animator/cache/`. The cache key is a SHA-256 of the engine build, the profile, the project seed, the resolved clips and objects that can affect the chunk, and the hashes of the assets it uses. `render final` reuses matching segments, joins them without re-encoding, then adds the audio. `regenerate_chunk` drops one segment and repeats that. An interrupted render continues from finished segments.
+**Video encoder.** The final video is encoded on the GPU where the computer can. `render.video_encoder` in the config is `auto`, `h264_nvenc` (NVIDIA), `h264_amf` (AMD), `h264_qsv` (Intel) or `libx264` (CPU). Phase 5 must meet these rules:
+
+- `auto` takes the first in that order that works. Works means that FFmpeg encodes ten generated 1920 × 1080 frames with the real settings and FFprobe reads them back, because FFmpeg lists encoders the computer has no hardware for. The answer is kept until the FFmpeg build, the graphics card or its driver changes.
+- The file has the properties in the table above whoever encodes it: H.264 High, `yuv420p`, BT.709 tagged, closed GOPs. Hardware encoders take a constant quality instead of CRF and need more bits for the same look. Pick their settings by measuring: at least the PSNR and SSIM of libx264 at CRF 16 on the golden projects.
+- One video uses one encoder. Joining chunks without re-encoding (D13) only works for segments with the same stream settings. If the encoder fails part way, all segments are encoded again with `libx264`.
+- `draft` always uses `libx264`, because starting a hardware encoder takes longer than encoding it. NVIDIA's consumer cards limit how many encodes run at once, so chunks are encoded one at a time.
+- The FFmpeg build in `tools/ffmpeg.lock.json` must include all four encoders.
+- The production report names the encoder, the backend and the graphics card.
+
+**Chunks and cache.** Each chunk is encoded as its own segment under `.animator/cache/`. The cache key is a SHA-256 of the engine build, the backend (for the GPU also the card and its driver version), the video encoder, the profile, the project seed, the resolved clips and objects that can affect the chunk, and the hashes of the assets it uses. `render final` reuses matching segments, joins them without re-encoding, then adds the audio. `regenerate_chunk` drops one segment and repeats that. An interrupted render continues from finished segments.
 
 **Verification.** The output is written to a temporary name and renamed only after FFprobe confirms its size, frame rate, exact frame count, both streams, and an audio length within 50 ms. A render that fails this has failed.
 
 **Subtitles.** SRT and VTT from the alignments, at most two lines of 42 characters.
+
+### 12.1 Drawing on the GPU
+
+The painter in `renderer.cpp` draws through the `Canvas` interface and does not know which backend is behind it. `CpuCanvas` draws at once with Blend2D. `GpuCanvas` turns the frame into plain data, on any thread, and `GpuSession` sends that to the GPU.
+
+- **Outlines** of strokes and letters come from Blend2D on both backends, so they are the same shapes. Curves become straight lines at most 0.05 pixels from the curve.
+- **Edges.** For each pixel the GPU adds up the area to the right of every edge of a path, in a 32-bit float mask, then takes `min(|sum|, 1)`. That is exact coverage with the nonzero fill rule, the same as Blend2D, and not multisampling. Masks are packed on shared pages, so a frame takes a few passes however many shapes it has.
+- **Layers** (opacity below 1, turned screens) are 8-bit premultiplied textures, as in section 4. Images are filtered by our own code, because cards round the weights of their built-in filter.
+- **Choice.** `auto` skips drivers that imitate a GPU on the CPU, since Blend2D is several times faster than those. The backend is chosen once per render. If the GPU fails part way, the render stops with `E_GPU`; starting again on the CPU redraws every frame.
+- **Shaders** are in `gpu_shaders.hlsl`. `tools/build_shaders.py` compiles them to DXIL and SPIR-V in `gpu_shaders.h`, which is committed, so a build needs no shader compiler. CI fails if the header is out of date.
+- **Checking a computer.** `animator gpu-check <dir>` draws up to 60 frames both ways and reports whether the GPU repeats itself exactly, how far it is from the CPU, and the time per frame. It fails if the frames are not repeatable or are under 45 dB.
+
+New drawing code must go through `Canvas`, with no Blend2D images or contexts of its own, or it will be missing on the GPU.
 
 ## 13. Orchestrator
 
@@ -596,7 +620,7 @@ schemas/  templates/{scenes,characters,theme.json}  examples/  tests/golden/  to
 
 `jobs/`, `database/`, build output and `.animator/` are not committed. Large media uses Git LFS.
 
-Module rule: `core` depends on nothing, `compile` and `rig` on `core` and each other, `render` on both, and nothing depends on `cli` or `rpc`. SDL appears only in `engine/src/cli/preview_window`.
+Module rule: `core` depends on nothing, `compile` and `rig` on `core` and each other, `render` on both, and nothing depends on `cli` or `rpc`. SDL appears only in `engine/src/cli/preview_window` and `engine/src/render/gpu_device`.
 
 | Document | Source |
 |---|---|
@@ -612,6 +636,7 @@ Module rule: `core` depends on nothing, `compile` and `rig` on `core` and each o
 - **Golden**: the ten projects in blueprint section 16. Each keeps hashes for about ten chosen frames plus small reference PNGs. A deliberate change needs `tools/bless_golden.py` and a reviewed image diff.
 - **Characters**: every action moves its character and gives the channels back, planted feet do not slide, and no point of a character jumps between moments 4 ms apart.
 - **Determinism**: each golden project rendered with 1 and N workers, and in random frame order.
+- **GPU**: every golden frame and every kind of `Canvas` call against the CPU, repeatability across threads and order, and edges against a picture drawn 16 times larger. CI has no graphics card, so it uses software drivers: Mesa's for Vulkan on Linux, and the one in Windows for Direct3D 12. Real cards are checked with `gpu-check`.
 - **Fuzz**: the JSON loader and the validator must never crash on malformed input.
 - **Recovery**: kill a render and a job at each stage, restart, and compare with an uninterrupted run.
 
@@ -625,7 +650,7 @@ A phase is finished when its check passes in CI on Windows.
 | 2 Animation | Time references, all clip types, easing, presets, events, `timeline resolve` | `sprite_movement` frames are equal forward, reversed and at random |
 | 3 Characters | Rigs, channels, all v1 actions, faces, mouth shapes, moods, tentacles, follow-through | Balthazar runs in, speaks and reacts while the octopus floats and explains, with placeholder art |
 | 4 Visuals and camera | Camera, shots, transitions, all "Phase 4" components | `pointer_demo` renders and reads clearly on the monitor and concept stage |
-| 5 Audio and video | Mixer, ducking, loudness, chunk cache, FFmpeg, verification, subtitles | A hand-written 40 to 60 second video with real voices, plus kill-and-resume |
+| 5 Audio and video | Mixer, ducking, loudness, chunk cache, FFmpeg with GPU encoding, verification, subtitles | A hand-written 40 to 60 second video with real voices, plus kill-and-resume |
 | 6 Agent interface | Full registry, `serve`, manifest, generated docs, MCP, `AGENTS.md` | A coding agent with no source access makes, checks and renders a new project |
 | 7 Orchestration | Stages, providers, storyboard compiler, QA | One topic in, one finished video out, three topics in a row |
 | 8 Dashboard | Section 14 | A full job is watched, paused, resumed and approved in a browser. The same job also completes with the dashboard off. |

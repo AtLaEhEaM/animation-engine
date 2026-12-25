@@ -18,6 +18,7 @@ struct Session {
     fs::path home;                 // Where templates/ is.
     fs::path assets;               // Empty means home/assets.
     std::optional<fs::path> workspace;  // Projects must be inside. Without one, each project is its own workspace.
+    std::string renderer = "auto";  // Who draws: "gpu", "cpu", or "auto" for the GPU if there is a real one.
     std::vector<Access> allowed = {Access::read, Access::write_project, Access::render};
 };
 
@@ -55,6 +56,9 @@ Result usage_error(const std::string& message);
 
 // A project ready to draw, or nothing with the reasons in `outcome`. Used by the preview window too.
 std::optional<Renderer> open_project(const Session& session, const std::string& folder, Outcome& outcome);
+
+// Which backend draws for this renderer, for results and logs.
+Json describe_renderer(const Renderer& renderer);
 
 const char* engine_version();
 
