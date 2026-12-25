@@ -86,7 +86,7 @@ class Desk:
 
     def delete(self, id):
         """Removes a job with all its files, for good. Refuses while it is being made or a file of it is open."""
-        title, home = self.job(id)["title"], self.config.jobs
+        job, home = self.job(id), self.config.jobs
         if not self.store.run("UPDATE jobs SET state = 'cancelled', wish = NULL WHERE id = ? AND state != 'running'", id):
             raise Refused("This video is being made. Cancel it first.")
         # Renamed first: Windows does that only if no file in it is open, so a job is never half deleted.
@@ -95,11 +95,12 @@ class Desk:
             try:
                 replace(folder, away)
             except OSError:
+                self.store.set_job(id, state=job["state"])
                 raise Refused("A file of this video is open in another program or a player. Close it and try again. Nothing was deleted.") from None
         self.store.remove_job(id)
         for left in home.glob(".deleted_job_*"):
             shutil.rmtree(left, ignore_errors=True)
-        self.store.event(f"The video \"{title}\" was deleted.")
+        self.store.event(f"The video \"{job['title']}\" was deleted.")
 
     def retry(self, id, stage=None):
         """Does a stage again, and then those after it that depend on it. Without a stage, the one that failed."""

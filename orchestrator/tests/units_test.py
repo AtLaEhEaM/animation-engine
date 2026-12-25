@@ -389,6 +389,12 @@ def test_delete(folder):
     refuses(control.Refused, lambda: desk.delete(gone))
     assert (desk.config.jobs / gone / "final/video.mp4").exists() and desk.job(gone)["state"] == "running"
     desk.store.set_job(gone, state="completed")
+    renamed, control.replace = control.replace, lambda *_: (_ for _ in ()).throw(PermissionError("open in a player"))
+    try:
+        refuses(control.Refused, lambda: desk.delete(gone))
+    finally:
+        control.replace = renamed
+    assert (desk.config.jobs / gone / "final/video.mp4").exists() and desk.job(gone)["state"] == "completed", "a refusal changes nothing"
     desk.delete(gone)
     refuses(control.Missing, lambda: desk.job(gone))
     refuses(control.Missing, lambda: desk.delete(gone))
