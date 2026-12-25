@@ -71,6 +71,9 @@ struct GpuDevice::State {
     SDL_GPUSampler* sampler = nullptr;
     SDL_GPUTexture* nothing = nullptr;  // Bound where a draw uses no mask or image.
     std::mutex mutex;
+    // Held from making a frame's textures until its commands are submitted. While submitting, SDL's Vulkan code may
+    // move textures of other threads to tidy up memory, and it only leaves alone what is in submitted commands.
+    std::mutex recording;
     std::condition_variable freed;
     Slot slots[kSlots];
 
@@ -291,6 +294,7 @@ std::shared_ptr<GpuDevice> GpuDevice::open(bool allow_software, std::string& why
 }
 
 GpuSession::~GpuSession() {
+    const std::scoped_lock lock(device_->state_->recording);
     for (const auto& [image, texture] : textures_) SDL_ReleaseGPUTexture(device_->state_->device, static_cast<SDL_GPUTexture*>(texture));
 }
 
@@ -324,7 +328,7 @@ BLImage GpuSession::draw(const GpuFrame& frame) {
     // Artwork the project has not used before.
     std::map<const BLImage*, SDL_GPUTexture*> library;
     {
-        const std::scoped_lock lock(mutex_);
+        const std::scoped_lock lock(mutex_, state.recording);
         for (const GpuLayer& layer : frame.layers)
             for (const GpuDraw& draw : layer.draws) {
                 if (draw.source != GpuDraw::Source::library || library.contains(draw.image)) continue;
@@ -353,6 +357,8 @@ BLImage GpuSession::draw(const GpuFrame& frame) {
         Slot& slot;
         ~Return() { state.give_back(slot); }
     } give_back{state, slot};
+
+    std::unique_lock recording(state.recording);
 
     // Room for everything.
     state.fit(slot.target, GpuDevice::State::kColor, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET, frame.width, frame.height);
@@ -494,6 +500,7 @@ BLImage GpuSession::draw(const GpuFrame& frame) {
     SDL_EndGPUCopyPass(copy);
 
     SDL_GPUFence* fence = need(SDL_SubmitGPUCommandBufferAndAcquireFence(commands), "drawing a frame");
+    recording.unlock();
     const bool finished = SDL_WaitForGPUFences(gpu, true, &fence, 1);
     SDL_ReleaseGPUFence(gpu, fence);
     if (!finished) fail("drawing a frame");

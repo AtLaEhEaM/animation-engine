@@ -254,7 +254,8 @@ Outcome run_info(const Session& session, const Json&) {
     for (const auto& [kind, unused] : library->schemas().all()) out.data["schemas"].push_back(kind);
     out.data["asset_count"] = library->assets().size();
     out.data["capability_sections"] = Json::object();
-    for (const auto& [section, value] : manifest(*library).items())
+    const Json all = manifest(*library);  // Must live as long as the loop.
+    for (const auto& [section, value] : all.items())
         if (value.is_array()) out.data["capability_sections"][section] = value.size();
     out.data["operations"] = Json::array();
     for (const Operation& operation : operations())
