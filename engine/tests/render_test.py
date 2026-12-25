@@ -116,10 +116,12 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temporary:
     upright = run("render", "preview", tall, "--chunk", json.loads((tall / "timeline/timeline.json").read_text("utf-8"))["chunks"][0]["id"])["data"]
     assert (upright["width"], upright["height"]) == (540, 960), upright
 
-    # Sound: the project with voices and music
+    # The finished 52-second project with voices and music, all of it
     loud = work / "loud"
     shutil.copytree(ROOT / "examples/memory_leak", loud, ignore=skip)
-    sound = run("render", "preview", loud, "--chunk", "chunk_01")["data"]["audio"]
+    film = run("render", "preview", loud)["data"]
+    assert film["frames"] == 1560 and film["streams"]["audio"]["duration"].startswith("52.0"), film
+    sound = film["audio"]
     assert abs(sound["loudness_lufs"] + 14) < 0.2 and sound["true_peak_db"] <= -0.95, sound
 
     # Cancelling
