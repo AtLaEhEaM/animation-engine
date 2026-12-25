@@ -236,6 +236,19 @@ TEST_CASE("camera actions move the camera and each shot starts fresh") {
     CHECK(camera(*project, 7000).zoom == 1.5);
 }
 
+TEST_CASE("a slow push-in can turn the picture, also in very short shots") {
+    const auto tween = [](const char* id, const char* property, double to) { return Json{{"id", id}, {"type", "tween"}, {"target", "camera"}, {"property", property}, {"start_ms", 5000}, {"duration_ms", 400}, {"easing", "linear"}, {"to", to}}; };
+    Documents documents = filmed(Json::array({tween("z", "zoom", 1.2), tween("r", "rotation", 3.0)}));
+    documents.timeline["shots"].push_back({{"id", "third"}, {"stage", "studio"}, {"preset", "concept_stage"}, {"start_ms", 5400}});
+    const auto project = compiled(documents);
+    CHECK(project->clips_not_drawn.empty());
+    const Camera halfway = camera(*project, 5200);
+    CHECK(std::fabs(halfway.zoom - 1.1) < 1.0e-9);
+    CHECK(std::fabs(halfway.rotation - 1.5) < 1.0e-9);
+    CHECK(camera(*project, 5399).rotation > 2.9);
+    CHECK(camera(*project, 5400).rotation == 0.0);
+}
+
 TEST_CASE("the camera follows and shakes, and rests when that is over") {
     const Json move = {{"id", "t"}, {"type", "tween"}, {"target", "it"}, {"property", "position"}, {"start_ms", 1000}, {"duration_ms", 1000}, {"easing", "linear"}, {"to", {700, 540}}};
     const auto project = compiled(filmed(Json::array({move, action("z", "zoom_to", 0, {{"zoom", 3.0}}, "camera", 200), action("f", "follow", 500, {{"target", "it"}, {"smoothing_ms", 200}}, "camera", 4000), action("s", "shake", 6000, Json::object(), "camera")})));
