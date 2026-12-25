@@ -131,7 +131,7 @@ Outcome validate(const Session& session, const Json& params) {
                 {"shots", timeline["shots"].size()},
                 {"clips", timeline["clips"].size()},
                 // Said openly, so nobody takes "valid" to cover more than it does.
-                {"not_checked", {"action parameters", "component props", "action channel conflicts", "properties of character parts and components"}}};
+                {"not_checked", {"parameters of component and camera actions", "component props", "properties and parts of components"}}};
     return out;
 }
 

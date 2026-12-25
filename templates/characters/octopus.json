@@ -1,0 +1,230 @@
+{
+  "schema_version": "1.0",
+  "kind": "rig",
+  "id": "octopus",
+  "title": "The octopus",
+  "version": 1,
+  "height": 320,
+  "parts": [
+    {
+      "id": "body",
+      "position": [0, 0],
+      "pivot": [105, 108],
+      "z": 0,
+      "placeholder": {
+        "shape": "path",
+        "size": [210, 196],
+        "color": "#808080",
+        "path": "M 105 2 C 168 2 204 50 201 104 C 199 142 188 166 170 178 C 148 192 62 192 40 178 C 22 166 11 142 9 104 C 6 50 42 2 105 2 Z"
+      },
+      "recolor": true
+    },
+    {
+      "id": "shine",
+      "parent": "body",
+      "position": [-44, -72],
+      "pivot": [26, 15],
+      "z": 1,
+      "placeholder": {"shape": "path", "size": [56, 32], "color": "#D8D8D8", "path": "M 2 30 C 6 12 26 2 52 2 C 38 10 20 18 2 30 Z"},
+      "recolor": true
+    },
+    {
+      "id": "spot_1",
+      "parent": "body",
+      "position": [52, -78],
+      "pivot": [9, 7],
+      "z": 1,
+      "placeholder": {"shape": "ellipse", "size": [18, 14], "color": "#4A4A4A"},
+      "recolor": true
+    },
+    {
+      "id": "spot_2",
+      "parent": "body",
+      "position": [70, -56],
+      "pivot": [6, 5],
+      "z": 1,
+      "placeholder": {"shape": "ellipse", "size": [12, 10], "color": "#4A4A4A"},
+      "recolor": true
+    },
+    {
+      "id": "spot_3",
+      "parent": "body",
+      "position": [30, -90],
+      "pivot": [6, 4],
+      "z": 1,
+      "placeholder": {"shape": "ellipse", "size": [12, 8], "color": "#4A4A4A"},
+      "recolor": true
+    },
+    {
+      "id": "cheek_left",
+      "parent": "body",
+      "position": [-72, 34],
+      "pivot": [13, 8],
+      "z": 1,
+      "placeholder": {"shape": "ellipse", "size": [26, 16], "color": "#B8B8B8"},
+      "recolor": true
+    },
+    {
+      "id": "cheek_right",
+      "parent": "body",
+      "position": [80, 34],
+      "pivot": [13, 8],
+      "z": 1,
+      "placeholder": {"shape": "ellipse", "size": [26, 16], "color": "#B8B8B8"},
+      "recolor": true
+    }
+  ],
+  "tentacles": [
+    {
+      "id": "tentacle_1",
+      "root": [-76.0, 58.0],
+      "rest_points": [[0, 0], [-30.0, 16.0], [-61.5, 28.7], [-93.4, 32.0], [-121.6, 21.8], [-137.4, -0.1]],
+      "width_root": 40,
+      "width_tip": 11,
+      "z": -1,
+      "phase": 0.382
+    },
+    {
+      "id": "tentacle_2",
+      "root": [-54.3, 58.9],
+      "rest_points": [[0, 0], [-23.7, 24.3], [-49.6, 46.4], [-78.2, 60.7], [-108.2, 62.7], [-132.5, 51.0]],
+      "width_root": 36,
+      "width_tip": 11,
+      "z": -2,
+      "phase": 0.764
+    },
+    {
+      "id": "tentacle_3",
+      "root": [-32.6, 69.4],
+      "rest_points": [[0, 0], [-15.2, 30.4], [-28.8, 61.6], [-46.7, 88.1], [-70.3, 106.6], [-96.6, 112.7]],
+      "width_root": 40,
+      "width_tip": 11,
+      "z": -1,
+      "phase": 0.146
+    },
+    {
+      "id": "tentacle_4",
+      "root": [-10.9, 65.7],
+      "rest_points": [[0, 0], [-5.2, 33.6], [-9.0, 67.4], [-17.3, 98.3], [-32.2, 124.3], [-53.1, 141.5]],
+      "width_root": 36,
+      "width_tip": 11,
+      "z": -2,
+      "phase": 0.528
+    },
+    {
+      "id": "tentacle_5",
+      "root": [10.9, 65.7],
+      "rest_points": [[0, 0], [5.2, 33.6], [9.0, 67.4], [17.3, 98.3], [32.2, 124.3], [53.1, 141.5]],
+      "width_root": 36,
+      "width_tip": 11,
+      "z": -2,
+      "phase": 0.91
+    },
+    {
+      "id": "tentacle_6",
+      "root": [32.6, 69.4],
+      "rest_points": [[0, 0], [15.2, 30.4], [28.8, 61.6], [46.7, 88.1], [70.3, 106.6], [96.6, 112.7]],
+      "width_root": 40,
+      "width_tip": 11,
+      "z": -1,
+      "phase": 0.292
+    },
+    {
+      "id": "tentacle_7",
+      "root": [54.3, 58.9],
+      "rest_points": [[0, 0], [23.7, 24.3], [49.6, 46.4], [78.2, 60.7], [108.2, 62.7], [132.5, 51.0]],
+      "width_root": 36,
+      "width_tip": 11,
+      "z": -2,
+      "phase": 0.674
+    },
+    {
+      "id": "tentacle_8",
+      "root": [76.0, 58.0],
+      "rest_points": [[0, 0], [30.0, 16.0], [61.5, 28.7], [93.4, 32.0], [121.6, 21.8], [137.4, -0.1]],
+      "width_root": 40,
+      "width_tip": 11,
+      "z": -1,
+      "phase": 0.056
+    }
+  ],
+  "anchors": [
+    {"id": "head", "part": "body", "position": [0, -30]},
+    {"id": "face", "part": "body", "position": [2, -4]},
+    {"id": "center", "part": "body", "position": [0, 0]},
+    {"id": "feet", "part": "body", "position": [0, 190]},
+    {"id": "chin", "part": "body", "position": [10, 70]},
+    {"id": "tentacle_tip_1", "part": "tentacle_1", "position": [0, 0]},
+    {"id": "tentacle_tip_2", "part": "tentacle_2", "position": [0, 0]},
+    {"id": "tentacle_tip_3", "part": "tentacle_3", "position": [0, 0]},
+    {"id": "tentacle_tip_4", "part": "tentacle_4", "position": [0, 0]},
+    {"id": "tentacle_tip_5", "part": "tentacle_5", "position": [0, 0]},
+    {"id": "tentacle_tip_6", "part": "tentacle_6", "position": [0, 0]},
+    {"id": "tentacle_tip_7", "part": "tentacle_7", "position": [0, 0]},
+    {"id": "tentacle_tip_8", "part": "tentacle_8", "position": [0, 0]}
+  ],
+  "face": {
+    "eye": [38, -10],
+    "eye_size": [58, 70],
+    "pupil": 18,
+    "brow_height": -46,
+    "brow_width": 40,
+    "brow_thickness": 7,
+    "mouth": [0, 48],
+    "mouth_size": [66, 34],
+    "skin": "#808080",
+    "line": "#1E1428",
+    "iris": "#2C2140"
+  },
+  "channels": {
+    "root": [],
+    "body": ["body"],
+    "face": [],
+    "eyes": [],
+    "mouth": [],
+    "mood": [],
+    "tentacle_1": [],
+    "tentacle_2": [],
+    "tentacle_3": [],
+    "tentacle_4": [],
+    "tentacle_5": [],
+    "tentacle_6": [],
+    "tentacle_7": [],
+    "tentacle_8": []
+  },
+  "expressions": [
+    {"id": "neutral", "eye_shape": "round", "mouth_shape": "rest", "brow": 0, "eye_open": 0.92},
+    {"id": "happy", "eye_shape": "happy", "mouth_shape": "smile", "brow": 0.5, "eye_open": 1},
+    {"id": "excited", "eye_shape": "wide", "mouth_shape": "grin", "brow": 0.9, "eye_open": 1.15},
+    {"id": "smug", "eye_shape": "half", "mouth_shape": "smirk", "brow": 0.4, "eye_open": 1},
+    {"id": "annoyed", "eye_shape": "angry", "mouth_shape": "frown", "brow": -0.7, "eye_open": 0.8},
+    {"id": "confused", "eye_shape": "doubtful", "mouth_shape": "wavy", "brow": 0.2, "eye_open": 1},
+    {"id": "focused", "eye_shape": "narrow", "mouth_shape": "closed", "brow": -0.4, "eye_open": 1},
+    {"id": "shocked", "eye_shape": "wide", "mouth_shape": "gasp", "brow": 1, "eye_open": 1.45},
+    {"id": "satisfied", "eye_shape": "happy", "mouth_shape": "smirk", "brow": 0.2, "eye_open": 0.85}
+  ],
+  "mouth_shapes": [
+    {"id": "closed"},
+    {"id": "small"},
+    {"id": "open"},
+    {"id": "wide"},
+    {"id": "round"},
+    {"id": "teeth_lip"},
+    {"id": "tongue"},
+    {"id": "rest"},
+    {"id": "smile"},
+    {"id": "grin"},
+    {"id": "frown"},
+    {"id": "smirk"},
+    {"id": "gasp"},
+    {"id": "grimace"},
+    {"id": "wavy"}
+  ],
+  "mood_palette": {
+    "red": {"shade": "#8E2A2A", "base": "#D0453F", "light": "#F08A7C"},
+    "yellow": {"shade": "#A8761A", "base": "#EDB93A", "light": "#FBE08A"},
+    "purple": {"shade": "#55308A", "base": "#8A4FD0", "light": "#BD93EE"},
+    "green": {"shade": "#2B6E55", "base": "#4FB286", "light": "#97DDBC"}
+  },
+  "actions": ["float_to", "float", "idle", "talk", "express", "set_mood", "look_at", "point", "wave", "explain", "think", "jump", "react"]
+}

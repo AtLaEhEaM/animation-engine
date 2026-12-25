@@ -7,7 +7,9 @@
 #include <string>
 #include <vector>
 
+#include "compile/animation.h"
 #include "compile/library.h"
+#include "compile/speech.h"
 #include "core/json_doc.h"
 
 namespace ae {
@@ -38,6 +40,37 @@ struct PrimitiveClip {
     std::string interpolation = "auto";
 };
 
+// Lengths of one step in world units (SPEC.md section 7.2).
+inline constexpr double kWalkStride = 130.0;
+inline constexpr double kRunStride = 230.0;
+// When a jump leaves the ground and lands, as fractions of the clip.
+inline constexpr double kTakeOff = 0.24;
+inline constexpr double kLanding = 0.72;
+
+// An action of a character, checked, with defaults filled in. What it does to plain properties, such as
+// "position", is in ValidProject::clips as "<clip id>/<part>".
+struct ActionClip {
+    std::string id;
+    std::string pointer;
+    std::string target;
+    std::string action;
+    Json params;
+    std::int64_t start_ms = 0;
+    std::int64_t end_ms = 0;
+    std::int64_t blend_in_ms = 0;
+    std::int64_t blend_out_ms = 0;
+    std::vector<std::string> channels;
+    std::vector<std::string> spare_channels;
+
+    // For actions that go somewhere.
+    std::int64_t travel_ms = 0;
+    Vec2 from;
+    Vec2 to;
+    double steps = 0.0;
+    double stride = 0.0;
+    Easing easing;
+};
+
 struct Event {
     std::string name;
     std::int64_t time_ms = 0;
@@ -53,6 +86,8 @@ struct ValidProject {
     std::map<std::string, std::int64_t> length_ms;
     std::vector<PrimitiveClip> clips;  // Sorted by start, then end.
     std::vector<Event> events;         // Sorted by time, then clip.
+    std::vector<ActionClip> actions;   // Of characters, sorted by start.
+    std::map<std::string, Speech> speech;  // By dialogue line.
 };
 
 // Reads <folder>/project.json and the timeline it names, and runs pass one.

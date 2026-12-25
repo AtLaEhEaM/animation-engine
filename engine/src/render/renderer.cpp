@@ -7,6 +7,7 @@
 
 #include "core/hash.h"
 #include "core/math.h"
+#include "rig/pose.h"
 #include "render/text_layout.h"
 
 namespace ae {
@@ -21,12 +22,9 @@ struct Overload : Handlers... {
 template <typename... Handlers>
 Overload(Handlers...) -> Overload<Handlers...>;
 
-// parent x translate(position) x rotate x scale. The matrix is built here, not by Blend2D, so that it
-// only uses our own sine and cosine.
-BLMatrix2D place(const Transform& transform, const BLMatrix2D& parent) {
-    const math::SinCos r = math::sincos_degrees(transform.rotation);
-    BLMatrix2D out(r.cos * transform.scale.x, r.sin * transform.scale.x, -r.sin * transform.scale.y, r.cos * transform.scale.y,
-                   transform.position.x, transform.position.y);
+// Matrices are built by Affine, not by Blend2D, so that they only use our own sine and cosine.
+BLMatrix2D within(const BLMatrix2D& parent, const Affine& inner) {
+    BLMatrix2D out(inner.a, inner.b, inner.c, inner.d, inner.tx, inner.ty);
     out.post_transform(parent);
     return out;
 }
@@ -145,13 +143,6 @@ BLPath trimmed(const BLPath& path, double from, double to) {
     return out;
 }
 
-// The slot of a monitor has its own coordinates, from its top left corner.
-BLMatrix2D slot_matrix(const EnvironmentBox& box, const BLMatrix2D& monitor) {
-    BLMatrix2D slot(box.size.x / box.screen.x, 0.0, 0.0, box.size.y / box.screen.y, -box.size.x / 2.0, -box.size.y / 2.0);
-    slot.post_transform(monitor);
-    return slot;
-}
-
 // One colour whose alpha is set by `alpha(x, y)`, from 0 to 1. Soft shapes are made here and scaled up,
 // because Blend2D's gradients are not known to be identical on every processor.
 template <typename Alpha>
@@ -181,7 +172,7 @@ public:
         const Transform& t = state.transform;
         const NodeContent& content = state.changed ? *state.changed : node.content;
         if (!t.visible || t.opacity <= 0.0) return;
-        const BLMatrix2D matrix = place(t, parent);
+        const BLMatrix2D matrix = within(parent, place(t));
         if (!(std::fabs(matrix.determinant()) > 1.0e-12)) return;  // Squashed flat.
 
         if (t.opacity >= 1.0) return draw_parts(ctx, stage, node, content, matrix);
@@ -218,7 +209,7 @@ public:
             return;
         }
 
-        const BLPoint at = center_of(stage, effect.target, world);
+        const BLPoint at = center_of(stage, effect.target, effect.place, world);
         const double scale = std::sqrt(std::fabs(world.determinant()));  // Pixels per world unit.
         const double radius = effect.radius * scale;
         if (effect.kind == Effect::Kind::spotlight) {
@@ -262,24 +253,50 @@ private:
         if (node.parent) {
             outer = matrix_of(stage, *node.parent, world);
             const auto* box = std::get_if<EnvironmentBox>(&stage.nodes[*node.parent].content);
-            if (box && box->screen.x > 0.0) outer = slot_matrix(*box, outer);
+            if (box && box->screen.x > 0.0) outer = within(outer, slot_of(*box));
+            if (!node.attached.empty()) outer = within(outer, place_on(stage, *node.parent, node.attached));
         }
-        return place(node.at(time_).transform, outer);
+        return within(outer, place(node.transform_at(time_)));
     }
 
-    BLPoint center_of(const Stage& stage, std::size_t index, const BLMatrix2D& world) const {
-        const auto* stand_in = std::get_if<Placeholder>(&stage.nodes[index].content);
-        const Vec2 center = stand_in ? stand_in->center : Vec2{};
-        return matrix_of(stage, index, world).map_point(BLPoint(center.x, center.y));
+    BLPoint center_of(const Stage& stage, std::size_t index, const std::string& place, const BLMatrix2D& world) const {
+        const bool character = std::holds_alternative<CharacterData>(stage.nodes[index].content);
+        const Affine center = character ? place_on(stage, index, place) : Affine{};
+        return matrix_of(stage, index, world).map_point(BLPoint(center.tx, center.ty));
+    }
+
+    // An anchor or part of a character, as it is posed now, in the character's node.
+    Affine place_on(const Stage& stage, std::size_t index, const std::string& place) const {
+        const NodeState state = stage.nodes[index].at(time_);
+        const auto& data = std::get<CharacterData>(state.changed ? *state.changed : stage.nodes[index].content);
+        return pose_character(stage, index, data, time_).place(*data.rig, place);
+    }
+
+    void draw_person(BLContext& ctx, const Stage& stage, const Node& node, const CharacterData& data, const BLMatrix2D& matrix) const {
+        const CharacterPose pose = pose_character(stage, static_cast<std::size_t>(&node - stage.nodes.data()), data, time_);
+        const auto child = [&](std::size_t index) {
+            const Node& each = stage.nodes[index];
+            draw_node(ctx, stage, each, each.attached.empty() ? matrix : within(matrix, pose.place(*data.rig, each.attached)));
+        };
+        const auto first_in_front = std::find_if(node.children.begin(), node.children.end(), [&](std::size_t index) { return stage.nodes[index].z >= 0; });
+        std::for_each(node.children.begin(), first_in_front, child);
+        ctx.save();
+        for (const PlacedShape& each : draw_character(data, pose)) {
+            ctx.set_transform(within(matrix, each.at));
+            draw_shape(ctx, each.shape);
+        }
+        ctx.restore();
+        std::for_each(first_in_front, node.children.end(), child);
     }
 
     void draw_parts(BLContext& ctx, const Stage& stage, const Node& node, const NodeContent& content, const BLMatrix2D& matrix) const {
+        if (const auto* character = std::get_if<CharacterData>(&content)) return draw_person(ctx, stage, node, *character, matrix);
         const auto first_in_front = std::find_if(node.children.begin(), node.children.end(), [&](std::size_t child) { return stage.nodes[child].z >= 0; });
         const auto* box = std::get_if<EnvironmentBox>(&content);
         if (box && box->screen.x > 0.0) {
             draw_content(ctx, content, matrix);
             if (node.children.empty()) return;
-            const BLMatrix2D slot = slot_matrix(*box, matrix);
+            const BLMatrix2D slot = within(matrix, slot_of(*box));
             if (slot.m01 != 0.0 || slot.m10 != 0.0) {
                 // Blend2D clips only to upright rectangles. Draw a turned screen on the side, then fill its outline with it.
                 BLImage image(width_, height_, BL_FORMAT_PRGB32);
@@ -315,7 +332,8 @@ private:
                             [&](const TextData& text) { draw_text(ctx, text); },
                             [&](const SpriteData& sprite) { draw_sprite(ctx, sprite, matrix); },
                             [&](const EnvironmentBox& box) { draw_box(ctx, box, matrix); },
-                            [&](const Placeholder& stand_in) { draw_placeholder(ctx, stand_in); }},
+                            [&](const Placeholder& stand_in) { draw_placeholder(ctx, stand_in); },
+                            [](const CharacterData&) {}},
                    content);
         ctx.restore();
     }
@@ -411,7 +429,7 @@ private:
 
     void draw_placeholder(BLContext& ctx, const Placeholder& stand_in) const {
         constexpr Color accent{0xFF5CC8FFu};
-        const BLRoundRect area(stand_in.center.x - stand_in.size.x / 2.0, stand_in.center.y - stand_in.size.y / 2.0, stand_in.size.x, stand_in.size.y, 24.0);
+        const BLRoundRect area(-stand_in.size.x / 2.0, -stand_in.size.y / 2.0, stand_in.size.x, stand_in.size.y, 24.0);
         ctx.fill_round_rect(area, with_alpha(accent, 0.12));
         ctx.set_stroke_width(3.0);
         ctx.stroke_round_rect(area, with_alpha(accent, 0.6));
@@ -421,7 +439,6 @@ private:
         label.size = 36.0;
         label.line_height = 44.0;
         label.color = accent;
-        ctx.translate(stand_in.center.x, stand_in.center.y);
         draw_text(ctx, label);
     }
 

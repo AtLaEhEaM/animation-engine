@@ -829,6 +829,117 @@
         }
       ],
       "expect": "E_REF_UNKNOWN"
+    },
+    {
+      "name": "travel to an unknown mark",
+      "base": "examples/character_demo",
+      "edits": [
+        {
+          "file": "timeline/timeline.json",
+          "op": "replace",
+          "pointer": "/clips/0/params/mark",
+          "value": "moon"
+        }
+      ],
+      "expect": "E_REF_UNKNOWN"
+    },
+    {
+      "name": "travel without a destination",
+      "base": "examples/character_demo",
+      "edits": [
+        {
+          "file": "timeline/timeline.json",
+          "op": "replace",
+          "pointer": "/clips/0/params",
+          "value": {}
+        }
+      ],
+      "expect": "E_PARAMS"
+    },
+    {
+      "name": "action parameter that does not exist",
+      "base": "examples/character_demo",
+      "edits": [
+        {
+          "file": "timeline/timeline.json",
+          "op": "replace",
+          "pointer": "/clips/3/params/speed",
+          "value": 3
+        }
+      ],
+      "expect": "E_PARAMS"
+    },
+    {
+      "name": "action parameter out of range",
+      "base": "examples/character_demo",
+      "edits": [
+        {
+          "file": "timeline/timeline.json",
+          "op": "replace",
+          "pointer": "/clips/7/params/amplitude",
+          "value": 9000
+        }
+      ],
+      "expect": "E_PARAMS"
+    },
+    {
+      "name": "no ninth tentacle",
+      "base": "examples/character_demo",
+      "edits": [
+        {
+          "file": "timeline/timeline.json",
+          "op": "replace",
+          "pointer": "/clips/27/params/tentacle",
+          "value": 9
+        }
+      ],
+      "expect": "E_PARAMS"
+    },
+    {
+      "name": "look at an anchor the character lacks",
+      "base": "examples/character_demo",
+      "edits": [
+        {
+          "file": "timeline/timeline.json",
+          "op": "replace",
+          "pointer": "/clips/9/params/at",
+          "value": "balthazar#tentacle_tip_1"
+        }
+      ],
+      "expect": "E_REF_UNKNOWN"
+    },
+    {
+      "name": "another character's line",
+      "base": "examples/character_demo",
+      "edits": [
+        {
+          "file": "timeline/timeline.json",
+          "op": "replace",
+          "pointer": "/clips/2/params/line",
+          "value": "line_02"
+        }
+      ],
+      "expect": "E_PARAMS"
+    },
+    {
+      "name": "a jump while running in",
+      "base": "examples/character_demo",
+      "edits": [
+        {
+          "file": "timeline/timeline.json",
+          "op": "replace",
+          "pointer": "/clips/3",
+          "value": {
+            "id": "b_gesture",
+            "type": "action",
+            "target": "balthazar",
+            "action": "jump",
+            "start_ms": 500,
+            "duration_ms": 600
+          }
+        }
+      ],
+      "expect": "E_CHANNEL_CONFLICT"
     }
   ]
 }

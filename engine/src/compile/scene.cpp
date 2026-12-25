@@ -9,10 +9,6 @@
 namespace ae {
 namespace {
 
-// Space the stand-ins take, close to the size of the finished art.
-constexpr Vec2 kBalthazarSize{230.0, 620.0};
-constexpr double kBalthazarHeadHeight = 530.0;
-constexpr Vec2 kOctopusSize{320.0, 320.0};
 constexpr Vec2 kComponentSize{900.0, 500.0};
 
 Vec2 vec2(const Json& value) { return {value[0].get<double>(), value[1].get<double>()}; }
@@ -75,25 +71,18 @@ SpriteData sprite_data(const Json& object, const Json& asset) {
 }
 
 Placeholder placeholder(const Json& object) {
-    if (object["type"] == "component") {
-        const Json& props = object["props"];
-        const auto side = [&](const char* name, double fallback) {
-            return props.contains(name) && props[name].is_number() ? std::clamp(props[name].get<double>(), 1.0, 4000.0) : fallback;
-        };
-        return {object["component"].get<std::string>(), {side("width", kComponentSize.x), side("height", kComponentSize.y)}, {}};
-    }
-    if (object["character"] == "balthazar") return {object["id"].get<std::string>(), kBalthazarSize, {0.0, -kBalthazarSize.y / 2.0}};
-    return {object["id"].get<std::string>(), kOctopusSize, {}};
+    const Json& props = object["props"];
+    const auto side = [&](const char* name, double fallback) {
+        return props.contains(name) && props[name].is_number() ? std::clamp(props[name].get<double>(), 1.0, 4000.0) : fallback;
+    };
+    return {object["component"].get<std::string>(), {side("width", kComponentSize.x), side("height", kComponentSize.y)}};
 }
 
 Transform transform_of(const Json& object, const Json& environment) {
     Transform out;
     if (!object.contains("transform")) return out;
     const Json& given = object["transform"];
-    if (given.contains("position")) out.position = vec2(given["position"]);
-    if (given.contains("mark"))
-        for (const Json& mark : environment["marks"])
-            if (mark["id"] == given["mark"]) out.position = vec2(mark["position"]);
+    out.position = start_position(object, environment);
     out.rotation = given.value("rotation", 0.0);
     if (given.contains("scale")) out.scale = vec2(given["scale"]);
     out.opacity = given.value("opacity", 1.0);
@@ -119,6 +108,7 @@ public:
             if (object.contains("stages") && std::find(object["stages"].begin(), object["stages"].end(), Json(id)) != object["stages"].end())
                 layer(default_layer(object)).nodes.push_back(add_object(object));
 
+        add_plans();
         add_effects();
 
         const auto in_order = [this](std::size_t a, std::size_t b) {
@@ -147,6 +137,14 @@ private:
         return nullptr;
     }
 
+    // What characters do may refer to any node, so this waits until all of them exist.
+    void add_plans() {
+        for (Node& node : stage_.nodes)
+            if (auto* character = std::get_if<CharacterData>(&node.content))
+                for (const Json& object : project_["objects"])
+                    if (object["id"] == node.id) character->plan = make_plan(object, *character->rig, stage_, valid_, used_);
+    }
+
     void add_effects() {
         for (const Json& clip : valid_.files.timeline.value()["clips"]) {
             if (clip["type"] != "effect") continue;
@@ -156,8 +154,9 @@ private:
             using enum Effect::Kind;
             out.kind = name == "particles_pop" ? particles_pop : name == "glow_pulse" ? glow_pulse : name == "spotlight" ? spotlight : vignette;
             if (out.kind != vignette) {
-                const std::string target = split_ref(clip["target"].get<std::string>()).first;
-                const auto node = std::find_if(stage_.nodes.begin(), stage_.nodes.end(), [&](const Node& each) { return each.id == target; });
+                const auto [target, place] = split_ref(clip["target"].get<std::string>());
+                out.place = place;
+                const auto node = std::find_if(stage_.nodes.begin(), stage_.nodes.end(), [&, id = target](const Node& each) { return each.id == id; });
                 if (node == stage_.nodes.end()) continue;  // On another stage.
                 out.target = static_cast<std::size_t>(node - stage_.nodes.begin());
             }
@@ -177,10 +176,14 @@ private:
         std::sort(stage_.effects.begin(), stage_.effects.end(), [](const Effect& a, const Effect& b) { return std::tie(a.start, a.id) < std::tie(b.start, b.id); });
     }
 
-    void add_children(std::size_t index, const std::string& parent) {
+    // `slot` is "screen" for what is on a monitor.
+    void add_children(std::size_t index, const std::string& parent, const std::string& slot) {
         for (const Json& object : project_["objects"]) {
-            if (!object.contains("parent") || object["parent"] != parent) continue;
+            if (!object.contains("parent")) continue;
+            const auto [name, part] = split_ref(object["parent"].get<std::string>());
+            if (name != parent || (!slot.empty() && part != slot)) continue;
             const std::size_t child = add_object(object);
+            if (std::holds_alternative<CharacterData>(stage_.nodes[index].content)) stage_.nodes[child].attached = part;
             stage_.nodes[index].children.push_back(child);
             stage_.nodes[child].parent = index;
         }
@@ -204,10 +207,10 @@ private:
         node.content = content;
         add_tracks(node, catalog::properties("group", ""), valid_.clips, used_);
         const std::size_t index = stage_.nodes.size();
-        const std::string slot = node.id + "#screen";
+        const std::string id = node.id;
         stage_.nodes.push_back(std::move(node));
         layer(box["layer"].get<std::string>()).nodes.push_back(index);
-        add_children(index, slot);
+        add_children(index, id, "screen");
     }
 
     std::size_t add_object(const Json& object) {
@@ -223,7 +226,8 @@ private:
             node.content = std::move(text);
         }
         if (type == "sprite") node.content = sprite_data(object, *use_image(object["asset"].get<std::string>()));
-        if (type == "character" || type == "component") {
+        if (type == "character") node.content = character_data(object, library_.rigs().at(object["character"].get<std::string>()));
+        if (type == "component") {
             node.content = placeholder(object);
             out_.placeholders.push_back(node.id);
         }
@@ -231,7 +235,7 @@ private:
         const std::size_t index = stage_.nodes.size();
         const std::string id = node.id;
         stage_.nodes.push_back(std::move(node));
-        add_children(index, id);
+        add_children(index, id, "");
         return index;
     }
 
@@ -244,21 +248,42 @@ private:
     Stage stage_;
 };
 
-Vec2 find_subject(const Json& project, const std::string& ref, const Json& environment) {
-    const std::string id = split_ref(ref).first;
-    for (const Json& object : project["objects"]) {
-        if (object["id"] != id) continue;
-        Vec2 at = transform_of(object, environment).position;
-        if (object["type"] == "character" && object["character"] == "balthazar") at.y -= kBalthazarHeadHeight;
-        return at;
-    }
-    for (const Json& box : environment["objects"])
-        if (box["id"] == id)
-            return {box["box"]["x"].get<double>() + box["box"]["width"].get<double>() / 2.0, box["box"]["y"].get<double>() + box["box"]["height"].get<double>() / 2.0};
-    return {960.0, 540.0};
+}  // namespace
+
+Vec2 start_position(const Json& object, const Json& environment) {
+    if (!object.contains("transform")) return {};
+    const Json& given = object["transform"];
+    if (given.contains("mark"))
+        for (const Json& mark : environment["marks"])
+            if (mark["id"] == given["mark"]) return vec2(mark["position"]);
+    return given.contains("position") ? vec2(given["position"]) : Vec2{};
 }
 
-}  // namespace
+Affine slot_of(const EnvironmentBox& monitor) {
+    return {monitor.size.x / monitor.screen.x, 0.0, 0.0, monitor.size.y / monitor.screen.y, -monitor.size.x / 2.0, -monitor.size.y / 2.0};
+}
+
+Affine Stage::world_of(std::size_t node, Ticks time) const {
+    Affine out = place(nodes[node].transform_at(time));
+    for (std::size_t at = node; nodes[at].parent; at = *nodes[at].parent) {
+        const Node& parent = nodes[*nodes[at].parent];
+        if (const auto* box = std::get_if<EnvironmentBox>(&parent.content)) out = slot_of(*box) * out;
+        if (const auto* character = std::get_if<CharacterData>(&parent.content))
+            if (!nodes[at].attached.empty())
+                out = place({}, 0.0, {facing_at(*character->plan, time) >= 0.0 ? 1.0 : -1.0, 1.0}) * place(character->rig->rest_of(nodes[at].attached), 0.0) * out;
+        out = place(parent.transform_at(time)) * out;
+    }
+    return out;
+}
+
+Vec2 Stage::point_of(std::size_t node, const std::string& name, Ticks time) const {
+    Vec2 middle;
+    if (const auto* character = std::get_if<CharacterData>(&nodes[node].content)) {
+        middle = character->rig->rest_of(name);
+        if (facing_at(*character->plan, time) < 0.0) middle.x = -middle.x;
+    }
+    return world_of(node, time).map(middle);
+}
 
 Camera keep_inside(Camera camera, const Bounds& bounds, double view_width, double view_height) {
     camera.zoom = std::max({camera.zoom, view_width / bounds.width, view_height / bounds.height});
@@ -305,6 +330,8 @@ std::shared_ptr<const CompiledProject> compile_project(const ValidProject& valid
         if (used.contains(clip.id)) drawn.insert(clip.clip_id);
     for (const PrimitiveClip& clip : valid.clips)
         if (!used.contains(clip.id)) drawn.erase(clip.clip_id);
+    for (const ActionClip& action : valid.actions)
+        if (used.contains(action.id)) drawn.insert(action.id);
     for (const Stage& stage : out->stages)
         for (const Effect& effect : stage.effects) drawn.insert(effect.id);
     for (const Json& clip : timeline["clips"])
@@ -321,7 +348,16 @@ std::shared_ptr<const CompiledProject> compile_project(const ValidProject& valid
             if (framing["preset"] != shot["preset"]) continue;
             each.camera.zoom = framing["zoom"].get<double>();
             each.camera.center = framing.contains("center") ? vec2(framing["center"]) : Vec2{out->width / 2.0, out->height / 2.0};
-            if (framing.contains("subject_anchor")) each.camera.center = find_subject(project, shot["subject"].get<std::string>(), environment);
+            if (framing.contains("subject_anchor")) {
+                // Where the subject is when the shot starts.
+                const auto [id, place] = split_ref(shot["subject"].get<std::string>());
+                const Stage& set = out->stages[each.stage];
+                for (std::size_t i = 0; i < set.nodes.size(); ++i) {
+                    if (set.nodes[i].id != id) continue;
+                    const bool character = std::holds_alternative<CharacterData>(set.nodes[i].content);
+                    each.camera.center = set.point_of(i, character && place.empty() ? framing["subject_anchor"].get<std::string>() : place, each.start);
+                }
+            }
         }
         each.camera = keep_inside(each.camera, out->stages[each.stage].bounds, out->width, out->height);
         out->shots.push_back(std::move(each));

@@ -7,6 +7,7 @@
 
 #include "core/files.h"
 #include "core/schema.h"
+#include "rig/rig.h"
 
 namespace ae {
 
@@ -24,6 +25,7 @@ public:
 
     const SchemaSet& schemas() const { return schemas_; }
     const std::map<std::string, Json>& environments() const { return environments_; }
+    const std::map<std::string, std::shared_ptr<const Rig>>& rigs() const { return rigs_; }
     const Json& theme() const { return theme_; }
     const fs::path& home() const { return home_; }
     const fs::path& assets_folder() const { return assets_folder_; }
@@ -36,6 +38,7 @@ private:
 
     SchemaSet schemas_;
     std::map<std::string, Json> environments_;
+    std::map<std::string, std::shared_ptr<const Rig>> rigs_;
     Json theme_;
     std::map<std::string, std::map<int, AssetVersion>> assets_;
     fs::path home_;

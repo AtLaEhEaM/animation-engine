@@ -57,10 +57,10 @@ TEST_CASE("damaged values never crash validation or drawing") {
     Random random;
     const std::vector<Json> replacements = {nullptr, true, 0, -1, 1, 1e300, -1e300, 1e-300, 0.5, 600000, "", "a", "camera", "card", "main_monitor#screen", "#FFFFFF",
                                             "M 0 0 L 1 1", "M 0 0 Z L 9 9 Z Z", Json::array(), Json::object(), Json::array({0, 0}), Json::array({1e6, -1e6}),
-                                            Json::array({{0, 0}, {0, 0}}), "step"};
+                                            Json::array({{0, 0}, {0, 0}}), "step", "octopus", "balthazar#hand_left", "left_default"};
     int drawn = 0;
-    for (int round = 0; round < 4000; ++round) {
-        static const std::vector<std::string> names = {"studio_frame", "pointer_demo", "sprite_movement"};
+    for (int round = 0; round < 5000; ++round) {
+        static const std::vector<std::string> names = {"studio_frame", "pointer_demo", "sprite_movement", "character_demo"};
         static const std::vector<std::pair<Json, Json>> sources = [] {
             std::vector<std::pair<Json, Json>> out;
             for (const std::string& name : names) out.emplace_back(read_json(kRoot / "examples" / name / "project.json"), read_json(kRoot / "examples" / name / "timeline/timeline.json"));

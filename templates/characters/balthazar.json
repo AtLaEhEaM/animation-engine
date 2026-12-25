@@ -1,0 +1,356 @@
+{
+  "schema_version": "1.0",
+  "kind": "rig",
+  "id": "balthazar",
+  "title": "Balthazar",
+  "version": 1,
+  "height": 620,
+  "parts": [
+    {"id": "pelvis", "position": [0, -279], "pivot": [52, 22], "z": 3, "placeholder": {"shape": "capsule", "size": [100, 50], "color": "#4A6A96"}},
+    {
+      "id": "stool",
+      "position": [-12, 0],
+      "pivot": [60, 158],
+      "z": 0,
+      "placeholder": {
+        "shape": "path",
+        "size": [120, 158],
+        "color": "#6B5140",
+        "path": "M 6 0 L 114 0 Q 120 0 120 8 L 120 16 Q 120 22 114 22 L 98 22 L 108 158 L 94 158 L 84 22 L 36 22 L 26 158 L 12 158 L 22 22 L 6 22 Q 0 22 0 16 L 0 8 Q 0 0 6 0 Z"
+      }
+    },
+    {
+      "id": "thigh_left",
+      "parent": "pelvis",
+      "position": [20, 8],
+      "pivot": [25, 22],
+      "z": 1,
+      "placeholder": {"shape": "capsule", "size": [50, 160], "color": "#3C5880"}
+    },
+    {
+      "id": "shin_left",
+      "parent": "thigh_left",
+      "position": [0, 126],
+      "pivot": [21, 20],
+      "z": 1,
+      "placeholder": {"shape": "capsule", "size": [42, 150], "color": "#3C5880"}
+    },
+    {
+      "id": "foot_left",
+      "parent": "shin_left",
+      "position": [0, 123],
+      "pivot": [22, 14],
+      "z": 2,
+      "placeholder": {"shape": "path", "size": [74, 38], "color": "#B9C4CF", "path": "M 6 4 Q 20 -4 36 4 Q 50 14 66 18 Q 74 22 73 36 L 4 36 Q 0 18 6 4 Z"}
+    },
+    {
+      "id": "thigh_right",
+      "parent": "pelvis",
+      "position": [-18, 8],
+      "pivot": [26, 22],
+      "z": 4,
+      "placeholder": {"shape": "capsule", "size": [52, 160], "color": "#4A6A96"}
+    },
+    {
+      "id": "shin_right",
+      "parent": "thigh_right",
+      "position": [0, 126],
+      "pivot": [22, 20],
+      "z": 4,
+      "placeholder": {"shape": "capsule", "size": [44, 150], "color": "#4A6A96"}
+    },
+    {
+      "id": "foot_right",
+      "parent": "shin_right",
+      "position": [0, 123],
+      "pivot": [22, 14],
+      "z": 5,
+      "placeholder": {"shape": "path", "size": [74, 38], "color": "#E4EAF0", "path": "M 6 4 Q 20 -4 36 4 Q 50 14 66 18 Q 74 22 73 36 L 4 36 Q 0 18 6 4 Z"}
+    },
+    {
+      "id": "torso",
+      "parent": "pelvis",
+      "position": [0, 0],
+      "pivot": [64, 182],
+      "z": 10,
+      "placeholder": {
+        "shape": "path",
+        "size": [128, 204],
+        "color": "#D97B35",
+        "path": "M 24 22 Q 64 4 104 22 Q 122 40 119 90 L 117 190 Q 64 204 11 190 L 9 90 Q 6 40 24 22 Z"
+      }
+    },
+    {
+      "id": "pocket",
+      "parent": "torso",
+      "position": [8, -22],
+      "pivot": [38, 34],
+      "z": 11,
+      "placeholder": {"shape": "path", "size": [76, 46], "color": "#C2672A", "path": "M 12 0 L 64 0 L 76 42 Q 38 48 0 42 Z"}
+    },
+    {
+      "id": "neck",
+      "parent": "torso",
+      "position": [5, -168],
+      "pivot": [20, 22],
+      "z": 12,
+      "placeholder": {"shape": "capsule", "size": [40, 48], "color": "#DDA682"}
+    },
+    {
+      "id": "hood",
+      "parent": "torso",
+      "position": [4, -160],
+      "pivot": [56, 18],
+      "z": 13,
+      "placeholder": {"shape": "path", "size": [112, 44], "color": "#C2672A", "path": "M 4 16 Q 20 0 38 6 Q 56 30 76 6 Q 94 0 108 16 Q 98 40 56 42 Q 14 40 4 16 Z"}
+    },
+    {
+      "id": "string_left",
+      "parent": "torso",
+      "position": [22, -126],
+      "pivot": [3, 0],
+      "z": 14,
+      "placeholder": {"shape": "capsule", "size": [6, 44], "color": "#F2E6D8"},
+      "follow": 26
+    },
+    {
+      "id": "string_right",
+      "parent": "torso",
+      "position": [-8, -126],
+      "pivot": [3, 0],
+      "z": 14,
+      "placeholder": {"shape": "capsule", "size": [6, 38], "color": "#F2E6D8"},
+      "follow": 30
+    },
+    {
+      "id": "upper_arm_left",
+      "parent": "torso",
+      "position": [44, -146],
+      "pivot": [20, 20],
+      "z": 8,
+      "placeholder": {"shape": "capsule", "size": [40, 124], "color": "#AE5820"}
+    },
+    {
+      "id": "forearm_left",
+      "parent": "upper_arm_left",
+      "position": [0, 96],
+      "pivot": [18, 18],
+      "z": 20,
+      "placeholder": {"shape": "capsule", "size": [36, 112], "color": "#C2672A"}
+    },
+    {
+      "id": "hand_left",
+      "parent": "forearm_left",
+      "position": [0, 92],
+      "pivot": [18, 8],
+      "z": 21,
+      "placeholder": {"shape": "ellipse", "size": [36, 42], "color": "#EDBE9A"}
+    },
+    {
+      "id": "watch",
+      "parent": "forearm_left",
+      "position": [0, 82],
+      "pivot": [19, 7],
+      "z": 22,
+      "placeholder": {"shape": "path", "size": [38, 15], "color": "#14181F", "path": "M 2 2 L 36 2 L 36 13 L 2 13 Z"}
+    },
+    {
+      "id": "watch_face",
+      "parent": "watch",
+      "position": [0, 0],
+      "pivot": [9, 9],
+      "z": 23,
+      "placeholder": {"shape": "ellipse", "size": [18, 18], "color": "#9BE3FF"}
+    },
+    {
+      "id": "finger_left",
+      "parent": "hand_left",
+      "position": [2, 22],
+      "pivot": [6, 4],
+      "z": 21,
+      "placeholder": {"shape": "capsule", "size": [12, 34], "color": "#EDBE9A"}
+    },
+    {
+      "id": "head",
+      "parent": "torso",
+      "position": [6, -186],
+      "pivot": [62, 136],
+      "z": 30,
+      "placeholder": {
+        "shape": "path",
+        "size": [130, 142],
+        "color": "#EDBE9A",
+        "path": "M 10 56 C 8 12 40 2 66 2 C 100 2 122 20 121 60 C 120 100 104 140 68 140 C 34 140 12 104 10 56 Z"
+      },
+      "rotation_limits": [-35, 35]
+    },
+    {
+      "id": "hair_back",
+      "parent": "head",
+      "position": [-2, -84],
+      "pivot": [72, 62],
+      "z": 29,
+      "placeholder": {"shape": "ellipse", "size": [142, 126], "color": "#1C1E26"}
+    },
+    {
+      "id": "ear",
+      "parent": "head",
+      "position": [-50, -62],
+      "pivot": [13, 16],
+      "z": 31,
+      "placeholder": {"shape": "ellipse", "size": [24, 34], "color": "#DDA682"}
+    },
+    {
+      "id": "hair_front",
+      "parent": "head",
+      "position": [0, -84],
+      "pivot": [76, 68],
+      "z": 40,
+      "placeholder": {
+        "shape": "path",
+        "size": [160, 96],
+        "color": "#1C1E26",
+        "path": "M 10 82 C -2 30 28 0 80 0 C 132 -2 154 34 147 84 C 142 66 132 54 119 47 C 104 60 84 60 70 45 C 60 58 42 60 31 54 C 25 64 23 78 24 94 C 16 94 12 90 10 82 Z"
+      }
+    },
+    {
+      "id": "hair_shine",
+      "parent": "hair_front",
+      "position": [6, -46],
+      "pivot": [34, 10],
+      "z": 41,
+      "placeholder": {"shape": "path", "size": [70, 22], "color": "#2B2E3A", "path": "M 2 18 Q 30 -6 68 10 Q 34 6 2 18 Z"}
+    },
+    {
+      "id": "hair_tuft",
+      "parent": "hair_front",
+      "position": [4, -60],
+      "pivot": [20, 36],
+      "z": 39,
+      "placeholder": {"shape": "path", "size": [56, 40], "color": "#1C1E26", "path": "M 0 40 C 2 14 22 -4 50 2 C 38 10 36 22 44 40 Z"},
+      "follow": 22
+    },
+    {
+      "id": "upper_arm_right",
+      "parent": "torso",
+      "position": [-46, -146],
+      "pivot": [21, 21],
+      "z": 50,
+      "placeholder": {"shape": "capsule", "size": [42, 126], "color": "#D97B35"}
+    },
+    {
+      "id": "forearm_right",
+      "parent": "upper_arm_right",
+      "position": [0, 96],
+      "pivot": [18, 18],
+      "z": 51,
+      "placeholder": {"shape": "capsule", "size": [36, 112], "color": "#C2672A"}
+    },
+    {
+      "id": "hand_right",
+      "parent": "forearm_right",
+      "position": [0, 92],
+      "pivot": [18, 8],
+      "z": 52,
+      "placeholder": {"shape": "ellipse", "size": [36, 42], "color": "#EDBE9A"}
+    },
+    {
+      "id": "finger_right",
+      "parent": "hand_right",
+      "position": [2, 22],
+      "pivot": [6, 4],
+      "z": 52,
+      "placeholder": {"shape": "capsule", "size": [12, 34], "color": "#EDBE9A"}
+    }
+  ],
+  "anchors": [
+    {"id": "head", "part": "head", "position": [4, -68]},
+    {"id": "face", "part": "head", "position": [8, -54]},
+    {"id": "center", "part": "torso", "position": [0, -70]},
+    {"id": "feet", "part": "pelvis", "position": [0, 279]},
+    {"id": "hand_left", "part": "hand_left", "position": [0, 14]},
+    {"id": "hand_right", "part": "hand_right", "position": [0, 14]},
+    {"id": "chin", "part": "head", "position": [14, -6]},
+    {"id": "crown", "part": "head", "position": [-34, -126]},
+    {"id": "foot_left", "part": "foot_left", "position": [0, 22]},
+    {"id": "foot_right", "part": "foot_right", "position": [0, 22]}
+  ],
+  "face": {
+    "eye": [25, -4],
+    "eye_size": [34, 42],
+    "pupil": 10.5,
+    "brow_height": -31,
+    "brow_width": 32,
+    "brow_thickness": 7,
+    "mouth": [0, 35],
+    "mouth_size": [54, 30],
+    "skin": "#EDBE9A",
+    "line": "#2A1C18",
+    "iris": "#5B3B23"
+  },
+  "ik_chains": [
+    {"id": "arm_left", "upper": "upper_arm_left", "lower": "forearm_left", "end": "hand_left", "bend": "positive"},
+    {"id": "arm_right", "upper": "upper_arm_right", "lower": "forearm_right", "end": "hand_right", "bend": "positive"},
+    {"id": "leg_left", "upper": "thigh_left", "lower": "shin_left", "end": "foot_left", "bend": "negative"},
+    {"id": "leg_right", "upper": "thigh_right", "lower": "shin_right", "end": "foot_right", "bend": "negative"}
+  ],
+  "channels": {
+    "root": [],
+    "body": ["torso", "pelvis"],
+    "legs": ["thigh_left", "shin_left", "foot_left", "thigh_right", "shin_right", "foot_right"],
+    "arm_left": ["upper_arm_left", "forearm_left", "hand_left"],
+    "arm_right": ["upper_arm_right", "forearm_right", "hand_right"],
+    "head": ["head"],
+    "face": [],
+    "eyes": [],
+    "mouth": []
+  },
+  "expressions": [
+    {"id": "neutral", "eye_shape": "round", "mouth_shape": "rest", "brow": 0, "eye_open": 0.92},
+    {"id": "confused", "eye_shape": "doubtful", "mouth_shape": "wavy", "brow": 0.2, "eye_open": 1},
+    {"id": "worried", "eye_shape": "sad", "mouth_shape": "frown", "brow": 0.5, "eye_open": 1.05},
+    {"id": "excited", "eye_shape": "wide", "mouth_shape": "grin", "brow": 0.8, "eye_open": 1.15},
+    {"id": "angry", "eye_shape": "angry", "mouth_shape": "grimace", "brow": -0.9, "eye_open": 0.95},
+    {"id": "surprised", "eye_shape": "wide", "mouth_shape": "gasp", "brow": 1, "eye_open": 1.35},
+    {"id": "exhausted", "eye_shape": "half", "mouth_shape": "frown", "brow": -0.3, "eye_open": 0.75},
+    {"id": "smug", "eye_shape": "half", "mouth_shape": "smirk", "brow": 0.3, "eye_open": 0.95},
+    {"id": "panicked", "eye_shape": "wide", "mouth_shape": "grimace", "brow": 0.9, "eye_open": 1.5}
+  ],
+  "mouth_shapes": [
+    {"id": "closed"},
+    {"id": "small"},
+    {"id": "open"},
+    {"id": "wide"},
+    {"id": "round"},
+    {"id": "teeth_lip"},
+    {"id": "tongue"},
+    {"id": "rest"},
+    {"id": "smile"},
+    {"id": "grin"},
+    {"id": "frown"},
+    {"id": "smirk"},
+    {"id": "gasp"},
+    {"id": "grimace"},
+    {"id": "wavy"}
+  ],
+  "actions": [
+    "walk_to",
+    "run_to",
+    "walk",
+    "run",
+    "idle",
+    "talk",
+    "express",
+    "look_at",
+    "point",
+    "wave",
+    "gesture",
+    "shrug",
+    "think",
+    "jump",
+    "react",
+    "check_watch",
+    "sit",
+    "lean"
+  ]
+}

@@ -20,7 +20,7 @@ void apply(Json& document, const Json& edit) {
 }  // namespace
 
 TEST_CASE("the sample projects are valid") {
-    for (const char* name : {"pointer_demo", "studio_frame", "sprite_movement"}) {
+    for (const char* name : {"pointer_demo", "studio_frame", "sprite_movement", "character_demo"}) {
         Diagnostics diagnostics;
         const auto valid = validate_project(kRoot / "examples" / name, library(), diagnostics);
         INFO(name << ": " << (diagnostics.ok() ? "" : diagnostics.errors().front().to_json().dump()));

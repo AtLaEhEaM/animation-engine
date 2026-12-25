@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "rig/face.h"
+
 namespace ae::catalog {
 namespace {
 
@@ -35,16 +37,79 @@ const char* type_text(ValueType type) {
 
 }  // namespace
 
+namespace {
+
+using enum ValueType;
+
+Param line() { return {{"line", string, {}, {}, {}}, true, nullptr, Param::Names::line}; }
+Param at() { return {{"at", string, {}, {}, {}}, true, nullptr, Param::Names::place}; }
+Param mark() { return {{"mark", string, {}, {}, {}}, false, nullptr, Param::Names::mark}; }
+Param position() { return {{"position", vec2, {}, {}, {}}}; }
+Param amount(const char* name, double low, double high, double fallback) { return {{name, number, low, high, {}}, false, fallback}; }
+Param choice_of(const char* name, std::vector<std::string> choices, Json fallback) {
+    const bool required = fallback.is_null();
+    return {{name, choice, {}, {}, std::move(choices)}, required, std::move(fallback)};
+}
+Param arm() { return choice_of("arm", {"left", "right"}, "right"); }
+Param tentacle(int fallback) { return {{"tentacle", number, 1.0, 8.0, {}}, false, fallback, Param::Names::nothing, true}; }
+Param reaction() { return choice_of("kind", {"surprised", "annoyed", "delighted", "confused"}, nullptr); }
+
+constexpr std::int64_t kLimbBlend = 300;  // A whole arm or tentacle needs longer than a nod.
+
+std::vector<Action> balthazar_actions(const std::vector<std::string>& expressions) {
+    const std::vector<std::string> arms = {"arm_left", "arm_right"};
+    return {{"walk_to", {mark(), position()}, {"root", "body", "legs"}, arms},
+            {"run_to", {mark(), position()}, {"root", "body", "legs"}, arms},
+            {"walk", {amount("speed", 50.0, 1400.0, 320.0)}, {"body", "legs"}, arms},
+            {"run", {amount("speed", 50.0, 1400.0, 850.0)}, {"body", "legs"}, arms},
+            {"idle", {}, {}, {}},
+            {"talk", {line()}, {"mouth"}, {}, 80},
+            {"express", {choice_of("expression", expressions, nullptr), amount("intensity", 0.0, 1.0, 1.0)}, {"face"}, {}},
+            {"look_at", {at()}, {"eyes", "head"}, {}, 200},
+            {"point", {at(), arm()}, {"arm"}, {}, kLimbBlend},
+            {"wave", {arm()}, {"arm"}, {}, kLimbBlend},
+            {"gesture", {choice_of("arm", {"left", "right", "both"}, "both"), amount("energy", 0.0, 1.0, 0.6)}, {"arm"}, {}, kLimbBlend},
+            {"shrug", {}, {"body", "head"}, arms, 200},
+            {"think", {arm()}, {"arm", "head"}, {}, kLimbBlend},
+            {"jump", {amount("height", 10.0, 600.0, 120.0)}, {"root", "body", "legs"}, {}},
+            {"react", {reaction()}, {"body", "head"}, arms, 200},
+            {"check_watch", {}, {"arm_left", "head", "eyes"}, {}, kLimbBlend},
+            {"sit", {mark(), position()}, {"root", "body", "legs"}, {}, 350},
+            {"lean", {mark(), position()}, {"root", "body", "legs"}, {}, 350}};
+}
+
+std::vector<Action> octopus_actions(const std::vector<std::string>& expressions) {
+    return {{"float_to", {mark(), position()}, {"root", "body"}, {}, 250},
+            {"float", {amount("amplitude", 0.0, 200.0, 24.0), amount("period_ms", 300.0, 20000.0, 2400.0)}, {"root", "body"}, {}, 300},
+            {"idle", {}, {}, {}},
+            {"talk", {line()}, {"mouth"}, {}, 80},
+            {"express", {choice_of("expression", expressions, nullptr), amount("intensity", 0.0, 1.0, 1.0)}, {"face"}, {}},
+            {"set_mood", {choice_of("mood", {"red", "yellow", "purple", "green"}, nullptr)}, {"mood"}, {}},
+            {"look_at", {at()}, {"eyes"}, {}, 200},
+            {"point", {at(), tentacle(8)}, {"tentacle"}, {}, kLimbBlend},
+            {"wave", {tentacle(8)}, {"tentacle"}, {}, kLimbBlend},
+            {"explain", {line(), amount("energy", 0.0, 1.0, 0.6)}, {"body"}, {"tentacle_1", "tentacle_2", "tentacle_7", "tentacle_8"}, kLimbBlend},
+            {"think", {tentacle(8)}, {"tentacle", "body"}, {}, kLimbBlend},
+            {"jump", {amount("height", 10.0, 600.0, 120.0)}, {"root", "body"}, {}},
+            {"react", {reaction()}, {"body"}, {"tentacle_3", "tentacle_4", "tentacle_5", "tentacle_6"}, 200}};
+}
+
+}  // namespace
+
 const std::vector<Character>& characters() {
-    static const std::vector<Character> all = {
-        {"balthazar",
-         {"neutral", "confused", "worried", "excited", "angry", "surprised", "exhausted", "smug", "panicked"},
-         {"walk_to", "run_to", "walk", "run", "idle", "talk", "express", "look_at", "point", "wave", "gesture", "shrug", "think",
-          "jump", "react", "check_watch", "sit", "lean"}},
-        {"octopus",
-         {"neutral", "happy", "excited", "smug", "annoyed", "confused", "focused", "shocked", "satisfied"},
-         {"float_to", "float", "idle", "talk", "express", "set_mood", "look_at", "point", "wave", "explain", "think", "jump", "react"}}};
+    static const std::vector<Character> all = [] {
+        Character balthazar{"balthazar", {"neutral", "confused", "worried", "excited", "angry", "surprised", "exhausted", "smug", "panicked"}, {}};
+        balthazar.actions = balthazar_actions(balthazar.expressions);
+        Character octopus{"octopus", {"neutral", "happy", "excited", "smug", "annoyed", "confused", "focused", "shocked", "satisfied"}, {}};
+        octopus.actions = octopus_actions(octopus.expressions);
+        return std::vector<Character>{std::move(balthazar), std::move(octopus)};
+    }();
     return all;
+}
+
+const Action* find_action(const Character& character, std::string_view id) {
+    const auto found = std::find_if(character.actions.begin(), character.actions.end(), [&](const Action& a) { return a.id == id; });
+    return found == character.actions.end() ? nullptr : &*found;
 }
 
 const std::vector<Component>& components() {
@@ -126,12 +191,13 @@ std::vector<Property> properties(std::string_view type, std::string_view charact
         add({{"text", string, {}, {}, {}}, {"color", color, {}, {}, {}}, {"size", number, 4.0, 400.0, {}}, {"reveal", number, 0.0, 1.0, {}}});
     if (type == "character") {
         const Character* found = find_character(character);
-        add({{"face.expression", choice, {}, {}, found ? found->expressions : std::vector<std::string>{}},
+        add({{"facing", choice, {}, {}, {"left", "right"}},
+             {"face.expression", choice, {}, {}, found ? found->expressions : std::vector<std::string>{}},
              {"face.intensity", number, 0.0, 1.0, {}},
-             {"eyes.shape", string, {}, {}, {}},
+             {"eyes.shape", choice, {}, {}, eye_shape_names()},
              {"eyes.direction", vec2, -1.0, 1.0, {}},
              {"eyes.open", number, 0.0, 1.5, {}},
-             {"mouth.shape", choice, {}, {}, {"closed", "small", "open", "wide", "round", "teeth_lip", "tongue", "rest"}},
+             {"mouth.shape", choice, {}, {}, mouth_shape_names()},
              {"mouth.open", number, 0.0, 1.0, {}}});
         if (character == "octopus") {
             add({{"mood.color", color, {}, {}, {}}});

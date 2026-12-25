@@ -82,6 +82,45 @@ constexpr Binding kSprite[] = {
          sprite.frame = std::clamp(static_cast<int>(std::get<double>(value)), 0, sprite.frames - 1);
      }}};
 
+// "eyes" and "mouth" have a value of their own only once a clip sets it; until then the expression decides.
+constexpr Binding kCharacter[] = {
+    content_binding<CharacterData, &CharacterData::intensity>("face.intensity"),
+    content_binding<CharacterData, &CharacterData::eye_shape>("eyes.shape"),
+    {"eyes.direction", false,
+     [](const Transform&, const NodeContent& content) -> std::optional<Value> { return Value(std::get<CharacterData>(content).look.value_or(Vec2{})); },
+     [](Transform&, NodeContent& content, const Value& value) { std::get<CharacterData>(content).look = std::get<Vec2>(value); }},
+    {"eyes.open", false,
+     [](const Transform&, const NodeContent& content) -> std::optional<Value> { return Value(std::get<CharacterData>(content).eye_open.value_or(1.0)); },
+     [](Transform&, NodeContent& content, const Value& value) { std::get<CharacterData>(content).eye_open = std::get<double>(value); }},
+    content_binding<CharacterData, &CharacterData::mouth_shape>("mouth.shape"),
+    {"mouth.open", false,
+     [](const Transform&, const NodeContent& content) -> std::optional<Value> { return Value(std::get<CharacterData>(content).mouth_open.value_or(0.0)); },
+     [](Transform&, NodeContent& content, const Value& value) { std::get<CharacterData>(content).mouth_open = std::get<double>(value); }},
+    content_binding<CharacterData, &CharacterData::mood>("mood.color")};
+
+template <std::size_t Index>
+constexpr Binding tentacle_root() {
+    return {"root", false,
+            [](const Transform&, const NodeContent& content) -> std::optional<Value> {
+                const auto& data = std::get<CharacterData>(content);
+                return Value(data.tentacle_root[Index].value_or(data.rig->tentacles[Index].root));
+            },
+            [](Transform&, NodeContent& content, const Value& value) { std::get<CharacterData>(content).tentacle_root[Index] = std::get<Vec2>(value); }};
+}
+template <std::size_t Index>
+constexpr Binding tentacle_points() {
+    return {"points", false,
+            [](const Transform&, const NodeContent& content) -> std::optional<Value> {
+                const auto& data = std::get<CharacterData>(content);
+                return Value(data.tentacle_points[Index].value_or(data.rig->tentacles[Index].points));
+            },
+            [](Transform&, NodeContent& content, const Value& value) { std::get<CharacterData>(content).tentacle_points[Index] = std::get<std::vector<Vec2>>(value); }};
+}
+constexpr Binding kTentacleRoots[] = {tentacle_root<0>(), tentacle_root<1>(), tentacle_root<2>(), tentacle_root<3>(),
+                                      tentacle_root<4>(), tentacle_root<5>(), tentacle_root<6>(), tentacle_root<7>()};
+constexpr Binding kTentaclePoints[] = {tentacle_points<0>(), tentacle_points<1>(), tentacle_points<2>(), tentacle_points<3>(),
+                                       tentacle_points<4>(), tentacle_points<5>(), tentacle_points<6>(), tentacle_points<7>()};
+
 const Binding* find_binding(const NodeContent& content, const std::string& property) {
     const auto search = [&](const auto& list) -> const Binding* {
         const auto found = std::find_if(std::begin(list), std::end(list), [&](const Binding& b) { return property == b.property; });
@@ -91,6 +130,11 @@ const Binding* find_binding(const NodeContent& content, const std::string& prope
     if (std::holds_alternative<ShapeData>(content)) return search(kShape);
     if (std::holds_alternative<TextData>(content)) return search(kText);
     if (std::holds_alternative<SpriteData>(content)) return search(kSprite);
+    if (std::holds_alternative<CharacterData>(content)) {
+        if (!property.starts_with("tentacle_")) return search(kCharacter);  // "tentacle_1.root"
+        const auto index = static_cast<std::size_t>(property[9] - '1');
+        return property.ends_with(".root") ? &kTentacleRoots[index] : &kTentaclePoints[index];
+    }
     return nullptr;
 }
 
@@ -145,19 +189,32 @@ void add_tracks(Node& node, const std::vector<catalog::Property>& properties, co
     for (const catalog::Property& property : properties) {
         const Binding* binding = find_binding(node.content, property.path);
         if (!binding) continue;
-        NodeTrack out{binding, {}};
-        out.track.property = property.path;
-        if (property.minimum) out.track.minimum = *property.minimum;
-        if (property.maximum) out.track.maximum = *property.maximum;
-        const std::optional<Value> own = binding->read(node.transform, node.content);
-        const bool axis = property.path == "position.x" || property.path == "position.y";
-        for (const PrimitiveClip* clip : mine) {
-            if (clip->property != property.path && !(axis && clip->property == "position")) continue;
-            append(out.track, *clip, property, own);
-            used.insert(clip->id);
-        }
+        NodeTrack out{binding, make_track(property, binding->read(node.transform, node.content), mine, used)};
         if (!out.track.segments.empty()) node.tracks.push_back(std::move(out));
     }
+}
+
+Track make_track(const catalog::Property& property, const std::optional<Value>& own, const std::vector<const PrimitiveClip*>& clips, std::set<std::string>& used) {
+    Track out;
+    out.property = property.path;
+    if (property.minimum) out.minimum = *property.minimum;
+    if (property.maximum) out.maximum = *property.maximum;
+    const bool axis = property.path == "position.x" || property.path == "position.y";
+    for (const PrimitiveClip* clip : clips) {
+        if (clip->property != property.path && !(axis && clip->property == "position")) continue;
+        append(out, *clip, property, own);
+        used.insert(clip->id);
+    }
+    return out;
+}
+
+Transform Node::transform_at(Ticks time) const {
+    Transform out = transform;
+    NodeContent unused;
+    for (const auto& [binding, track] : tracks)
+        if (binding->in_transform)
+            if (const std::optional<Value> value = track.at(time)) binding->write(out, unused, *value);
+    return out;
 }
 
 NodeState Node::at(Ticks time) const {

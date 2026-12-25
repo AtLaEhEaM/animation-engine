@@ -1,0 +1,76 @@
+{
+  "schema_version": "1.0",
+  "kind": "alignment",
+  "line_id": "line_01",
+  "audio_sha256": "b4b1a4eb0baf0ec35ab5a28cc700344b2fe7f02b9dfa7df4b10247b2eed177f5",
+  "duration_ms": 3300,
+  "granularity": "word",
+  "method": "manual",
+  "words": [
+    {
+      "text": "Quick",
+      "start_ms": 100,
+      "end_ms": 257
+    },
+    {
+      "text": "question!",
+      "start_ms": 272,
+      "end_ms": 569
+    },
+    {
+      "text": "What",
+      "start_ms": 681,
+      "end_ms": 838
+    },
+    {
+      "text": "is",
+      "start_ms": 853,
+      "end_ms": 1011
+    },
+    {
+      "text": "a",
+      "start_ms": 1026,
+      "end_ms": 1183
+    },
+    {
+      "text": "pointer,",
+      "start_ms": 1198,
+      "end_ms": 1495
+    },
+    {
+      "text": "and",
+      "start_ms": 1607,
+      "end_ms": 1764
+    },
+    {
+      "text": "why",
+      "start_ms": 1779,
+      "end_ms": 1936
+    },
+    {
+      "text": "does",
+      "start_ms": 1951,
+      "end_ms": 2109
+    },
+    {
+      "text": "everybody",
+      "start_ms": 2124,
+      "end_ms": 2711
+    },
+    {
+      "text": "fear",
+      "start_ms": 2726,
+      "end_ms": 2884
+    },
+    {
+      "text": "it?",
+      "start_ms": 2899,
+      "end_ms": 3088
+    }
+  ],
+  "voice": {
+    "provider": "silent_stand_in",
+    "voice_id": "balthazar",
+    "settings": {}
+  }
+}

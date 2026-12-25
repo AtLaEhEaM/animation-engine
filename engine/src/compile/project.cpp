@@ -1,47 +1,25 @@
 #include "compile/project.h"
 
 #include <algorithm>
-#include <cstring>
+#include <cmath>
+#include <cstdio>
 #include <limits>
 #include <set>
 #include <tuple>
 
 #include "compile/catalog.h"
+#include "compile/scene.h"
 #include "compile/svg_path.h"
+#include "compile/tracks.h"
 #include "core/hash.h"
 
 namespace ae {
 namespace {
 
 constexpr int kMaxParentDepth = 32;
-
-struct WavInfo {
-    double duration_ms = 0.0;
-    std::span<const std::byte> samples;
-};
-
-std::optional<WavInfo> read_wav(std::span<const std::byte> bytes) {
-    const auto u32 = [&](std::size_t at) {
-        std::uint32_t out = 0;
-        for (std::size_t i = 0; i < 4; ++i) out |= std::to_integer<std::uint32_t>(bytes[at + i]) << (8 * i);
-        return out;
-    };
-    const auto tag = [&](std::size_t at, const char* name) { return std::memcmp(bytes.data() + at, name, 4) == 0; };
-    if (bytes.size() < 12 || !tag(0, "RIFF") || !tag(8, "WAVE")) return std::nullopt;
-    std::uint32_t bytes_per_second = 0;
-    for (std::size_t at = 12; at + 8 <= bytes.size();) {
-        const std::size_t size = u32(at + 4);
-        const std::size_t body = at + 8;
-        if (tag(at, "fmt ") && size >= 16 && body + 16 <= bytes.size()) bytes_per_second = u32(body + 8);
-        if (tag(at, "data")) {
-            if (bytes_per_second == 0 || size > bytes.size() - body) return std::nullopt;
-            return WavInfo{static_cast<double>(size) * 1000.0 / bytes_per_second, bytes.subspan(body, size)};
-        }
-        if (size > bytes.size() - body) return std::nullopt;
-        at = body + size + (size & 1);
-    }
-    return std::nullopt;
-}
+// Natural speeds of a character, in world units per second.
+constexpr double kSlowest = 150.0;
+constexpr double kFastest = 1400.0;
 
 // A shot, clip or audio item, wherever it is in the timeline.
 struct Item {
@@ -69,11 +47,16 @@ public:
         if (start_.size() == items_.size()) {
             check_coverage();
             check_clips();
+            check_channels();
             check_audio();
+            // Distances need every value before them to be right.
+            if (diagnostics_.ok()) finish_actions();
         }
         out.start_ms = std::move(start_);
         for (const auto& [id, item] : items_) out.length_ms.emplace(id, item.length_ms);
         out.clips = std::move(primitives_);
+        out.actions = std::move(actions_);
+        out.speech = std::move(speech_);
         out.events = std::move(events_);
     }
 
@@ -236,7 +219,24 @@ private:
             const auto type = project_["objects"][found->second]["type"].get<std::string>();
             if (type != "character" && type != "component")
                 add(in_project(at, "E_REF_UNKNOWN", "\"" + name + "\" is a " + type + " and has no parts."));
+            check_place(files_.project, name, part, at);
         }
+    }
+
+    // The rig of a character object, or null for anything else.
+    const Rig* rig_of(const std::string& name) const {
+        const Json* object = object_of(name);
+        if (!object || (*object)["type"] != "character") return nullptr;
+        const auto rig = library_.rigs().find((*object)["character"].get<std::string>());
+        return rig == library_.rigs().end() ? nullptr : rig->second.get();
+    }
+
+    // Parts of components are not known until Phase 4, so only those of characters are checked.
+    bool check_place(const JsonDoc& doc, const std::string& name, const std::string& part, const std::string& at) {
+        const Rig* rig = part.empty() ? nullptr : rig_of(name);
+        if (!rig || rig->anchors.contains(part)) return true;
+        add_unknown(doc.at(at, "E_REF_UNKNOWN", "\"" + name + "\" has no part called \"" + part + "\"."), part, rig->places());
+        return false;
     }
 
     void check_placement(const Json& object, const std::string& at) {
@@ -549,8 +549,9 @@ private:
     }
 
     bool check_target(const std::string& ref, const std::string& at) {
-        const std::string name = split_ref(ref).first;
-        if (name == "camera" || objects_.contains(name) || environment_objects_.contains(name)) return true;
+        const auto [name, part] = split_ref(ref);
+        if (name == "camera" || environment_objects_.contains(name)) return true;
+        if (objects_.contains(name)) return check_place(files_.timeline, name, part, at);
         add_unknown(in_timeline(at, "E_REF_UNKNOWN", "No object is called \"" + name + "\"."), name, known_targets());
         return false;
     }
@@ -563,6 +564,7 @@ private:
         std::string pointer;
         std::string id;
         std::string property;
+        bool action = false;
     };
 
     void check_clips() {
@@ -591,8 +593,8 @@ private:
             const auto target = clip["target"].get<std::string>();
             if (!check_target(target, at + "/target")) continue;
             if (target == "camera") check_camera_clip(begin, end, at);
-            if (type == "action") check_action(clip, at);
             const std::size_t first = primitives_.size();
+            if (type == "action") check_action(clip, begin, end, at);
             if (type == "preset") expand_preset(clip, begin, at);
             if (type == "tween" || type == "keyframes" || type == "set") {
                 check_easing(files_.timeline, clip, at);
@@ -603,7 +605,7 @@ private:
                 const PrimitiveClip& part = primitives_[j];
                 const std::string& property = part.property;
                 const std::string base = property.ends_with(".x") || property.ends_with(".y") ? property.substr(0, property.size() - 2) : property;
-                writers[{target, base}].push_back({part.start_ms, part.end_ms, at, part.id, property});
+                writers[{target, base}].push_back({part.start_ms, part.end_ms, at, part.id, property, type == "action"});
             }
         }
         for (auto& [key, spans] : writers) check_overlaps(spans);
@@ -611,7 +613,7 @@ private:
         std::stable_sort(primitives_.begin(), primitives_.end(), [](const PrimitiveClip& a, const PrimitiveClip& b) {
             return std::pair(a.start_ms, a.end_ms) < std::pair(b.start_ms, b.end_ms);
         });
-        std::stable_sort(events_.begin(), events_.end(), [](const Event& a, const Event& b) { return std::tie(a.time_ms, a.clip_id) < std::tie(b.time_ms, b.clip_id); });
+        sort_events();
     }
 
     static PrimitiveClip primitive(const Json& clip, std::int64_t begin, std::int64_t end, const std::string& at) {
@@ -649,6 +651,7 @@ private:
                 const Span& later = spans[i];
                 const bool same = earlier.property == later.property || earlier.property.size() != later.property.size();
                 if (!same || later.begin >= earlier.end) continue;
+                if (earlier.action && later.action) continue;  // Their channels conflict, which says more.
                 Diagnostic problem = in_timeline(later.pointer, "E_CLIP_OVERLAP",
                                                  "\"" + later.id + "\" starts at " + std::to_string(later.begin) + " ms, while \"" + earlier.id + "\" still controls \"" +
                                                      later.property + "\" until " + std::to_string(earlier.end) + " ms.");
@@ -695,7 +698,7 @@ private:
         return found == objects_.end() ? nullptr : &project_["objects"][found->second];
     }
 
-    void check_action(const Json& clip, const std::string& at) {
+    void check_action(const Json& clip, std::int64_t begin, std::int64_t end, const std::string& at) {
         const auto target = clip["target"].get<std::string>();
         const auto action = clip["action"].get<std::string>();
         const Json* object = object_of(target);
@@ -703,8 +706,9 @@ private:
         if (target == "camera") {
             known = &catalog::camera_actions();
         } else if (object && (*object)["type"] == "character") {
-            if (const auto* character = catalog::find_character((*object)["character"].get<std::string>())) known = &character->actions;
-            else return;  // Reported with the object.
+            const auto* character = catalog::find_character((*object)["character"].get<std::string>());
+            if (!character) return;  // Reported with the object.
+            return check_character_action(clip, *object, *character, begin, end, at);
         } else if (object && (*object)["type"] == "component") {
             const auto* component = catalog::find_component((*object)["component"].get<std::string>());
             if (!component || component->actions.empty()) return;
@@ -714,6 +718,258 @@ private:
             add(in_timeline(at + "/target", "E_ACTION_UNKNOWN", "Only characters, components and the camera have actions. Use a tween for \"" + target + "\"."));
         else if (std::find(known->begin(), known->end(), action) == known->end())
             add_unknown(in_timeline(at + "/action", "E_ACTION_UNKNOWN", "\"" + target + "\" has no action called \"" + action + "\"."), action, *known);
+    }
+
+    void check_character_action(const Json& clip, const Json& object, const catalog::Character& character, std::int64_t begin, std::int64_t end, const std::string& at) {
+        const auto name = clip["action"].get<std::string>();
+        const auto target = clip["target"].get<std::string>();
+        const catalog::Action* action = catalog::find_action(character, name);
+        if (!action) return add_unknown(in_timeline(at + "/action", "E_ACTION_UNKNOWN", "\"" + target + "\" has no action called \"" + name + "\"."), name, ids_of(character.actions));
+        if (target.find('#') != std::string::npos) return add(in_timeline(at + "/target", "E_ACTION_UNKNOWN", "Actions belong to the whole character. Use the target \"" + split_ref(target).first + "\"."));
+
+        ActionClip out;
+        out.id = clip["id"].get<std::string>();
+        out.pointer = at;
+        out.target = target;
+        out.action = name;
+        out.start_ms = begin;
+        out.end_ms = end;
+        out.blend_in_ms = clip.contains("blend_in_ms") ? whole(clip["blend_in_ms"]) : std::min(action->blend_ms, (end - begin) / 2);
+        out.blend_out_ms = clip.contains("blend_out_ms") ? whole(clip["blend_out_ms"]) : action->blend_ms;
+        out.params = clip.value("params", Json::object());
+        if (!check_params(out.params, *action, object, at)) return;
+
+        const auto resolve = [&](const std::vector<std::string>& names) {
+            std::vector<std::string> channels;
+            for (const std::string& channel : names) {
+                if (channel == "arm" && out.params["arm"] == "both") channels.insert(channels.end(), {"arm_left", "arm_right"});
+                else if (channel == "arm") channels.push_back("arm_" + out.params["arm"].get<std::string>());
+                else if (channel == "tentacle") channels.push_back("tentacle_" + std::to_string(whole(out.params["tentacle"])));
+                else channels.push_back(channel);
+            }
+            return channels;
+        };
+        out.channels = resolve(action->channels);
+        out.spare_channels = resolve(action->spare_channels);
+        expand_action(out, object);
+        actions_.push_back(std::move(out));
+    }
+
+    // Checks the parameters of an action and fills in the defaults.
+    bool check_params(Json& params, const catalog::Action& action, const Json& object, const std::string& at) {
+        bool ok = true;
+        const auto problem = [&](Diagnostic diagnostic) {
+            ok = false;
+            add(std::move(diagnostic));
+        };
+        std::vector<std::string> names;
+        for (const catalog::Param& param : action.params) names.push_back(param.property.path);
+        for (const auto& [key, unused] : params.items()) {
+            if (std::find(names.begin(), names.end(), key) != names.end()) continue;
+            Diagnostic diagnostic = in_timeline(at + "/params/" + pointer_escape(key), "E_PARAMS", "\"" + action.id + "\" has no parameter called \"" + key + "\".");
+            suggest(diagnostic, key, names);
+            problem(std::move(diagnostic));
+        }
+        for (const catalog::Param& param : action.params) {
+            const std::string& key = param.property.path;
+            const std::string where = at + "/params/" + key;
+            if (!params.contains(key)) {
+                if (param.required) problem(in_timeline(at, "E_PARAMS", "\"" + action.id + "\" needs the parameter \"" + key + "\"."));
+                else if (!param.fallback.is_null()) params[key] = param.fallback;
+                continue;
+            }
+            const Json& value = params[key];
+            const bool point = param.names == catalog::Param::Names::place && value.is_array();
+            bool out_of_range = false;
+            const std::string wrong = catalog::value_problem(point ? catalog::Property{key, catalog::ValueType::vec2, {}, {}, {}} : param.property, value, out_of_range);
+            if (!wrong.empty()) {
+                Diagnostic diagnostic = in_timeline(where, "E_PARAMS", wrong);
+                if (param.property.type == catalog::ValueType::choice && value.is_string()) suggest(diagnostic, value.get<std::string>(), param.property.choices);
+                problem(std::move(diagnostic));
+                continue;
+            }
+            if (param.whole && value.get<double>() != std::floor(value.get<double>())) {
+                problem(in_timeline(where, "E_PARAMS", "\"" + key + "\" must be a whole number."));
+                continue;
+            }
+            if (param.names == catalog::Param::Names::nothing || point) continue;
+            const auto name = value.get<std::string>();
+            if (param.names == catalog::Param::Names::place && !check_target(name, where)) ok = false;
+            if (param.names == catalog::Param::Names::mark && !find_mark(object, name, where)) ok = false;
+            if (param.names == catalog::Param::Names::line && !check_line(object, name, where)) ok = false;
+        }
+        if (std::find(names.begin(), names.end(), "mark") != names.end()) {
+            const bool needed = action.id.ends_with("_to");
+            if (params.contains("mark") && params.contains("position")) problem(in_timeline(at + "/params", "E_PARAMS", "Give either \"mark\" or \"position\", not both."));
+            else if (needed && !params.contains("mark") && !params.contains("position")) problem(in_timeline(at, "E_PARAMS", "\"" + action.id + "\" needs a \"mark\" or a \"position\" to go to."));
+        }
+        return ok;
+    }
+
+    // Marks belong to stages. The mark must be on all of the character's stages; the first one gives the place.
+    std::optional<Json> find_mark(const Json& object, const std::string& name, const std::string& at) {
+        std::optional<Json> out;
+        if (!object.contains("stages")) {
+            add(in_timeline(at, "E_REF_UNKNOWN", "Marks are places in a stage. A character with a parent needs a \"position\" relative to that parent."));
+            return out;
+        }
+        for (const Json& stage : object["stages"]) {
+            const auto found = stages_.find(stage.get<std::string>());
+            if (found == stages_.end() || !found->second) return std::nullopt;  // Reported with the object.
+            const Json& marks = (*found->second)["marks"];
+            const auto mark = std::find_if(marks.begin(), marks.end(), [&](const Json& each) { return each["id"] == name; });
+            if (mark == marks.end()) {
+                add_unknown(in_timeline(at, "E_REF_UNKNOWN", "Stage " + stage.dump() + " has no mark called \"" + name + "\"."), name, ids(marks));
+                return std::nullopt;
+            }
+            if (!out) out = (*mark)["position"];
+        }
+        return out;
+    }
+
+    bool check_line(const Json& object, const std::string& name, const std::string& at) {
+        const Json& lines = timeline_["audio"]["dialogue"];
+        const auto line = std::find_if(lines.begin(), lines.end(), [&](const Json& each) { return each["id"] == name; });
+        if (line == lines.end()) {
+            add_unknown(in_timeline(at, "E_REF_UNKNOWN", "No dialogue line is called \"" + name + "\"."), name, ids(lines));
+            return false;
+        }
+        const Json& speaker = (*line)["speaker"];
+        const Json* known = object_of(speaker.get<std::string>());
+        if (speaker == object["id"] || !known || (*known)["type"] != "character") return true;  // A wrong speaker is reported with the line.
+        add(in_timeline(at, "E_PARAMS", "\"" + name + "\" is spoken by " + speaker.dump() + ", not by " + object["id"].dump() + "."));
+        return false;
+    }
+
+    // The clips on plain properties that an action stands for.
+    void expand_action(ActionClip& action, const Json& object) {
+        const auto part = [&](const char* name, const char* property, std::int64_t end, Json to, Json easing) {
+            PrimitiveClip out;
+            out.id = action.id + "/" + name;
+            out.clip_id = action.id;
+            out.pointer = action.pointer;
+            out.kind = PrimitiveClip::Kind::tween;
+            out.target = action.target;
+            out.property = property;
+            out.start_ms = action.start_ms;
+            out.end_ms = end;
+            out.keys = {{action.start_ms, std::nullopt, std::move(easing)}, {end, std::move(to)}};
+            primitives_.push_back(std::move(out));
+        };
+        if (action.action == "express") {
+            part("expression", "face.expression", action.end_ms, action.params["expression"], "smooth_step");
+            part("intensity", "face.intensity", action.end_ms, action.params["intensity"], "smooth_step");
+        }
+        if (action.action == "set_mood") {
+            const Rig* rig = rig_of(action.target);
+            char text[8];
+            std::snprintf(text, sizeof text, "#%06X", static_cast<unsigned>(rig->moods.at(action.params["mood"].get<std::string>()).base.argb & 0xFFFFFFu));
+            part("color", "mood.color", action.end_ms, text, "smooth_step");
+        }
+        const bool mark = action.params.contains("mark");
+        if (!mark && !action.params.contains("position")) return;
+        // Sitting down and leaning take the last part of the clip.
+        const std::int64_t length = action.end_ms - action.start_ms;
+        action.travel_ms = action.action.ends_with("_to") ? length : std::max<std::int64_t>(1, std::min<std::int64_t>(length / 2, 900));
+        const Json easing = action.action == "float_to" ? Json("smooth_step") : Json{{"cubic_bezier", {0.3, 0.1, 0.65, 1.0}}};
+        action.easing = parse_easing(easing);
+        const Json to = mark ? *find_mark(object, action.params["mark"].get<std::string>(), action.pointer + "/params/mark") : action.params["position"];
+        action.to = {to[0].get<double>(), to[1].get<double>()};
+        part("position", "position", action.start_ms + action.travel_ms, to, easing);
+    }
+
+    void check_channels() {
+        std::stable_sort(actions_.begin(), actions_.end(), [](const ActionClip& a, const ActionClip& b) { return std::pair(a.start_ms, a.end_ms) < std::pair(b.start_ms, b.end_ms); });
+        for (std::size_t i = 0; i < actions_.size(); ++i)
+            for (std::size_t j = i; j-- > 0;) {
+                const ActionClip& earlier = actions_[j];
+                const ActionClip& later = actions_[i];
+                if (earlier.target != later.target || later.start_ms >= earlier.end_ms) continue;
+                std::string shared;
+                for (const std::string& channel : later.channels)
+                    if (std::find(earlier.channels.begin(), earlier.channels.end(), channel) != earlier.channels.end()) shared += (shared.empty() ? "\"" : ", \"") + channel + "\"";
+                if (shared.empty()) continue;
+                Diagnostic problem = in_timeline(later.pointer, "E_CHANNEL_CONFLICT",
+                                                 "\"" + later.id + "\" (" + later.action + ") starts at " + std::to_string(later.start_ms) + " ms, while \"" + earlier.id + "\" (" + earlier.action +
+                                                     ") still uses " + shared + " until " + std::to_string(earlier.end_ms) + " ms.");
+                problem.time_ms = later.start_ms;
+                if (later.params.contains("arm") || later.params.contains("tentacle")) problem.suggestion = "Move it, or choose another " + std::string(later.params.contains("arm") ? "arm." : "tentacle.");
+                add(std::move(problem));
+                break;
+            }
+    }
+
+    // Fills in where travelling actions start, how many steps they take, and when things happen on the way.
+    void finish_actions() {
+        std::map<std::string, std::pair<Track, Track>> paths;
+        for (ActionClip& action : actions_) {
+            const auto event = [&](const char* name, double part) {
+                events_.push_back({name, action.start_ms + static_cast<std::int64_t>(part * static_cast<double>(action.end_ms - action.start_ms)), action.id});
+            };
+            if (action.action == "jump") event("landed", kLanding);
+            const bool runs = action.action == "run_to" || action.action == "run";
+            const double contact = runs ? 0.2 : 0.0;  // When in a step the foot lands, as in Poser::gait.
+            const double full = runs ? kRunStride : kWalkStride;
+            if (action.action == "walk" || action.action == "run") {
+                const double steps = action.params["speed"].get<double>() * static_cast<double>(action.end_ms - action.start_ms) / 1000.0 / full;
+                for (double step = contact > 0.0 ? contact : 1.0; step <= steps; step += 1.0) event("footstep", step / steps);
+            }
+            if (action.travel_ms == 0) continue;
+
+            const Json& object = *object_of(action.target);
+            auto path = paths.find(action.target);
+            if (path == paths.end()) {
+                const Vec2 own = start_position(object, object.contains("stages") ? *stages_.at(object["stages"][0].get<std::string>()) : Json{{"marks", Json::array()}});
+                std::vector<const PrimitiveClip*> mine;
+                for (const PrimitiveClip& clip : primitives_)
+                    if (clip.target == action.target) mine.push_back(&clip);
+                std::set<std::string> unused;
+                const auto axis = [&](const char* name, double value) { return make_track({name, catalog::ValueType::number, {}, {}, {}}, Value(value), mine, unused); };
+                path = paths.emplace(action.target, std::pair(axis("position.x", own.x), axis("position.y", own.y))).first;
+            }
+            const Ticks start = ticks_from_ms(action.start_ms);
+            action.from = {std::get<double>(*path->second.first.at(start)), std::get<double>(*path->second.second.at(start))};
+            const double x = action.to.x - action.from.x;
+            const double y = action.to.y - action.from.y;
+            const double distance = std::sqrt(x * x + y * y);
+            const double speed = distance * 1000.0 / static_cast<double>(action.travel_ms);
+            if (action.action == "float_to") {
+                if (speed > kFastest) warn_speed(action, distance, speed);
+                continue;
+            }
+            const bool settles = action.action == "sit" || action.action == "lean";
+            if (distance < 1.0) {
+                if (!settles) warn_speed(action, distance, speed);
+                continue;
+            }
+            if (speed > kFastest || (speed < kSlowest && !settles)) warn_speed(action, distance, speed);
+            action.steps = std::min(std::max(1.0, std::floor(distance / full + 0.5)), 1000.0);
+            action.stride = distance / action.steps;
+            for (double step = contact > 0.0 ? contact : 1.0; step <= action.steps; step += 1.0) {
+                // The first millisecond at which that much of the way is done.
+                std::int64_t low = 0;
+                std::int64_t high = action.travel_ms;
+                while (low < high) {
+                    const std::int64_t middle = (low + high) / 2;
+                    if (ease(action.easing, static_cast<double>(middle) / static_cast<double>(action.travel_ms)) * action.steps >= step) high = middle;
+                    else low = middle + 1;
+                }
+                events_.push_back({"footstep", action.start_ms + low, action.id});
+            }
+        }
+        sort_events();
+    }
+
+    void warn_speed(const ActionClip& action, double distance, double speed) {
+        Diagnostic problem = in_timeline(action.pointer, "W_UNNATURAL_SPEED",
+                                         "\"" + action.id + "\" covers " + std::to_string(static_cast<std::int64_t>(distance)) + " units at " + std::to_string(static_cast<std::int64_t>(speed)) +
+                                             " units per second. Between 150 and 1400 looks natural.");
+        problem.time_ms = action.start_ms;
+        add(std::move(problem));
+    }
+
+    void sort_events() {
+        std::stable_sort(events_.begin(), events_.end(), [](const Event& a, const Event& b) { return std::tie(a.time_ms, a.clip_id) < std::tie(b.time_ms, b.clip_id); });
     }
 
     // Checks a preset against its target and turns it into one primitive clip per part.
@@ -750,10 +1006,16 @@ private:
         }
     }
 
-    // Nothing is returned, and nothing reported, for parts and components: their properties arrive with
-    // rigs (Phase 3) and components (Phase 4).
+    // Nothing is returned, and nothing reported, for components and their parts: their properties arrive with
+    // Phase 4.
     std::optional<catalog::Property> find_property(const std::string& target, const std::string& path, const std::string& at) {
-        if (!split_ref(target).second.empty()) return std::nullopt;
+        if (const std::string part = split_ref(target).second; !part.empty()) {
+            const Rig* rig = rig_of(target);
+            if (!rig) return std::nullopt;
+            if (rig->find_part(part) >= 0 && path == "rotation") return catalog::Property{path, catalog::ValueType::angle, {}, {}, {}};
+            add(in_timeline(at, "E_PROPERTY_UNKNOWN", rig->find_part(part) >= 0 ? "The only property of a character's part is \"rotation\"." : "\"" + part + "\" is a place on the character, not a part that can move."));
+            return std::nullopt;
+        }
         const Json* object = object_of(target);
         const std::vector<catalog::Property> all = object ? catalog::properties_of(*object) : catalog::properties(target == "camera" ? "camera" : "group", "");
         std::vector<std::string> names;
@@ -838,6 +1100,11 @@ private:
             const auto bytes = read_project_file(path, at + "/audio");
             if (!bytes) continue;
             const auto wav = read_wav(*bytes);
+            if (const auto alignment = alignments_.find(id); wav && alignment != alignments_.end()) {
+                Speech speech = read_speech(alignment->second.value());
+                speech.loudness = loudness(*wav);
+                speech_.emplace(id, std::move(speech));
+            }
             if (!wav) {
                 add(in_timeline(at + "/audio", "E_ASSET_FORMAT", "\"" + path + "\" is not a readable WAV file."));
                 continue;
@@ -879,6 +1146,8 @@ private:
     std::map<std::string, std::int64_t> start_;
     std::vector<PrimitiveClip> primitives_;
     std::vector<Event> events_;
+    std::vector<ActionClip> actions_;
+    std::map<std::string, Speech> speech_;
 };
 
 }  // namespace
@@ -931,7 +1200,7 @@ std::optional<ProjectFiles> load_project(const fs::path& folder, const Library& 
 }
 
 std::optional<ValidProject> check_meaning(ProjectFiles files, const Library& library, Diagnostics& diagnostics) {
-    ValidProject out{std::move(files), {}, {}, {}, {}};
+    ValidProject out{std::move(files), {}, {}, {}, {}, {}, {}};
     MeaningChecker(out.files, library, diagnostics).run(out);
     if (!diagnostics.ok()) return std::nullopt;
     return out;

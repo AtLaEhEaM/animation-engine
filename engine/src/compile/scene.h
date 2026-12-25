@@ -10,32 +10,11 @@
 
 #include "compile/animation.h"
 #include "compile/project.h"
-#include "compile/svg_path.h"
+#include "compile/shape.h"
 #include "core/time.h"
+#include "rig/character.h"
 
 namespace ae {
-
-struct Transform {
-    Vec2 position;
-    double rotation = 0.0;  // Degrees, clockwise.
-    Vec2 scale{1.0, 1.0};
-    double opacity = 1.0;
-    bool visible = true;
-};
-
-struct ShapeData {
-    enum class Kind { rect, ellipse, line, polyline, path };
-    Kind kind = Kind::rect;
-    Vec2 size;  // rect and ellipse, centred on the position.
-    std::vector<Vec2> points;
-    std::vector<PathCommand> path;
-    double corner_radius = 0.0;
-    std::optional<Color> fill;
-    std::optional<Color> stroke;
-    double stroke_width = 0.0;
-    double trim_start = 0.0;  // The part of the outline that is stroked, as fractions of its length.
-    double trim_end = 1.0;
-};
 
 struct TextData {
     enum class Align { left, center, right };
@@ -70,16 +49,15 @@ struct EnvironmentBox {
     Vec2 screen;  // Virtual size of the #screen slot, or 0, 0.
 };
 
-// Stands in for characters and components until Phases 3 and 4 draw them.
+// Stands in for components until Phase 4 draws them.
 struct Placeholder {
     std::string label;
     Vec2 size;
-    Vec2 center;  // Relative to the position, since a character's pivot is between the feet.
 };
 
 struct Group {};
 
-using NodeContent = std::variant<Group, ShapeData, TextData, SpriteData, EnvironmentBox, Placeholder>;
+using NodeContent = std::variant<Group, ShapeData, TextData, SpriteData, EnvironmentBox, Placeholder, CharacterData>;
 
 struct Binding;  // How a property is read and written, see tracks.cpp.
 struct NodeTrack {
@@ -101,8 +79,10 @@ struct Node {
     std::vector<std::size_t> children;  // Sorted by z, then ID. Negative z draws behind this node.
     std::vector<NodeTrack> tracks;
     std::optional<std::size_t> parent;
+    std::string attached;  // The anchor or part of the parent it hangs on, if the parent is a character.
 
     NodeState at(Ticks time) const;
+    Transform transform_at(Ticks time) const;
 };
 
 // An effect clip, with its parameters or their defaults.
@@ -114,6 +94,7 @@ struct Effect {
     Ticks end = 0;
     std::uint64_t seed = 0;
     std::size_t target = 0;  // Index of a node. A vignette does not use it.
+    std::string place;       // An anchor or part of that node, or empty.
     int count = 24;
     double pulses = 1.0;
     double spread = 260.0;
@@ -143,6 +124,12 @@ struct Stage {
     std::vector<Layer> layers;  // Sorted by order.
     std::vector<Node> nodes;
     std::vector<Effect> effects;  // Sorted by start, then ID.
+
+    // From a node's own space to the stage. Characters count as resting, so that two characters may look at
+    // each other, or at something they hold, without waiting for one another.
+    Affine world_of(std::size_t node, Ticks time) const;
+    // The middle of a node, or a named place on a character, in the same way.
+    Vec2 point_of(std::size_t node, const std::string& place, Ticks time) const;
 };
 
 struct Camera {
@@ -175,6 +162,11 @@ struct CompiledProject {
 
     const Shot& shot_at(Ticks time) const;
 };
+
+// The slot of a monitor has its own coordinates, from its top left corner.
+Affine slot_of(const EnvironmentBox& monitor);
+// Where an object starts, with its mark looked up.
+Vec2 start_position(const Json& object, const Json& environment);
 
 std::shared_ptr<const CompiledProject> compile_project(const ValidProject& valid, const Library& library);
 
