@@ -22,6 +22,7 @@ jobs:
           python-version: "3.12"
       - run: pip install jsonschema
       - run: python tools/check_specs.py
+      - run: python tools/build_shaders.py --check
 
   # A phase is finished when its exit check passes here.
   windows:
@@ -39,7 +40,10 @@ jobs:
           for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
           cmake --preset windows || exit /b 1
           cmake --build --preset windows -- -k 0 || exit /b 1
+      # Windows brings a Direct3D 12 driver that runs on the CPU.
       - run: ctest --preset windows
+        env:
+          AE_REQUIRE_GPU: 1
       - name: Show frame hashes
         run: build/windows/engine/engine_tests.exe "frames match the approved images"
       - name: Package
@@ -69,4 +73,7 @@ jobs:
       - run: sudo apt-get install -y ninja-build && pip install jsonschema
       - run: cmake --preset ${{ matrix.preset }}
       - run: cmake --build --preset ${{ matrix.preset }}
+      # A Vulkan driver that runs on the CPU. Not with the sanitizers, which would check the driver too.
+      - if: matrix.preset == 'linux'
+        run: sudo apt-get install -y mesa-vulkan-drivers && echo "AE_REQUIRE_GPU=1" >> "$GITHUB_ENV"
       - run: ctest --preset ${{ matrix.preset }} -j4
