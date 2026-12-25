@@ -1,0 +1,73 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://animation-engine.local/schemas/v1/qa_report.schema.json",
+  "title": "Quality report",
+  "description": "What the checks of a preview or a finished video found.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "video",
+    "checked_at",
+    "passed",
+    "checks",
+    "warnings"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/definitions/schema_version"
+    },
+    "kind": {
+      "const": "qa_report"
+    },
+    "video": {
+      "$ref": "common.schema.json#/definitions/rel_path"
+    },
+    "checked_at": {
+      "$ref": "common.schema.json#/definitions/timestamp"
+    },
+    "passed": {
+      "type": "boolean"
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "group",
+          "passed"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/definitions/object_id"
+          },
+          "group": {
+            "type": "string",
+            "enum": [
+              "technical",
+              "animation",
+              "content"
+            ]
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "measured": {},
+          "expected": {},
+          "chunk_id": {
+            "$ref": "common.schema.json#/definitions/object_id"
+          }
+        }
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/definitions/diagnostic"
+      }
+    }
+  }
+}

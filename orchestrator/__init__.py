@@ -1,1 +1,1 @@
-"""The Python side of the animation engine. So far: the MCP adapter. The production pipeline comes in Phase 7."""
+"""The production pipeline of the animation engine: a topic goes in, a finished video comes out (SPEC.md section 13)."""

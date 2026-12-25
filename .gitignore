@@ -9,3 +9,6 @@ __pycache__/
 /examples/*/final/
 /examples/*/audio/mix.wav
 /tools/ffmpeg/
+/tools/kokoro/
+/config.json
+/notes/

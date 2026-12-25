@@ -22,6 +22,7 @@ On the command line, through `animator serve` (by name) and, where there is a to
 | [`timeline.resolve`](#timelineresolve) | `animator timeline resolve <dir>` | `resolve_timeline` | read |
 | [`scene.preview`](#scenepreview) | `animator scene preview <dir> [--at <ms>] [--profile <profile>] [--out <out>]` | `preview_frame` | render |
 | [`engine.gpu_check`](#enginegpu_check) | `animator gpu-check <dir>` |  | render |
+| [`audio.mix`](#audiomix) | `animator audio mix <dir>` | `mix_audio` | render |
 | [`render.preview`](#renderpreview) | `animator render preview <dir> [--chunk <chunk>] [--profile <profile>] [--encoder <encoder>] [--workers <number>]` | `render_preview` | render |
 | [`render.final`](#renderfinal) | `animator render final <dir> [--encoder <encoder>] [--workers <number>]` | `render_final` | render |
 | [`render.regenerate_chunk`](#renderregenerate_chunk) | `animator render chunk <dir> <chunk> [--profile <profile>] [--encoder <encoder>] [--workers <number>]` | `regenerate_chunk` | render |
@@ -270,6 +271,18 @@ In the answer's `data`:
 Draws up to 60 frames of a project with the graphics card and the CPU, and compares looks, repeatability and speed.
 
 `animator gpu-check <dir>`
+
+| Name | Value | Default | Meaning |
+| --- | --- | --- | --- |
+| `project` | string | needed | The project folder. |
+
+Example: `{"project": "my_video"}`
+
+## `audio.mix`
+
+Mixes the sound of a project into audio/mix.wav and measures its loudness, without drawing anything. Rendering a video does this too.
+
+`animator audio mix <dir>`
 
 | Name | Value | Default | Meaning |
 | --- | --- | --- | --- |
