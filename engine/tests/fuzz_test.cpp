@@ -60,11 +60,15 @@ TEST_CASE("damaged values never crash validation or drawing") {
                                             Json::array({{0, 0}, {0, 0}}), "step"};
     int drawn = 0;
     for (int round = 0; round < 4000; ++round) {
-        const bool demo = random.next(2) == 0;
-        const fs::path folder = kRoot / "examples" / (demo ? "pointer_demo" : "studio_frame");
-        static const Json sources[2][2] = {{studio_project(), studio_timeline()},
-                                           {read_json(kRoot / "examples/pointer_demo/project.json"), read_json(kRoot / "examples/pointer_demo/timeline/timeline.json")}};
-        Json documents[2] = {sources[demo][0], sources[demo][1]};
+        static const std::vector<std::string> names = {"studio_frame", "pointer_demo", "sprite_movement"};
+        static const std::vector<std::pair<Json, Json>> sources = [] {
+            std::vector<std::pair<Json, Json>> out;
+            for (const std::string& name : names) out.emplace_back(read_json(kRoot / "examples" / name / "project.json"), read_json(kRoot / "examples" / name / "timeline/timeline.json"));
+            return out;
+        }();
+        const std::size_t which = static_cast<std::size_t>(random.next(names.size()));
+        const fs::path folder = kRoot / "examples" / names[which];
+        Json documents[2] = {sources[which].first, sources[which].second};
         std::vector<Json*> places;
         collect(documents[random.next(2)], places);
         *places[1 + random.next(places.size() - 1)] = replacements[random.next(replacements.size())];
@@ -77,10 +81,11 @@ TEST_CASE("damaged values never crash validation or drawing") {
         const auto compiled = compile_project(*valid, library());
         // Loading fonts takes most of the time, so only some rounds draw.
         if (round % 8 != 0) continue;
-        const auto resources = Resources::load(*compiled, valid->files.project, diagnostics);
+        const auto resources = Resources::load(*compiled, *valid, diagnostics);
         if (!resources) continue;
         const Renderer renderer(compiled, resources);
         for (const Shot& shot : compiled->shots) renderer.render(frame_at(shot.start / kTicksPerMs, compiled->fps), 192, 108);
+        for (std::int64_t frame = 0; frame < compiled->frames; frame += 1 + compiled->frames / 6) renderer.render(frame, 192, 108);
         ++drawn;
     }
     CHECK(drawn > 20);

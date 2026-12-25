@@ -44,7 +44,7 @@ inline Renderer renderer_for(Json project, Json timeline, const fs::path& folder
     const auto valid = check(std::move(project), std::move(timeline), folder, diagnostics);
     if (!valid) throw std::runtime_error(diagnostics.errors().front().code + ": " + diagnostics.errors().front().message);
     auto compiled = compile_project(*valid, library());
-    auto resources = Resources::load(*compiled, valid->files.project, diagnostics);
+    auto resources = Resources::load(*compiled, *valid, diagnostics);
     if (!resources) throw std::runtime_error(diagnostics.errors().front().code + ": " + diagnostics.errors().front().message);
     return Renderer(std::move(compiled), std::move(resources));
 }

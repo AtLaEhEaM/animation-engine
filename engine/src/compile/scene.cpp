@@ -1,7 +1,10 @@
 #include "compile/scene.h"
 
 #include <algorithm>
-#include <charconv>
+#include <set>
+#include <tuple>
+
+#include "compile/tracks.h"
 
 namespace ae {
 namespace {
@@ -61,6 +64,7 @@ SpriteData sprite_data(const Json& object, const Json& asset) {
     out.asset = object["asset"].get<std::string>();
     out.frame = object.contains("frame") ? small_int(object["frame"]) : 0;
     if (asset.contains("frames")) {
+        out.frames = small_int(asset["frames"]["count"]);
         out.columns = small_int(asset["frames"]["columns"]);
         out.rows = small_int(asset["frames"]["rows"]);
     }
@@ -99,8 +103,8 @@ Transform transform_of(const Json& object, const Json& environment) {
 
 class StageBuilder {
 public:
-    StageBuilder(const Json& project, const Json& environment, const Library& library, CompiledProject& out)
-        : project_(project), environment_(environment), library_(library), out_(out) {}
+    StageBuilder(const ValidProject& valid, const Json& environment, const Library& library, CompiledProject& out, std::set<std::string>& used)
+        : valid_(valid), project_(valid.files.project.value()), environment_(environment), library_(library), out_(out), used_(used) {}
 
     Stage build(const std::string& id) {
         stage_.id = id;
@@ -114,6 +118,8 @@ public:
         for (const Json& object : project_["objects"])
             if (object.contains("stages") && std::find(object["stages"].begin(), object["stages"].end(), Json(id)) != object["stages"].end())
                 layer(default_layer(object)).nodes.push_back(add_object(object));
+
+        add_effects();
 
         const auto in_order = [this](std::size_t a, std::size_t b) {
             const Node& x = stage_.nodes[a];
@@ -141,11 +147,42 @@ private:
         return nullptr;
     }
 
+    void add_effects() {
+        for (const Json& clip : valid_.files.timeline.value()["clips"]) {
+            if (clip["type"] != "effect") continue;
+            Effect out;
+            out.id = clip["id"].get<std::string>();
+            const auto name = clip["effect"].get<std::string>();
+            using enum Effect::Kind;
+            out.kind = name == "particles_pop" ? particles_pop : name == "glow_pulse" ? glow_pulse : name == "spotlight" ? spotlight : vignette;
+            if (out.kind != vignette) {
+                const std::string target = split_ref(clip["target"].get<std::string>()).first;
+                const auto node = std::find_if(stage_.nodes.begin(), stage_.nodes.end(), [&](const Node& each) { return each.id == target; });
+                if (node == stage_.nodes.end()) continue;  // On another stage.
+                out.target = static_cast<std::size_t>(node - stage_.nodes.begin());
+            }
+            out.start = ticks_from_ms(valid_.start_ms.at(out.id));
+            out.end = out.start + ticks_from_ms(valid_.length_ms.at(out.id));
+            out.seed = static_cast<std::uint64_t>((clip.contains("seed") ? clip["seed"] : project_["seed"]).get<double>());
+            const Json params = clip.value("params", Json::object());
+            out.count = params.contains("count") ? small_int(params["count"]) : out.count;
+            out.pulses = params.value("pulses", out.pulses);
+            out.spread = params.value("spread", out.spread);
+            out.size = params.value("size", out.size);
+            out.radius = params.value("radius", out.radius);
+            out.strength = params.value("strength", out.strength);
+            if (params.contains("color")) out.color = parse_color(params["color"].get<std::string>());
+            stage_.effects.push_back(std::move(out));
+        }
+        std::sort(stage_.effects.begin(), stage_.effects.end(), [](const Effect& a, const Effect& b) { return std::tie(a.start, a.id) < std::tie(b.start, b.id); });
+    }
+
     void add_children(std::size_t index, const std::string& parent) {
         for (const Json& object : project_["objects"]) {
             if (!object.contains("parent") || object["parent"] != parent) continue;
             const std::size_t child = add_object(object);
             stage_.nodes[index].children.push_back(child);
+            stage_.nodes[child].parent = index;
         }
     }
 
@@ -165,6 +202,7 @@ private:
         node.z = small_int(box["z"]);
         node.transform.position = {area["x"].get<double>() + content.size.x / 2.0, area["y"].get<double>() + content.size.y / 2.0};
         node.content = content;
+        add_tracks(node, catalog::properties("group", ""), valid_.clips, used_);
         const std::size_t index = stage_.nodes.size();
         const std::string slot = node.id + "#screen";
         stage_.nodes.push_back(std::move(node));
@@ -189,6 +227,7 @@ private:
             node.content = placeholder(object);
             out_.placeholders.push_back(node.id);
         }
+        add_tracks(node, catalog::properties_of(object), valid_.clips, used_);
         const std::size_t index = stage_.nodes.size();
         const std::string id = node.id;
         stage_.nodes.push_back(std::move(node));
@@ -196,10 +235,12 @@ private:
         return index;
     }
 
+    const ValidProject& valid_;
     const Json& project_;
     const Json& environment_;
     const Library& library_;
     CompiledProject& out_;
+    std::set<std::string>& used_;
     Stage stage_;
 };
 
@@ -218,13 +259,6 @@ Vec2 find_subject(const Json& project, const std::string& ref, const Json& envir
 }
 
 }  // namespace
-
-Color parse_color(const std::string& text) {
-    std::uint32_t value = 0;
-    std::from_chars(text.data() + 1, text.data() + text.size(), value, 16);
-    if (text.size() == 9) return {(value >> 8) | (value << 24)};
-    return {0xFF000000u | value};
-}
 
 Camera keep_inside(Camera camera, const Bounds& bounds, double view_width, double view_height) {
     camera.zoom = std::max({camera.zoom, view_width / bounds.width, view_height / bounds.height});
@@ -256,14 +290,25 @@ std::shared_ptr<const CompiledProject> compile_project(const ValidProject& valid
     out->fonts.emplace("inter_semibold", library.theme()["fonts"].value("inter_semibold", "fonts/Inter-SemiBold.ttf"));
 
     std::map<std::string, std::size_t> stage_index;
+    std::set<std::string> used;  // IDs of the primitive clips some node has a track for.
     for (const Json& stage : project["stages"]) {
         const auto id = stage["id"].get<std::string>();
         const Json& environment = library.environments().at(stage["environment"].get<std::string>());
         stage_index[id] = out->stages.size();
-        out->stages.push_back(StageBuilder(project, environment, library, *out).build(id));
+        out->stages.push_back(StageBuilder(valid, environment, library, *out, used).build(id));
     }
     std::sort(out->placeholders.begin(), out->placeholders.end());
     out->placeholders.erase(std::unique(out->placeholders.begin(), out->placeholders.end()), out->placeholders.end());
+
+    std::set<std::string> drawn;
+    for (const PrimitiveClip& clip : valid.clips)
+        if (used.contains(clip.id)) drawn.insert(clip.clip_id);
+    for (const PrimitiveClip& clip : valid.clips)
+        if (!used.contains(clip.id)) drawn.erase(clip.clip_id);
+    for (const Stage& stage : out->stages)
+        for (const Effect& effect : stage.effects) drawn.insert(effect.id);
+    for (const Json& clip : timeline["clips"])
+        if (!drawn.contains(clip["id"].get<std::string>())) out->clips_not_drawn.push_back(clip["id"].get<std::string>());
 
     for (const Json& shot : timeline["shots"]) {
         Shot each;

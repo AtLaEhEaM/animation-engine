@@ -103,6 +103,21 @@ TEST_CASE("monitor content uses the screen's own space and is clipped to it") {
     CHECK(pixel(image, 490, 119) != kRed);
 }
 
+TEST_CASE("a turned monitor still clips its content") {
+    Json project = studio_project();
+    Json big = rect("big", 800, 450, 4000, "#FF0000");  // Larger than the screen on every side.
+    big["parent"] = "main_monitor#screen";
+    project["objects"] = Json::array({big});
+    Json timeline = studio_timeline();
+    timeline["clips"] = Json::array({{{"id", "turn"}, {"type", "set"}, {"target", "main_monitor"}, {"property", "rotation"}, {"start_ms", 0}, {"value", 30}}});
+    const BLImage image = renderer_for(project, timeline).render(0, 1920, 1080);
+    // The screen is 960 x 540 around 960, 390. Turned, its right edge drops and its top right corner leaves.
+    CHECK(pixel(image, 960, 390) == kRed);
+    CHECK(pixel(image, 960 + 390, 390 + 225) == kRed);
+    CHECK(pixel(image, 960 + 450, 390 - 100) != kRed);
+    CHECK(pixel(image, 960 - 450, 390 + 100) != kRed);
+}
+
 TEST_CASE("sprites use their frame, pivot, scale and tint") {
     const Json light = {{"id", "light"}, {"type", "sprite"}, {"asset", "effect.status_light"}, {"frame", 2}, {"tint", "#FF0000"}, {"transform", {{"position", {600, 400}}}}};
     const BLImage image = plain(Json::array({light})).render(0, 1920, 1080);
