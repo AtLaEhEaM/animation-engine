@@ -140,7 +140,7 @@ If one chunk looks damaged, `animator render chunk <project> <chunk>` makes it a
 
 ## 11. Dashboard
 
-The user can dress both characters and pick their voices in a [dashboard](documentation/dashboard.md). What they save is in `settings/cast.json`. `project create` already gives new projects those looks, and `tools/make_voices.py` uses those voices, so do not change either unless the user asks. For one video only, set `look` on the character in `project.json`; `animator capabilities --section characters` lists the items of every slot. Everything works without the dashboard, and its pages for jobs come in a later phase.
+The user makes videos from topics, dresses both characters and picks their voices in a [dashboard](documentation/dashboard.md). What they save is in `settings/cast.json`. `project create` already gives new projects those looks, and `tools/make_voices.py` uses those voices, so do not change either unless the user asks. For one video only, set `look` on the character in `project.json`; `animator capabilities --section characters` lists the items of every slot. Everything works without the dashboard, and its pages for jobs come in a later phase.
 
 ## 12. What you must not do
 

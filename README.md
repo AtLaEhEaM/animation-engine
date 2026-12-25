@@ -11,7 +11,7 @@ with ink lines and hatching. Code, terminals, diagrams, tables, charts, formulas
 fifteen technical components, and the camera moves within shots and between them. Videos are 1920 x 1080 or
 vertical, 1080 x 1920. Voices, music and effects are mixed, and
 the result is an MP4 file with subtitles. AI agents can use all of it through the command line, JSON-RPC or MCP.
-In a small dashboard you dress both characters and choose their voices.
+In the dashboard you type a topic, watch the video being made, play it and publish it. There you also dress both characters and choose their voices.
 
 **Agents that make videos start with [AGENTS.md](AGENTS.md)**, people with [getting started](documentation/getting_started.md).
 
@@ -51,7 +51,7 @@ files after an edit, and Esc closes it.
 
 ## Dashboard
 
-Double-click `start-dashboard.cmd`. The packaged version needs nothing else; from the source, build the engine first and install the .NET 10 SDK.
+Double-click `start-dashboard.cmd`. The packaged version gets what it needs at the first start; from the source, build the engine first and install the .NET 10 SDK.
 See [dashboard](documentation/dashboard.md).
 
 ## Agents
