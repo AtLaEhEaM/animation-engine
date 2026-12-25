@@ -1,5 +1,5 @@
 """Where facts come from: your own notes, then Wikipedia if it is allowed. Returns documents to read, not facts."""
-import re
+import re, time
 from pathlib import Path
 
 import httpx
@@ -43,6 +43,8 @@ def from_wikipedia(topic, most=2, length=6000, transport=None):
 
 
 class Research:
+    waits = (2, 6)  # Seconds between the tries.
+
     def __init__(self, settings, home, transport=None):
         self.provider, self.notes, self.transport = settings.get("provider", "none"), Path(home) / settings.get("notes", "notes"), transport
 
@@ -50,8 +52,13 @@ class Research:
         """Documents and a list of what did not work. No documents is not an error."""
         found, trouble = from_notes(self.notes, topic), []
         if self.provider == "wikipedia" and len(found) < 2:
-            try:
-                found += from_wikipedia(topic, 2 - len(found), transport=self.transport)
-            except (httpx.HTTPError, KeyError, ValueError) as error:
-                trouble.append(f"Wikipedia could not be read ({type(error).__name__}).")
+            for wait in (*self.waits, None):  # Without documents the facts are worse, so one lost connection is no reason to give up.
+                try:
+                    found += from_wikipedia(topic, 2 - len(found), transport=self.transport)
+                    break
+                except (httpx.HTTPError, KeyError, ValueError) as error:
+                    if wait is None:
+                        trouble.append(f"Wikipedia could not be read ({type(error).__name__}).")
+                    else:
+                        time.sleep(wait)
         return found, trouble

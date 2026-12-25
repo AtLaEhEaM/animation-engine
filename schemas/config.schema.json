@@ -299,6 +299,13 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 8
+        },
+        "wait_for_services_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 86400,
+          "default": 1800,
+          "description": "How long a job waits for a language model or voice server that does not answer, or for free disk space, before it fails."
         }
       }
     },

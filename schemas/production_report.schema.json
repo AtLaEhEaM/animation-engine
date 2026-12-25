@@ -33,6 +33,41 @@
       "type": "string",
       "minLength": 1
     },
+    "engine_sha256": {
+      "$ref": "common.schema.json#/definitions/sha256"
+    },
+    "library_sha256": {
+      "$ref": "common.schema.json#/definitions/sha256"
+    },
+    "prompt_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "assets": {
+      "type": "array",
+      "description": "Every asset the video uses, with the version and the hash of its file.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "version",
+          "sha256"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/definitions/asset_id"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "sha256": {
+            "$ref": "common.schema.json#/definitions/sha256"
+          }
+        }
+      }
+    },
     "schema_versions": {
       "type": "object",
       "additionalProperties": {
@@ -61,6 +96,9 @@
           "version": {
             "type": "string",
             "minLength": 1
+          },
+          "sha256": {
+            "$ref": "common.schema.json#/definitions/sha256"
           }
         }
       }

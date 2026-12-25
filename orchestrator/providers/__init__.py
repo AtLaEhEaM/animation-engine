@@ -12,6 +12,10 @@ class ProviderError(Exception):
         self.permanent = permanent
 
 
+class Unavailable(ProviderError):
+    """The provider cannot be reached now. The question was fine, so it is worth waiting and asking again."""
+
+
 def make(config):
     """The providers that the settings ask for: llm, tts and research."""
     from ..config import secret

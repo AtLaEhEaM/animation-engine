@@ -1,10 +1,10 @@
 """Local language models. LlmProvider.generate_json(role, prompt, schema) returns a checked document."""
-import json, re
+import json, queue, re, threading
 
 import httpx
 
 from ..documents import problems
-from . import ProviderError
+from . import ProviderError, Unavailable
 
 NOT_IN_GRAMMARS = ("description", "default", "examples", "title", "$schema", "$id")
 
@@ -27,12 +27,49 @@ def parse(text):
     return json.JSONDecoder().raw_decode(text[begin:])[0]
 
 
+def in_background(items, waiting):
+    """Passes on what a slow iterator gives. In between, `waiting` is called a few times a second and may raise to give up."""
+    box, given_up = queue.Queue(), threading.Event()
+
+    def work():
+        try:
+            for item in items:
+                if given_up.is_set():
+                    break
+                box.put((item, None))
+            box.put((None, StopIteration()))
+        except Exception as error:
+            box.put((None, error))
+        finally:
+            items.close()  # Ends the request, so that the server stops too.
+
+    threading.Thread(target=work, name="model", daemon=True).start()
+    try:
+        while True:
+            try:
+                item, end = box.get(timeout=0.3)
+            except queue.Empty:
+                waiting()
+                continue
+            if isinstance(end, StopIteration):
+                return
+            if end:
+                raise end
+            yield item
+    finally:
+        given_up.set()
+
+
 class LlmProvider:
     name = "none"
 
-    def generate_json(self, role, prompt, schema, system="", check=lambda: None, attempt=0):
-        """`check` is called while waiting and may raise to give up. `attempt` changes the seed, so a second try differs."""
+    def generate_json(self, role, prompt, schema, system="", check=lambda: None, attempt=0, waiting=lambda: None):
+        """`check` is called with every piece of the answer, `waiting` while nothing comes. Both may raise to give up.
+        `attempt` changes the seed, so a second try differs."""
         raise NotImplementedError
+
+    def version(self):
+        """Which build of the model this is, or None if the server does not tell."""
 
     def ready(self):
         """None, or what is missing."""
@@ -65,8 +102,10 @@ class LocalLlm(LlmProvider):
                 answer = self.http.get(self._root() + "/api/version")
                 self.ollama = answer.status_code == 200 and "version" in answer.json()
             except httpx.ConnectError:
-                raise ProviderError(f"No language model answers at {self.endpoint}. Start Ollama, or set llm.endpoint in config.json.") from None
-            except (httpx.HTTPError, ValueError):
+                raise Unavailable(f"No language model answers at {self.endpoint}. Start Ollama, or set llm.endpoint in config.json.") from None
+            except httpx.HTTPError as error:  # Not known yet, and a wrong guess would cut long prompts.
+                raise Unavailable(f"The language model at {self.endpoint} does not answer properly: {error}") from None
+            except ValueError:
                 self.ollama = False
         return self.ollama
 
@@ -82,11 +121,24 @@ class LocalLlm(LlmProvider):
             return str(error)
         return None
 
-    def generate_json(self, role, prompt, schema, system="", check=lambda: None, attempt=0):
+    def version(self):
+        try:
+            if self._is_ollama():
+                return next((m.get("digest") for m in self.http.get(self._root() + "/api/tags").json()["models"] if m["name"] in (self.name, self.name + ":latest")), None)
+        except (ProviderError, httpx.HTTPError, ValueError, KeyError):
+            pass
+        return None
+
+    def generate_json(self, role, prompt, schema, system="", check=lambda: None, attempt=0, waiting=lambda: None):
         messages = [{"role": "system", "content": system}] if system else []
         messages.append({"role": "user", "content": prompt})
         try:
-            text = "".join(self._stream(messages, bare(schema), attempt, check))
+            text = ""
+            for piece in in_background(self._stream(messages, bare(schema), attempt), waiting):
+                check()
+                text += piece
+        except httpx.ConnectError:
+            raise Unavailable(f"No language model answers at {self.endpoint}.") from None
         except httpx.TimeoutException:
             raise ProviderError(f"The model {self.name} did not answer in time. A smaller model or a larger llm.timeout_s may help.") from None
         except httpx.HTTPError as error:
@@ -100,7 +152,7 @@ class LocalLlm(LlmProvider):
             raise ProviderError(f"The {role}'s answer has the wrong form: " + "; ".join(wrong))
         return answer
 
-    def _stream(self, messages, schema, attempt, check):
+    def _stream(self, messages, schema, attempt):
         if self._is_ollama():
             url = self._root() + "/api/chat"
             body = {"model": self.name, "messages": messages, "stream": True, "format": schema, "think": False if self.effort == "none" else self.effort, "keep_alive": "15m",
@@ -114,9 +166,10 @@ class LocalLlm(LlmProvider):
         with self.http.stream("POST", url, json=body) as answer:
             if answer.status_code != 200:
                 message = answer.read().decode(errors="replace")[:300]
+                if answer.status_code in (429, 502, 503, 504):
+                    raise Unavailable(f"The language model is busy or still starting ({answer.status_code}): {message}")
                 raise ProviderError(f"The language model refused the request ({answer.status_code}): {message}", permanent=answer.status_code in (401, 403, 404))
             for line in answer.iter_lines():
-                check()
                 line = line.removeprefix("data: ").strip()
                 if not line or line == "[DONE]" or line.startswith(":"):
                     continue
@@ -145,7 +198,7 @@ class FakeLlm(LlmProvider):
     def __init__(self, answers, broken=()):
         self.answers, self.asked, self.broken = answers, [], list(broken)
 
-    def generate_json(self, role, prompt, schema, system="", check=lambda: None, attempt=0):
+    def generate_json(self, role, prompt, schema, system="", check=lambda: None, attempt=0, waiting=lambda: None):
         check()
         self.asked.append((role, prompt))
         if role in self.broken:  # Once for every time it is listed.

@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..agents import PROMPT_VERSION, director, illustrator, researcher, reviewer, writer
-from ..documents import digest, file_digest, problems, read_json, require, write_json
+from ..documents import digest, file_digest, intact, problems, read_json, read_or_none, require, write_json
 from ..engine import EngineError
 from ..providers import ProviderError
 from ..providers.tts import save_line
@@ -153,8 +153,8 @@ def voice(ctx):
         name, speed = ctx.voice_of(line["speaker"])
         # Lines that were spoken before are kept, so a small change to the script costs one line.
         spoken = ctx.job / "state/voices" / digest(line["text"], name, speed, ctx.tts.name)
-        if not (spoken / "voice.alignment.json").exists():
-            save_line(spoken, "voice", line["text"], ctx.tts.synthesize(line["text"], name, speed), ctx.tts.name, name, speed)
+        if not (read_or_none(spoken / "voice.alignment.json") and intact(spoken / "voice.wav")):
+            save_line(spoken, "voice", line["text"], ctx.patiently(lambda: ctx.tts.synthesize(line["text"], name, speed)), ctx.tts.name, name, speed)
         alignment = {**read_json(spoken / "voice.alignment.json"), "line_id": line["id"]}
         (ctx.out / "audio").mkdir(exist_ok=True)
         shutil.copyfile(spoken / "voice.wav", ctx.out / f"audio/{line['id']}.wav")
@@ -199,8 +199,8 @@ def visual_planning(ctx):
         asked = redo.get(chunk["id"], {"times": 0, "mistakes": []})
         # A picture that was found for exactly this is taken again: after a crash, or when another chunk is redone.
         kept = ctx.job / "state/pictures" / (digest(chunk, spoken, running, terms_key(terms), ctx.llm.name, PROMPT_VERSION, asked) + ".json")
-        if kept.exists():
-            found = read_json(kept)
+        found = read_or_none(kept)
+        if found:
             try:
                 attempt(chunk, found)
                 before = found
@@ -400,11 +400,16 @@ def packaging(ctx):
             raise StageError(f"{path} is missing.")
         outputs.append({"kind": kind, "path": path, "bytes": file.stat().st_size, "sha256": file_digest(file)})
     voices = {who: "{} at speed {}".format(*ctx.voice_of(who)) for who in ("balthazar", "octopus")}
+    sums = {(a["id"], a["version"]): a["sha256"] for a in read_json(ctx.config.path(ctx.config["paths"]["assets"]) / "manifest.json")["assets"]}
+    pinned = [{"id": a["id"], "version": a["version"], "sha256": sums[a["id"], a["version"]]} for a in read_json(ctx.job / "project.json")["assets"]]
+    build_of = lambda model: {"sha256": known.removeprefix("sha256:")} if (known := model.version()) else {}
+    spoken = build_of(ctx.tts)
     data = made["data"]
     write_json(ctx.out / "reports/production_report.json", require({
         "schema_version": "1.0", "kind": "production_report", "job_id": ctx.id, "engine_version": info["engine"]["version"],
         "schema_versions": {kind: "1.0" for kind in ("project", "timeline", "script", "storyboard")},
-        "models": [{"role": "language model", "name": ctx.llm.name}, *({"role": f"voice of {who}", "name": ctx.tts.name, "version": name} for who, name in voices.items()),
+        "engine_sha256": file_digest(ctx.config.engine), "library_sha256": ctx.runner.library_digest(), "prompt_version": PROMPT_VERSION, "assets": pinned,
+        "models": [{"role": "language model", "name": ctx.llm.name, **build_of(ctx.llm)}, *({"role": f"voice of {who}", "name": ctx.tts.name, "version": name, **spoken} for who, name in voices.items()),
                    {"role": "renderer", "name": " ".join(str(v) for k, v in data["renderer"].items() if k in ("backend", "device", "library", "driver_version"))}, {"role": "video encoder", "name": data["video_encoder"], "version": data["ffmpeg"][:80]}],
         "duration_ms": round(data["frames"] * 1000 * data["fps"]["den"] / data["fps"]["num"]), "checks": read_json(ctx.job / "reports/final_qa.json")["checks"],
         "frames_hash": digest([chunk["frames_hash"] for chunk in data["chunks"]]), "outputs": outputs,

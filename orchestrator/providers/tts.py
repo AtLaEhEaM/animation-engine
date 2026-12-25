@@ -6,7 +6,7 @@ import base64, hashlib, io, math, re, wave
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import ProviderError
+from . import ProviderError, Unavailable
 
 DURATIONS = "/encoder/Clip_output_0"  # Where Kokoro keeps the length of each sound, in steps of 25 ms.
 MARKS = "\u02c8\u02cc\u02d0"  # Stress and length: no sounds of their own.
@@ -31,6 +31,9 @@ class TtsProvider:
     def ready(self):
         """None, or what is missing."""
 
+    def version(self):
+        """Which build of the voices this is, or None if nobody can tell."""
+
 
 def check_voice(voice):
     if not re.fullmatch(r"[a-z]{2}_[a-z]+", voice):
@@ -53,6 +56,10 @@ class KokoroOnnx(TtsProvider):
         except ImportError as error:
             return f"The Python package {error.name} is missing. Run: pip install -r orchestrator/requirements.txt"
         return None
+
+    def version(self):
+        from ..documents import digest
+        return digest(self.model, self.voices)
 
     def _load(self):
         if self.kokoro:
@@ -162,6 +169,8 @@ class KokoroServer(TtsProvider):
             answer.raise_for_status()
             body = answer.json()
             data = base64.b64decode(body["audio"])
+        except httpx.ConnectError:
+            raise Unavailable(f"No voice server answers at {self.endpoint}.") from None
         except (httpx.HTTPError, KeyError, ValueError) as error:
             raise ProviderError(f"The voice server failed: {error}") from None
         at = data.find(b"data", 12)

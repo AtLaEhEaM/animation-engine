@@ -38,6 +38,29 @@ def read_json(path):
     return json.loads(Path(path).read_text("utf-8"))
 
 
+def intact(path):
+    """Whether a file is there and is not what a power cut leaves behind: nothing, or zeros where the contents should be."""
+    try:
+        with open(path, "rb") as file:
+            return bool(file.read(64).strip(b"\0"))
+    except OSError:
+        return False
+
+
+def read_or_none(path):
+    """A JSON file of ours that can be made again, or None if it is missing or damaged."""
+    try:
+        return read_json(path)
+    except (OSError, ValueError):
+        return None
+
+
+def settle(path):
+    """Waits until a file is on the disk and not only in memory, where a power cut would lose it."""
+    with open(path, "r+b") as file:
+        os.fsync(file.fileno())
+
+
 def replace(source, target):
     """os.replace, with patience for Windows, where a virus scanner or player may hold the old file for a moment."""
     for wait in (0.05, 0.1, 0.2, 0.4, 0.8, None):
@@ -57,6 +80,8 @@ def write_bytes(path, data):
     try:
         with os.fdopen(handle, "wb") as file:
             file.write(data)
+            file.flush()
+            os.fsync(file.fileno())
         replace(name, path)
     except BaseException:
         Path(name).unlink(missing_ok=True)
