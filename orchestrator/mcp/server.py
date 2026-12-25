@@ -1,4 +1,4 @@
-"""An MCP server for the animation engine: a thin layer over `animator serve`.
+"""An MCP server for the animation engine: a thin layer over `animator serve`, and over the queue of video jobs.
 
 Usage: python orchestrator/mcp/server.py --workspace <folder for projects> [--engine <animator>] [--allow read,write_project,render]
 
@@ -28,6 +28,9 @@ happens when). Paths of projects are relative to the workspace.
 4. validate_project after every edit. Errors name the file, line and a suggestion. Read warnings too.
 5. preview_frame at a few moments of every shot, and look at the pictures.
 6. render_preview, then render_final. If the answer says "started", call inspect_render until "running" is false.
+
+To have a video made from nothing but a topic, use submit_job and then get_job_status. Local models write and plan it,
+which takes a while.
 
 If a render was interrupted, start it again: finished chunks are reused. AGENTS.md in the engine's folder has more."""
 
@@ -94,7 +97,59 @@ class Engine:
             await self.process.wait()
 
 
-def make_server(engine):
+def job_tools(settings):
+    """The tools for video jobs: name, what it does, its parameters and the action. They write into the same queue as the
+    command line and the web interface; `python -m orchestrator serve` does the work."""
+    sys.path.append(str(HOME))
+    from orchestrator import config
+    from orchestrator.control import Desk, lock_of
+    from orchestrator.pipeline.stages import CHECKPOINTS, STAGES
+    desk = None
+
+    def on_desk(action):
+        def run(given):
+            nonlocal desk
+            desk = desk or Desk(config.load(settings))
+            data = action(desk, **given)
+            if "state" in data and data["state"] in ("queued", "running") and not lock_of(desk.config).held():
+                data["hint"] = "Nobody works on the queue. A person has to start: python -m orchestrator serve"
+            return data
+        return run
+
+    def short(job):
+        stages = {stage["id"]: stage["status"] for stage in job["stages"]}
+        return {key: job[key] for key in ("id", "title", "state", "current_stage", "directory") if key in job} | {"stages_done": list(stages.values()).count("completed"), "stages": stages}
+
+    def status(desk, id):
+        job = desk.job(id)
+        now = next((stage for stage in job["stages"] if stage["status"] == "running"), None)
+        return {**short(job), "now": {key: now[key] for key in ("id", "activity", "attempt", "progress") if key in now} if now else None, "waits_for": desk.store.open_question(id),
+                "errors": [error for stage in job["stages"] for error in stage.get("errors", [])], "video": f"{job['directory']}/final/video.mp4" if job["state"] == "completed" else None}
+
+    text = lambda description, **more: {"type": "string", "description": description, **more}
+    id = {"id": text("The job's ID, job_...")}
+    comment = {"comment": text("What should be different.")}
+    checkpoint = {"checkpoint": text("What the job waits for.", enum=list(CHECKPOINTS.values()))}
+    tools = [
+        ("submit_job", "Puts a new video in the queue: a topic goes in, a finished video of 40 to 60 seconds comes out.", ["topic"],
+         {"topic": text("What the video explains."), "details": {"type": "array", "items": {"type": "string"}, "description": "Wishes for the script."}, "audience": text("For whom. By default beginner programmers."), "format": text("wide is 1920 x 1080, vertical is 1080 x 1920.", enum=["wide", "vertical"]),
+          "approvals": {"type": "array", "items": {"type": "string", "enum": list(CHECKPOINTS.values())}, "description": "Where a person wants to look before it goes on."}}, lambda desk, **given: short(desk.submit(**given)), False),
+        ("list_jobs", "The jobs, newest first.", [], {"state": text("Only jobs in this state.")}, lambda desk, state=None: {"jobs": [short(job) for job in desk.store.jobs(state, 50)]}, True),
+        ("get_job_status", "How far a job is, what it does now, what it waits for and its errors.", ["id"], id, status, True),
+        ("get_logs", "What happened in a job, newest last.", ["id"], {**id, "severity": text("Only these.", enum=["info", "warning", "error"]), "limit": {"type": "integer", "minimum": 1, "maximum": 200}},
+         lambda desk, id, severity=None, limit=50: {"events": [{key: event[key] for key in ("time", "severity", "stage", "message")} for event in (desk.job(id), desk.store.events(0, id, None, severity, limit, True))[1]]}, True),
+        ("pause_job", "Stops a job after its current stage. What is finished is kept.", ["id"], id, lambda desk, id: short(desk.pause(id)), False),
+        ("resume_job", "Goes on with a paused, failed or cancelled job.", ["id"], id, lambda desk, id: short(desk.resume(id)), False),
+        ("cancel_job", "Stops a job.", ["id"], id, lambda desk, id: short(desk.cancel(id)), False),
+        ("retry_job", "Does a stage of a job again, and what depends on it.", ["id"], {**id, "stage": text("By default the stage that failed.", enum=[stage.id for stage in STAGES])}, lambda desk, id, stage=None: short(desk.retry(id, stage)), False),
+        ("regenerate_job_chunk", "Makes a new picture for one chunk of a job and renders the video again.", ["id", "chunk"], {**id, "chunk": text("For example chunk_03."), **comment}, lambda desk, **given: short(desk.regenerate(**given)), False),
+        ("reject_job", "Sends the work back that a job wants approved, with a comment.", ["id", "checkpoint", "comment"], {**id, **checkpoint, **comment, "chunk": text("Only the picture of this chunk.")}, lambda desk, **given: short(desk.reject(**given)), False)]
+    # There is no tool to approve: approvals are there so that a person looks.
+    return {name: (types.Tool(name=name, description=about, input_schema={"type": "object", "additionalProperties": False, "required": needed, "properties": fields},
+                              annotations=types.ToolAnnotations(read_only_hint=reads, destructive_hint=False, open_world_hint=False)), on_desk(action)) for name, about, needed, fields, action, reads in tools}
+
+
+def make_server(engine, jobs):
     operations = {}
 
     async def load():
@@ -107,9 +162,23 @@ def make_server(engine):
         return types.ListToolsResult(tools=[
             types.Tool(name=name, description=o["description"], input_schema=o["params_schema"],
                        annotations=types.ToolAnnotations(read_only_hint=o["access"] == "read", destructive_hint=False, open_world_hint=False))
-            for name, o in (await load()).items()])
+            for name, o in (await load()).items()] + [tool for tool, _ in jobs.values()])
+
+    async def call_job_tool(name, given):
+        from jsonschema import Draft7Validator
+        from orchestrator.control import Refused
+        tool, action = jobs[name]
+        wrong = [error.message for error in Draft7Validator(tool.input_schema).iter_errors(given)]
+        if wrong:
+            return answer({"ok": False, "message": "; ".join(wrong)})
+        try:
+            return answer({"ok": True, "data": await asyncio.to_thread(action, given)})
+        except (Refused, SystemExit) as error:
+            return answer({"ok": False, "message": str(error)})
 
     async def call_tool(context, params):
+        if params.name in jobs:
+            return await call_job_tool(params.name, params.arguments or {})
         operation = (await load()).get(params.name)
         if not operation:
             return answer({"ok": False, "message": f"There is no tool called {params.name}."})
@@ -146,7 +215,7 @@ def make_server(engine):
 
 async def serve(options):
     engine = Engine([str(options.engine), "--workspace", ".", "--allow", options.allow, "--renderer", options.renderer, "serve"], options.workspace)
-    server = make_server(engine)
+    server = make_server(engine, job_tools(options.config) if options.jobs else {})
     async with stdio_server() as (incoming, outgoing):
         await server.run(incoming, outgoing, server.create_initialization_options())
 
@@ -158,6 +227,8 @@ def main():
     options.add_argument("--engine", type=Path, default=program, help="the animator program")
     options.add_argument("--allow", default="read,write_project,render", help="access classes, separated by commas")
     options.add_argument("--renderer", default="auto", choices=["auto", "gpu", "cpu"])
+    options.add_argument("--config", help="the settings file for video jobs. By default config.json in the engine's folder")
+    options.add_argument("--no-jobs", dest="jobs", action="store_false", help="without the tools for video jobs")
     options = options.parse_args()
     if not options.engine.is_file():
         sys.exit(f"There is no engine at {options.engine}. Build it first, or pass --engine.")

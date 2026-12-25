@@ -5,7 +5,7 @@ namespace {
 
 const char* about_group(const std::string& word) {
     static const std::map<std::string, const char*> all = {{"schema", "File formats"}, {"scene", "Environments, and pictures of a project"}, {"character", "What characters can do"}, {"assets", "The library of pictures and sounds"},
-                                                           {"project", "Make, check and pack project folders"}, {"timeline", "Work with a project's timeline"}, {"render", "Make videos"}};
+                                                           {"project", "Make, check and pack project folders"}, {"timeline", "Work with a project's timeline"}, {"audio", "Work with a project's sound"}, {"render", "Make videos"}};
     return all.at(word);
 }
 

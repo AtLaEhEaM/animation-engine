@@ -1,0 +1,244 @@
+"""Runs the whole pipeline with a canned language model and a humming voice.
+
+Usage: python pipeline_test.py <animator>        Videos are left out without FFmpeg, unless AE_REQUIRE_FFMPEG is set.
+"""
+import copy, json, os, shutil, subprocess, sys, tempfile, time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+sys.path[0] = str(ROOT)
+try:
+    import fastapi, httpx, jsonschema, keyring, numpy, psutil
+except ImportError as error:
+    assert not os.environ.get("AE_REQUIRE_MCP"), error
+    print(f"skipped: {error}")
+    sys.exit(0)
+
+from orchestrator import config, control
+from orchestrator.documents import file_digest, problems, read_json, write_json
+from orchestrator.pipeline import stages
+from orchestrator.providers.llm import FakeLlm
+
+ANSWERS = read_json(ROOT / "orchestrator/tests/answers.json")
+EVERY_STAGE = control.STAGES = list(stages.STAGES)
+
+
+class Studio:
+    """A worker of its own, in a folder of its own. `until` leaves out the stages after it."""
+
+    def __init__(self, animator, folder, answers=ANSWERS, until="scene_construction", broken=()):
+        made = read_json(ROOT / "config.example.json")
+        made["paths"].update(engine=str(Path(animator).resolve()), jobs=str(folder / "jobs"), database=str(folder / "jobs.db"))
+        made["research"], made["tts"]["provider"], made["render"]["renderer"], made["approvals"] = {"provider": "none"}, "fake", "cpu", []
+        self.config = config.Config(made)
+        stages.STAGES[:] = EVERY_STAGE[:[s.id for s in EVERY_STAGE].index(until) + 1]
+        self.desk = control.Desk(self.config)
+        self.store, self.llm = self.desk.store, FakeLlm(answers, broken)
+        self.worker = control.Worker(self.config, self.store, llm=self.llm)
+
+    def __enter__(self):
+        assert self.worker.start()
+        return self
+
+    def __exit__(self, *_):
+        self.worker.stop()
+        self.store.close()
+
+    def wait(self, id, state="completed", seconds=600):
+        end = time.monotonic() + seconds
+        while (job := self.desk.job(id))["state"] in ("queued", "running"):
+            assert time.monotonic() < end, "it takes too long"
+            time.sleep(0.05)
+        assert job["state"] == state, (job["state"], [e["message"] for e in self.store.events(0, id)][-6:], [(e["data"] or {}).get("trace") for e in self.store.events(0, id, severity="error")])
+        return job
+
+    def folder(self, id):
+        return self.config.jobs / id
+
+    def attempts(self, id, stage):
+        return [row["result"] for row in self.store.rows("SELECT result FROM attempts WHERE job = ? AND stage = ? ORDER BY number", id, stage)]
+
+    def asked(self, role):
+        return [prompt for r, prompt in self.llm.asked if r == role]
+
+
+def test_corrections(animator, folder):
+    """Mistakes of the model are found and mended, each where it was made."""
+    answers = copy.deepcopy(ANSWERS)
+    # The first review finds something, the second does not.
+    unhappy = copy.deepcopy(answers["script reviewer"][0])
+    unhappy["checks"]["accuracy"] = {"notes": "The list has to be sorted.", "passed": False}
+    unhappy["required_changes"] = [{"line_id": "line_03", "problem": "Sorting is missing.", "instruction": "Say that the list is sorted."}]
+    answers["script reviewer"].insert(0, unhappy)
+    # The first draft is far too short.
+    short = copy.deepcopy(answers["scriptwriter"][0])
+    short["lines"] = short["lines"][:12]
+    for line in short["lines"]:
+        line["text"] = "Too short."
+    answers["scriptwriter"].insert(0, short)
+    # A picture uses a cell that does not exist.
+    kind = next(iter(k for k in answers["illustrator"] if k.startswith("memory.array") or k.startswith("diagram")))
+    with Studio(animator, folder, answers, broken=["researcher"]) as studio:
+        id = studio.desk.submit("Binary search")["id"]
+        studio.wait(id)
+        assert studio.attempts(id, "research") == ["failed", "completed"]
+        assert studio.attempts(id, "script_review") == ["sent_back", "completed"] and studio.attempts(id, "script") == ["completed", "completed"]
+        prompts = studio.asked("scriptwriter")
+        assert len(prompts) == 3 and "has only 24 words" in prompts[1] and "Say that the list is sorted." in prompts[2]
+        assert studio.store.job(id)["stages"][3]["status"] == "completed" and not problems(studio.store.job(id), "job")
+        story = read_json(studio.folder(id) / "script/story_chunks.json")["chunks"]
+        assert not problems(read_json(studio.folder(id) / "storyboard/storyboard.json"), "storyboard")
+        warned = read_json(studio.folder(id) / "state/stages/research.json")["warnings"]
+        assert "language model alone" in warned[0]
+
+        # One chunk anew: its picture is asked for again, the others are not.
+        before = len(studio.asked("illustrator"))
+        chunk = next(c["id"] for c in story if c["required_components"] != ["text"] and c["camera_note"] == "new picture")
+        studio.desk.regenerate(id, chunk, "Fewer boxes, please.")
+        studio.wait(id)
+        new = studio.asked("illustrator")[before:]
+        going_on = 1
+        for following in story[[c["id"] for c in story].index(chunk) + 1:]:
+            if not following["camera_note"].startswith("goes on"):
+                break
+            going_on += 1
+        assert 1 <= len(new) <= going_on and "Fewer boxes, please." in new[0], len(new)
+        assert studio.attempts(id, "voice") == ["completed"], "nothing before the picture is done again"
+
+        # A change by hand counts, and only what depends on it is done again.
+        board = studio.folder(id) / "storyboard/storyboard.json"
+        changed = read_json(board)
+        changed["screen_title"] = "By hand"
+        write_json(board, changed)
+        count = len(studio.llm.asked)
+        studio.desk.retry(id, "scene_construction")
+        studio.wait(id)
+        assert "By hand" in (studio.folder(id) / "project.json").read_text("utf-8") and len(studio.llm.asked) == count
+
+
+def test_bad_pictures(animator, folder):
+    """A picture that never works is replaced by big words, and the report says so."""
+    answers = copy.deepcopy(ANSWERS)
+    for kind, answer in answers["illustrator"].items():
+        for beat in answer["beats"]:
+            for name, value in beat["params"].items():
+                if isinstance(value, int):
+                    beat["params"][name] = 99
+                elif isinstance(value, str) and name in ("id", "node", "from", "to", "pointer", "target"):
+                    beat["params"][name] = "nowhere"
+    with Studio(animator, folder, answers) as studio:
+        id = studio.desk.submit("Binary search")["id"]
+        studio.wait(id)
+        warned = read_json(studio.folder(id) / "state/stages/visual_planning.json")["warnings"]
+        assert any("most important words" in w for w in warned), warned
+        assert any("could not be used" in p for p in studio.asked("illustrator")), "the engine's words go back to the model"
+
+
+def test_limits(animator, folder):
+    """What cannot be mended ends the job with the reason."""
+    answers = copy.deepcopy(ANSWERS)
+    for review in answers["script reviewer"]:
+        review["checks"]["accuracy"] = {"notes": "It is wrong.", "passed": False}
+    with Studio(animator, folder, answers, until="script_review") as studio:
+        id = studio.desk.submit("Binary search")["id"]
+        studio.wait(id, "failed")
+        assert studio.attempts(id, "script_review") == ["sent_back", "sent_back", "failed"]
+        assert "accuracy" in studio.desk.job(id)["stages"][3]["errors"][0]["message"]
+        for review in studio.llm.answers["script reviewer"]:
+            review["checks"]["accuracy"]["passed"] = True
+        studio.desk.retry(id)  # Begins with a new script.
+        studio.wait(id)
+        assert studio.attempts(id, "script_review")[3:] == ["completed"] and len(studio.attempts(id, "script")) == 4
+
+
+def test_approvals(animator, folder):
+    with Studio(animator, folder, until="visual_planning") as studio:
+        id = studio.desk.submit("Binary search", approvals=["script", "storyboard"])["id"]
+        job = studio.wait(id, "awaiting_approval")
+        assert studio.store.open_question(id) == "script" and job["stages"][3]["activity"] == "waiting_for_approval" and not problems(job, "job")
+        studio.desk.reject(id, "script", "Make the first line funnier.")
+        studio.wait(id, "awaiting_approval")
+        assert "Make the first line funnier." in studio.asked("scriptwriter")[-1]
+        studio.desk.approve(id, "script")
+        studio.wait(id, "awaiting_approval")
+        assert studio.store.open_question(id) == "storyboard"
+        studio.desk.approve(id, "storyboard")
+        studio.wait(id)
+        assert len(studio.attempts(id, "voice")) == 1
+
+
+def test_kill_and_resume(animator, folder, until, moments):
+    """The orchestrator is killed in the middle of stages. Each time it goes on, and finished stages are not repeated."""
+    made = Studio(animator, folder, until=until)
+    id = made.desk.submit("Binary search")["id"]
+    for stage, frames in moments:
+        child = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), animator, "--work", str(folder), until])
+        end = time.monotonic() + 600
+        while True:
+            assert child.poll() is None and time.monotonic() < end, f"{stage} never began"
+            now = next(s for s in made.desk.job(id)["stages"] if s["id"] == stage)
+            if now["status"] == "running" and now.get("progress", {"done": 0})["done"] >= frames:
+                break
+            time.sleep(0.01)
+        child.kill()
+        child.wait()
+        assert made.desk.job(id)["state"] == "running", "nobody could tidy up"
+        time.sleep(0.5)  # The engine notices that nobody listens any more.
+    done = {s["id"]: s.get("completed_at") for s in made.desk.job(id)["stages"] if s["status"] == "completed"}
+    with made as studio:
+        studio.wait(id)
+        after = {s["id"]: s.get("completed_at") for s in studio.desk.job(id)["stages"]}
+        assert all(after[stage] == at for stage, at in done.items()), (done, after)
+        assert all(status == "completed" for status in (s["status"] for s in studio.desk.job(id)["stages"][:len(stages.STAGES)]))
+        assert not list(studio.folder(id).glob("state/out/*")), "nothing half-made is left"
+        for stage in stages.STAGES:
+            assert len(studio.attempts(id, stage.id)) == 1 + [s for s, _ in moments].count(stage.id), stage.id
+    return id
+
+
+def test_video(animator, folder):
+    """The exit check with stand-ins: one topic in, one finished video out, also after two crashes in the middle of drawing."""
+    id = test_kill_and_resume(animator, folder, "packaging", [("preview_render", 200), ("final_render", 700)])
+    job = folder / "jobs" / id
+    report = read_json(job / "reports/production_report.json")
+    assert not problems(report, "production_report") and all(check["passed"] for check in report["checks"]) and 40000 <= report["duration_ms"] <= 60000
+    for output in report["outputs"]:
+        assert file_digest(job / output["path"]) == output["sha256"], output["path"]
+    final = read_json(job / "state/final_render.json")
+    assert final["data"]["frames_reused"] > 0, "what was drawn before the crash is used"
+
+    # Checks that must fail: a video with a black part, and one with a picture that is too small to be this one.
+    from orchestrator.pipeline import qa
+    settings = config.Config(read_json(ROOT / "config.example.json"))
+    dark = job / "state/dark.mp4"
+    subprocess.run([settings.tool("ffmpeg"), "-v", "error", "-y", "-t", "6", "-i", str(job / "previews/preview_001.mp4"), "-vf", "drawbox=c=black:t=fill:enable='between(t,3,3.5)'", str(dark)], check=True)
+    files = {name: read_json(job / path) for name, path in (("project", "project.json"), ("timeline", "timeline/timeline.json"), ("resolved", "timeline/resolved.json"), ("script", "script/script.json"), ("review", "script/script_review.json"), ("storyboard", "storyboard/storyboard.json"))}
+    files["timeline"]["audio"]["dialogue"].pop()
+    still = {"code": "W_LONG_STILL", "severity": "warning", "message": "Nothing moves.", "time_ms": 21000}
+    found = {check["id"]: check for check in qa.inspect(dark, {"audio": {"silent": False, "loudness_lufs": -20.0, "true_peak_db": -3.0}}, [still], ffmpeg=settings.tool("ffmpeg"), ffprobe=settings.tool("ffprobe"), **files)}
+    failed = {id for id, check in found.items() if not check["passed"]}
+    assert failed == {"picture_size", "duration", "no_black_picture", "loudness", "no_frozen_picture", "all_lines_once"}, failed
+    assert found["no_black_picture"]["chunk_id"] == "chunk_01" and "chunk_id" in found["no_frozen_picture"]
+
+
+def main():
+    animator = str(Path(sys.argv[1]).resolve())
+    if "--work" in sys.argv:
+        with Studio(animator, Path(sys.argv[3]), until=sys.argv[4]):
+            time.sleep(3600)
+    has_ffmpeg = bool(shutil.which("ffmpeg")) or any((ROOT / "tools/ffmpeg/bin").glob("ffmpeg*"))
+    assert has_ffmpeg or not os.environ.get("AE_REQUIRE_FFMPEG"), "FFmpeg is missing"
+    tests = {"corrections": test_corrections, "bad pictures": test_bad_pictures, "limits": test_limits, "approvals": test_approvals,
+             "kill and resume": lambda a, f: test_kill_and_resume(a, f, "scene_construction", [("voice", 0), ("visual_planning", 2), ("timeline", 0)]), **({"video": test_video} if has_ffmpeg else {})}
+    only = sys.argv[2:]
+    for name, test in tests.items():
+        if only and name not in only:
+            continue
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temporary:
+            begun = time.monotonic()
+            test(animator, Path(temporary).resolve() / "new folder")
+        print(f"ok    {name}, {time.monotonic() - begun:.0f} s", flush=True)
+
+
+if __name__ == "__main__":
+    main()

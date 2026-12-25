@@ -1,0 +1,109 @@
+"""Writes the dialogue, and changes it when the reviewer or the clock says so."""
+import re
+
+from . import CHANNEL, bullets, many, obj, one_of, text
+from .researcher import as_text
+
+ACTIONS = {"balthazar": ["gesture", "shrug", "think", "point", "check_watch", "react", "jump", "look_at"], "octopus": ["explain", "point", "think", "react", "jump", "wave", "look_at"]}
+LEAST, MOST = 100, 140  # Words. 105 to 130 are asked for; the length of the recording decides.
+EXAMPLE = """BALTHAZAR (exhausted, checking his watch): My computer just died. Again.
+OCTOPUS (purple, smug): You killed it. With one word.
+BALTHAZAR (confused, both hands up): New? I only asked for an int!
+OCTOPUS (purple, explaining): New takes a box of memory from the heap.
+OCTOPUS (purple, pointing): And your pointer is the only map to it.
+BALTHAZAR (smug): Fine. So I put it in a loop.
+OCTOPUS (red, shocked): You did what?
+OCTOPUS (red, explaining): Next time round, the pointer gets a new box. The old one is lost.
+...
+BALTHAZAR (excited): A pointer that does my chores? Sold.
+OCTOPUS (green, satisfied): One new, one delete. Now go to bed."""
+
+
+def count_words(lines):
+    return sum(len(line["text"].split()) for line in lines)
+
+
+def clean(line):
+    """What the voice cannot say goes, and spaces around dashes do not make words."""
+    line = re.sub(r"[*_`#\[\]{}<>|~]|\([^)]*\)", "", line).replace("\u2019", "'").replace("\u2018", "'").replace("\u201c", '"').replace("\u201d", '"')
+    line = re.sub(r"\s*(?:\u2014|\u2013| - )\s*", ", ", line).replace("\u2026", "...")
+    return " ".join(word for word in line.split() if re.search(r"[A-Za-z0-9]", word))
+
+
+def script(ask, brief, sheet, cast, revision, previous=None, changes=()):
+    """`cast` has the expressions and moods of each character from the manifest. `changes` are what must be better than in `previous`."""
+    def line(speaker):
+        fields = {"speaker": {"const": speaker}, "annotation": text(60), "expression": one_of(cast[speaker]["expressions"])}
+        if cast[speaker]["moods"]:
+            fields["mood"] = one_of(cast[speaker]["moods"])
+        return obj(**fields, actions=many(one_of(a for a in ACTIONS[speaker] if a in cast[speaker]["actions"]), 0, 1), text=text(110, 3))
+
+    prompt = f"""{CHANNEL}
+
+Write the dialogue of a 50-second video.
+
+Topic: {brief['topic']}
+Audience: {brief['audience']}
+{"Wishes:" + chr(10) + bullets(brief['details']) if brief['details'] else ""}
+The facts. Use only these, and say nothing technical that is not here:
+{as_text(sheet)}
+
+This is the tone, from another video:
+{EXAMPLE}
+
+Rules:
+- 15 to 18 lines, 105 to 130 spoken words in all. Most lines have 4 to 10 words, none more than 14.
+- The first line is a shocking or funny problem that Balthazar has right now. No greeting, no introduction, no title.
+- Balthazar speaks at least 5 lines, spread over the whole video. He asks, misunderstands and jokes. Octavius explains.
+- Explain one idea with one concrete example, step by step, in a way that can be drawn. Present tense. Short sentences.
+- Say what goes wrong, why, and how to do it right.
+- Dry humour. One running joke, which comes back in the last lines.
+- The last line is by the octopus: a complete sentence that a viewer remembers, with the main idea in it.
+- Write everything as it is spoken: "O of one", not "O(1)". No symbols, no code, no stage directions in the text.
+- annotation: the feeling and the movement in a few words, for example "rushed, confused, pacing".
+- mood of the octopus: red for warning or anger, yellow for excitement, purple for explaining, green for calm and approval."""
+    if previous:
+        prompt += f"""
+
+You wrote this version:
+{as_script(previous)}
+
+It has {previous['word_count']} words. It must change:
+{bullets(changes)}
+Keep what is good, and write the whole dialogue again with these changes."""
+    schema = obj(title=text(60), lines=many({"anyOf": [line("balthazar"), line("octopus")]}, 12, 20))
+    answer = ask("scriptwriter", prompt, schema, f"You write short, funny and exact dialogue. {'You improve your own drafts.' if previous else ''}".strip())
+    lines = []
+    for number, each in enumerate((each for each in answer["lines"] if clean(each["text"])), 1):
+        lines.append({"id": f"line_{number:02}", **each, "text": clean(each["text"])})
+    return {"schema_version": "1.0", "kind": "script", "revision": revision, "title": clean(answer["title"]) or brief["topic"], "central_idea": sheet["central_idea"], "word_count": count_words(lines), "lines": lines}
+
+
+def as_script(document):
+    return "\n".join(f"{line['id']} {line['speaker'].upper()} ({line['annotation']}): {line['text']}" for line in document["lines"])
+
+
+def faults(document):
+    """What code can see. The writer has to mend these before anybody reviews the script."""
+    out, lines, words = [], document["lines"], document["word_count"]
+    if words < LEAST:
+        out.append(f"It has only {words} words. Write 105 to 130: add {115 - words} words by adding lines to the explanation.")
+    if words > MOST:
+        out.append(f"It has {words} words. Write 105 to 130: take out {words - 118} words by leaving out lines.")
+    for line in lines:
+        if len(line["text"].split()) > 18:
+            out.append(f"{line['id']} has {len(line['text'].split())} words. Split it or shorten it to at most 12.")
+    speakers = [line["speaker"] for line in lines]
+    if speakers.count("balthazar") < 3:
+        out.append("Balthazar speaks too little. Give him at least 5 lines.")
+    if speakers.count("octopus") < 4:
+        out.append("The octopus explains too little.")
+    seen = set()
+    for line in lines:
+        key = re.sub(r"\W", "", line["text"].lower())
+        if key in seen:
+            out.append(f"{line['id']} says the same as an earlier line. Every line must be new.")
+        seen.add(key)
+    if not re.search(r"[.!?]\"?$", lines[-1]["text"]):
+        out.append("The last line is not a complete sentence.")
+    return out
