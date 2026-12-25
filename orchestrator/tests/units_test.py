@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path[0] = str(ROOT)
 try:
-    import fastapi, httpx, jsonschema, keyring, numpy, psutil
+    import fastapi, httpx, jsonschema, keyring, numpy, PIL, psutil
 except ImportError as error:
     assert not os.environ.get("AE_REQUIRE_MCP"), error
     print(f"skipped: {error}")
@@ -16,11 +16,12 @@ except ImportError as error:
 
 from orchestrator import config, control
 from orchestrator.agents import illustrator, obj, researcher, reviewer, text, writer
-from orchestrator.api import server
-from orchestrator.documents import digest, problems, read_json, slug, write_json
+from orchestrator.api import server, studio
+from orchestrator.assets import Library
+from orchestrator.documents import digest, file_digest, problems, read_json, slug, write_json
 from orchestrator.pipeline import pace
 from orchestrator.pipeline.runner import Record
-from orchestrator.providers import ProviderError, llm, research, tts
+from orchestrator.providers import ProviderError, images, llm, research, tts
 
 ANSWERS = read_json(ROOT / "orchestrator/tests/answers.json")
 
@@ -208,7 +209,7 @@ def test_web_interface(folder):
     assert web.get("/api/v1/jobs", headers={"Host": "evil.example:8090"}).status_code == 403
     assert web.get("/api/v1/jobs", headers={"Origin": "http://evil.example"}).status_code == 403
     assert web.get("/api/v1/jobs", headers={"Origin": "null"}).status_code == 403
-    assert web.get("/api/v1/jobs", headers={"Origin": "http://127.0.0.1:8080"}).status_code == 200
+    assert web.get("/api/v1/jobs", headers={"Origin": "http://127.0.0.1:8791"}).status_code == 200
     assert web.post("/api/v1/jobs", json={"topic": "x", "command": "calc"}, headers=key).status_code == 422
     assert web.patch("/api/v1/config", json={"paths": {"engine": "calc.exe"}}, headers=key).status_code == 409
     assert web.patch("/api/v1/config", json={"llm": {"timeout_s": "soon"}}, headers=key).status_code == 409 and not (folder / "config.json").exists()
@@ -233,6 +234,115 @@ def test_web_interface(folder):
     worker.runner.stopping.set()  # Ends the live events, so that the test client gets them all.
     live = web.get("/api/v1/events", headers={"Last-Event-ID": "0"})
     assert live.headers["content-type"].startswith("text/event-stream")
+    worker.stop(), desk.store.close()
+
+
+def picture(size=(200, 120), colour=(200, 40, 40, 255), mode="RGBA", clear=True, **more):
+    from PIL import Image, ImageDraw
+    made = Image.new("RGBA", size, (0, 0, 0, 0) if clear else (20, 30, 40, 255))
+    ImageDraw.Draw(made).ellipse([size[0] // 5, size[1] // 4, size[0] // 2, size[1] - 10], fill=colour)
+    out = io.BytesIO()
+    made.convert(mode).save(out, "PNG", **more)
+    return out.getvalue()
+
+
+def test_asset_inbox(folder):
+    from PIL import Image
+    made = settings(folder)
+    made.document["paths"]["assets"] = str(folder / "assets")
+    desk = control.Desk(made)
+    library = Library(made, desk.store)
+    assert library.waiting() == []
+    cup = library.add("../../Coffee Cup.PNG", picture())
+    assert cup["name"] == "Coffee_Cup.png" and not cup["problems"] and cup["has_alpha"] and cup["suggestion"] == {"type": "sprite", "asset_id": "prop.coffee_cup", "scale": 0.5}
+    refuses(control.Refused, lambda: library.add("run.exe", b"MZ"))
+    refuses(control.Refused, lambda: library.add("empty.png", b""))
+    for name, type in (("sfx.cup", "sprite"), ("prop.Cup", "sprite"), ("prop../x", "sprite"), ("sfx.cup", "audio_sfx"), ("prop.cup", "rig")):
+        refuses(control.Refused, lambda: library.approve(cup["id"], name, type))
+    entry = library.approve(cup["id"], "prop.coffee_cup", "sprite", license="My own")
+    assert entry["version"] == 1 and entry["anchor"] == [100, 60] and entry["path"] == "props/coffee_cup.png" and library.waiting() == []
+    assert not problems(library.manifest(), "asset_manifest") and file_digest(library.file("prop.coffee_cup", 1)) == entry["sha256"]
+
+    # The same file is refused, one that looks the same is noticed, and an approved version stays as it is.
+    twin = library.add("again.png", picture())
+    assert "exactly this file" in twin["problems"][0] and (library.inbox / "again.png.report.json").exists()
+    refuses(control.Refused, lambda: library.approve(twin["id"], "prop.other", "sprite"), "exactly this file")
+    library.reject(twin["id"], "Twice.")
+    assert (library.inbox / "rejected/again.png").exists() and not (library.inbox / "again.png.report.json").exists()
+    larger = library.add("cup2.png", picture((400, 240)))
+    assert "looks almost like prop.coffee_cup" in larger["warnings"][0]
+    second = library.approve(larger["id"], "prop.coffee_cup", "sprite")
+    assert (second["version"], second["path"]) == (2, "props/coffee_cup.v2.png") and file_digest(library.file("prop.coffee_cup", 1)) == entry["sha256"]
+    refuses(control.Missing, lambda: library.file("prop.coffee_cup", 3))
+
+    # What is damaged or misnamed says so. Other kinds of PNG are made into the engine's kind.
+    assert "damaged" in library.add("broken.png", picture()[:200])["problems"][0]
+    assert library.add("text.png", b"hello")["problems"]
+    solid = library.add("wall.png", picture((1920, 1080), clear=False, mode="P"))
+    assert solid["suggestion"]["type"] == "background" and "no transparent parts" in solid["warnings"][0]
+    wall = library.approve(solid["id"], "environment.wall", "background")
+    with Image.open(library.file("environment.wall", 1)) as kept:
+        assert kept.mode == "RGB" and not wall["has_alpha"]
+    sheet = library.add("effect_spark.png", picture((400, 100), (9, 200, 9, 255)))
+    assert sheet["suggestion"]["asset_id"] == "effect.spark"
+    refuses(control.Refused, lambda: library.approve(sheet["id"], "effect.spark", "sprite_sheet"), "columns")
+    refuses(control.Refused, lambda: library.approve(sheet["id"], "effect.spark", "sprite_sheet", frames={"columns": 3, "rows": 1, "count": 3, "fps": 8}), "evenly")
+    spark = library.approve(sheet["id"], "effect.spark", "sprite_sheet", frames={"columns": 4, "rows": 1, "count": 4, "fps": 8})
+    assert spark["pivot"] == [50, 50]
+    if made.tool("ffprobe"):
+        tone = library.add("ding.wav", (ROOT / "assets/audio/ding.wav").read_bytes())
+        assert library.approve(tone["id"], tone["suggestion"]["asset_id"], "audio_sfx")["duration_ms"] > 100
+        assert library.add("fake.ogg", (ROOT / "assets/audio/ding.wav").read_bytes())["problems"]
+    assert [row["decision"] for row in desk.store.rows("SELECT decision FROM asset_reviews ORDER BY number")][:3] == ["approved", "rejected", "approved"]
+    desk.store.close()
+
+
+def test_image_model(folder):
+    refuses(ProviderError, lambda: images.make({"provider": "none"}).generate("x", "1024x1024"), "No image model")
+    refuses(ProviderError, lambda: images.make({"provider": "openai_compatible", "model": "m"}), "endpoint")
+    asked, answers = [], [httpx.Response(200, json={"data": [{"b64_json": base64.b64encode(b"PNG").decode()}]}), httpx.Response(200, json={"data": [{"url": "http://elsewhere"}]}), httpx.Response(400, text="No.")]
+
+    def service(request):
+        asked.append((request.url.path, request.headers.get("authorization"), json.loads(request.content)))
+        return answers.pop(0)
+
+    model = images.OpenAiCompatible("https://pictures.example/v1/", "gpt-image-x", "secret", httpx.MockTransport(service))
+    assert model.generate("A cup", "1024x1024", True) == b"PNG"
+    path, key, body = asked[0]
+    assert path == "/v1/images/generations" and key == "Bearer secret" and body["background"] == "transparent" and "response_format" not in body
+    model.name = "local"
+    refuses(ProviderError, lambda: model.generate("A cup", "1024x1024"), "no picture")
+    assert asked[1][2]["response_format"] == "b64_json"
+    refuses(ProviderError, lambda: model.generate("A cup", "1024x1024"), "No.")
+
+
+def test_studio_routes(folder):
+    from starlette.testclient import TestClient
+    made = settings(folder)
+    made.document["paths"]["assets"] = str(folder / "assets")
+    desk = control.Desk(made)
+    worker = control.Worker(made, desk.store, llm=llm.FakeLlm(ANSWERS))
+    web = TestClient(server.make_app(desk, worker, folder / "config.json"), base_url="http://127.0.0.1:8090")
+    key = {"Authorization": f"Bearer {server.token(made)}"}
+    assert web.post("/api/v1/assets/inbox?name=cup.png", content=picture()).status_code == 401
+    added = web.post("/api/v1/assets/inbox?name=cup.png", content=picture(), headers=key)
+    assert added.status_code == 201 and not problems(added.json(), "result"), added.text
+    assert web.post("/api/v1/assets/inbox?name=big.png", content=b"x" * 30_000_001, headers=key).status_code == 409
+    waiting = web.get("/api/v1/assets/inbox").json()["data"]
+    id = waiting["files"][0]["id"]
+    shown = web.get(f"/api/v1/assets/inbox/{id}/file")
+    assert shown.content == picture() and shown.headers["x-content-type-options"] == "nosniff" and waiting["image_model"] is False
+    assert web.post("/api/v1/assets/generate", json={"prompt": "A cup", "name": "cup"}, headers=key).status_code == 409
+    assert web.post(f"/api/v1/assets/inbox/{id}/approve", json={"asset_id": "prop.cup", "type": "sprite"}, headers=key).json()["data"]["version"] == 1
+    assert web.get("/api/v1/assets/library/prop.cup/1").content == picture() and web.get("/api/v1/assets/library/prop.cup/2").status_code == 404
+    assert web.post(f"/api/v1/assets/inbox/{id}/reject", json={}, headers=key).status_code == 404
+    opened, studio.show_folder = [], lambda path: opened.append(path)
+    job = desk.submit("Stacks")["id"]
+    assert web.post(f"/api/v1/jobs/{job}/open", headers=key).status_code == 409
+    (made.jobs / job).mkdir(parents=True)
+    assert web.post(f"/api/v1/jobs/{job}/open", headers=key).status_code == 200 and opened == [made.jobs / job]
+    assert web.post("/api/v1/jobs/..%2f..%2f/open", headers=key).status_code == 404
+    assert {check["name"] for check in web.get("/api/v1/doctor").json()["data"]["checks"]} >= {"engine"}
     worker.stop(), desk.store.close()
 
 

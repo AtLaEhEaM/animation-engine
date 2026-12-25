@@ -233,6 +233,20 @@
       "properties": {
         "provider": {
           "type": "string",
+          "enum": [
+            "none",
+            "openai_compatible"
+          ],
+          "default": "none",
+          "description": "Who draws new artwork for the asset inbox. openai_compatible is any service with OpenAI's route /images/generations."
+        },
+        "endpoint": {
+          "type": "string",
+          "minLength": 1,
+          "description": "For example https://api.openai.com/v1. Prompts are sent there."
+        },
+        "model": {
+          "type": "string",
           "minLength": 1
         },
         "secret_ref": {

@@ -18,3 +18,4 @@ __pycache__/
 /tests/dashboard/bin/
 /tests/dashboard/obj/
 /dashboard/app/
+/assets/inbox/
