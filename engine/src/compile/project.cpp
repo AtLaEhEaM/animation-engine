@@ -12,6 +12,7 @@
 #include "compile/svg_path.h"
 #include "compile/tracks.h"
 #include "core/hash.h"
+#include "rig/outfit.h"
 
 namespace ae {
 namespace {
@@ -60,6 +61,7 @@ public:
         out.speech = std::move(speech_);
         out.events = std::move(events_);
         out.components = std::move(components_);
+        out.rigs = std::move(rigs_);
     }
 
 private:
@@ -133,6 +135,9 @@ private:
             else if (!objects_.emplace(id, i).second)
                 add(in_project(at, "E_ID_DUPLICATE", "Another object is already called \"" + id + "\"."));
         }
+        // Other objects may hang on what a character wears.
+        for (std::size_t i = 0; i < objects.size(); ++i)
+            if (objects[i]["type"] == "character") put_on_look(objects[i], "/objects/" + std::to_string(i) + "/look");
         for (std::size_t i = 0; i < objects.size(); ++i) check_object(objects[i], "/objects/" + std::to_string(i));
         for (std::size_t i = 0; i < objects.size(); ++i) check_parent_chain(i);
     }
@@ -179,6 +184,22 @@ private:
         std::vector<std::string> out;
         for (const auto& [name, unused] : object.items()) out.push_back(name);
         return out;
+    }
+
+    void put_on_look(const Json& object, const std::string& at) {
+        const auto name = object["character"].get<std::string>();
+        const auto standard = library_.rigs().find(name);
+        if (standard == library_.rigs().end()) return;  // Reported by check_character.
+        std::shared_ptr<const Rig> rig = standard->second;
+        if (object.contains("look")) {
+            bool known = true;
+            check_look(library_.wardrobes().at(name), object["look"], [&](const LookProblem& problem) {
+                known = false;
+                add_unknown(in_project(at + problem.pointer, "E_REF_UNKNOWN", problem.message), problem.wanted, problem.known);
+            });
+            if (known) rig = library_.dressed(name, object["look"], diagnostics_);
+        }
+        if (rig) rigs_.emplace(object["id"].get<std::string>(), std::move(rig));
     }
 
     void check_character(const Json& object, const std::string& at) {
@@ -355,12 +376,10 @@ private:
         }
     }
 
-    // The rig of a character object, or null for anything else.
+    // The rig of a character object, or of the object of a reference to a part. Null for anything else.
     const Rig* rig_of(const std::string& name) const {
-        const Json* object = object_of(name);
-        if (!object || (*object)["type"] != "character") return nullptr;
-        const auto rig = library_.rigs().find((*object)["character"].get<std::string>());
-        return rig == library_.rigs().end() ? nullptr : rig->second.get();
+        const auto rig = rigs_.find(split_ref(name).first);
+        return rig == rigs_.end() ? nullptr : rig->second.get();
     }
 
     // The parts of a component depend on its actions, so they are looked up when those are known.
@@ -1338,6 +1357,7 @@ private:
     std::set<std::string> broken_components_;  // Those with a problem already reported.
     std::vector<PlaceToCheck> places_to_check_;
     std::map<std::string, std::shared_ptr<const PlacedComponent>> components_;
+    std::map<std::string, std::shared_ptr<const Rig>> rigs_;  // By object.
 };
 
 }  // namespace
@@ -1390,7 +1410,7 @@ std::optional<ProjectFiles> load_project(const fs::path& folder, const Library& 
 }
 
 std::optional<ValidProject> check_meaning(ProjectFiles files, const Library& library, Diagnostics& diagnostics) {
-    ValidProject out{std::move(files), {}, {}, {}, {}, {}, {}, {}};
+    ValidProject out{std::move(files), {}, {}, {}, {}, {}, {}, {}, {}};
     MeaningChecker(out.files, library, diagnostics).run(out);
     if (!diagnostics.ok()) return std::nullopt;
     return out;

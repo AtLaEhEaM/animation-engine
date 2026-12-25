@@ -236,7 +236,7 @@ private:
             node.content = std::move(text);
         }
         if (type == "sprite") node.content = sprite_data(object, *use_image(object["asset"].get<std::string>()));
-        if (type == "character") node.content = character_data(object, library_.rigs().at(object["character"].get<std::string>()));
+        if (type == "character") node.content = character_data(object, valid_.rigs.at(node.id));
         if (type == "component") {
             if (const auto component = valid_.components.find(node.id); component != valid_.components.end()) {
                 node.content = ComponentData{component->second};

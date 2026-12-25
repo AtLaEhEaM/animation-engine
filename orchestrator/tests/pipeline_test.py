@@ -173,7 +173,7 @@ def test_kill_and_resume(animator, folder, until, moments):
     made = Studio(animator, folder, until=until)
     id = made.desk.submit("Binary search")["id"]
     for stage, frames in moments:
-        child = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), animator, "--work", str(folder), until])
+        child = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), animator, "--work", str(folder), until, stage])
         end = time.monotonic() + 600
         while True:
             assert child.poll() is None and time.monotonic() < end, f"{stage} never began"
@@ -224,9 +224,12 @@ def test_video(animator, folder):
 
 def main():
     animator = str(Path(sys.argv[1]).resolve())
-    if "--work" in sys.argv:
+    if "--work" in sys.argv:  # The process that gets killed. It lingers at the end of the stage, before the result is kept.
+        stage = next(s for s in EVERY_STAGE if s.id == sys.argv[5])
+        run = stage.run
+        stage.run = lambda ctx: (run(ctx), time.sleep(5))
         with Studio(animator, Path(sys.argv[3]), until=sys.argv[4]):
-            time.sleep(3600)
+            time.sleep(600)
     has_ffmpeg = bool(shutil.which("ffmpeg")) or any((ROOT / "tools/ffmpeg/bin").glob("ffmpeg*"))
     assert has_ffmpeg or not os.environ.get("AE_REQUIRE_FFMPEG"), "FFmpeg is missing"
     tests = {"corrections": test_corrections, "bad pictures": test_bad_pictures, "limits": test_limits, "approvals": test_approvals,

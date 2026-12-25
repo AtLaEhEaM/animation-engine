@@ -1,0 +1,111 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://animation-engine.local/schemas/v1/wardrobe.schema.json",
+  "title": "Wardrobe",
+  "description": "Everything one character can wear or hold, by slot.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "id",
+    "title",
+    "slots",
+    "default"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/definitions/schema_version"
+    },
+    "kind": {
+      "const": "wardrobe"
+    },
+    "id": {
+      "$ref": "common.schema.json#/definitions/object_id"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "default": {
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/definitions/look"
+        }
+      ],
+      "description": "The look of a character object without \"look\"."
+    },
+    "slots": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "items"
+        ],
+        "properties": {
+          "id": {
+            "allOf": [
+              {
+                "$ref": "common.schema.json#/definitions/object_id"
+              }
+            ],
+            "description": "The slot \"arms\" holds one item in each tentacle. Every other slot holds one item."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/definitions/item"
+            }
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/definitions/object_id"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "parts": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "rig.schema.json#/definitions/part"
+          },
+          "description": "Added to the rig. Parents are parts of the rig or earlier parts of the item. In the slot \"arms\" a part without a parent hangs at the tip of the tentacle."
+        },
+        "changes": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "common.schema.json#/definitions/object_id"
+          },
+          "description": "Changes to parts of the rig, by part ID, as a JSON merge patch (RFC 7386). null takes the part away."
+        },
+        "face": {
+          "type": "object",
+          "description": "Changes to the rig's face, as a JSON merge patch."
+        }
+      }
+    }
+  }
+}

@@ -3,11 +3,11 @@
   "kind": "rig",
   "id": "balthazar",
   "title": "Balthazar",
-  "version": 2,
+  "version": 3,
   "height": 620,
   "ink": {"color": "#17131C", "outline": 5, "hatch": {"color": "#17131CA0", "spacing": 7, "width": 1.7}},
   "parts": [
-    {"id": "pelvis", "position": [0, -279], "pivot": [52, 22], "z": 3, "placeholder": {"shape": "capsule", "size": [104, 52], "color": "#6A6F86"}},
+    {"id": "pelvis", "position": [0, -279], "pivot": [52, 22], "z": 3, "placeholder": {"shape": "capsule", "size": [104, 52], "color": "#F3EDE0"}},
     {
       "id": "stool",
       "position": [-12, 0],
@@ -27,7 +27,7 @@
       "position": [22, 8],
       "pivot": [29, 26],
       "z": 1,
-      "placeholder": {"shape": "capsule", "size": [58, 164], "color": "#53576C"},
+      "placeholder": {"shape": "capsule", "size": [58, 164], "color": "#DBAA84"},
       "shade": [13, 4]
     },
     {
@@ -36,7 +36,7 @@
       "position": [0, 126],
       "pivot": [26, 24],
       "z": 1,
-      "placeholder": {"shape": "capsule", "size": [52, 154], "color": "#53576C"},
+      "placeholder": {"shape": "capsule", "size": [52, 154], "color": "#DBAA84"},
       "shade": [11, 4],
       "continues": true
     },
@@ -64,7 +64,7 @@
       "position": [-22, 8],
       "pivot": [29, 26],
       "z": 4,
-      "placeholder": {"shape": "capsule", "size": [58, 164], "color": "#6A6F86"},
+      "placeholder": {"shape": "capsule", "size": [58, 164], "color": "#F0C09A"},
       "shade": [13, 4]
     },
     {
@@ -73,7 +73,7 @@
       "position": [0, 126],
       "pivot": [26, 24],
       "z": 4,
-      "placeholder": {"shape": "capsule", "size": [52, 154], "color": "#6A6F86"},
+      "placeholder": {"shape": "capsule", "size": [52, 154], "color": "#F0C09A"},
       "shade": [11, 4],
       "continues": true
     },
@@ -101,71 +101,8 @@
       "position": [0, 0],
       "pivot": [78.0, 202.0],
       "z": 10,
-      "placeholder": {"shape": "path", "size": [158.0, 244.0], "color": "#D9A32F", "path": "M 20 24 Q 82 0 140 24 Q 158 62 156 114 L 158 228 Q 78 244 0 228 L 2 114 Q 0 62 20 24 Z"},
+      "placeholder": {"shape": "path", "size": [158.0, 244.0], "color": "#FBF7EA", "path": "M 20 24 Q 82 0 140 24 Q 158 62 156 114 L 158 228 Q 78 244 0 228 L 2 114 Q 0 62 20 24 Z"},
       "shade": [17, 7]
-    },
-    {
-      "id": "shirt",
-      "parent": "torso",
-      "position": [0, 0],
-      "pivot": [30.0, 187.0],
-      "z": 11,
-      "placeholder": {"shape": "path", "size": [74.0, 95.0], "color": "#FBF7EA", "path": "M 0 0 L 36 95 L 74 0 Q 36 19 0 0 Z"},
-      "outline": 4
-    },
-    {
-      "id": "seam",
-      "parent": "torso",
-      "position": [0, 0],
-      "pivot": [-4.0, 92.0],
-      "z": 11,
-      "placeholder": {"shape": "path", "size": [5.0, 126.0], "color": "#17131C", "path": "M 0 0 L 4 0 L 5 126 L 1 126 Z"},
-      "outline": 0
-    },
-    {
-      "id": "button_1",
-      "parent": "torso",
-      "position": [19, -66],
-      "pivot": [7, 7],
-      "z": 11,
-      "placeholder": {"shape": "ellipse", "size": [14, 14], "color": "#7A5230"},
-      "outline": 3
-    },
-    {
-      "id": "button_2",
-      "parent": "torso",
-      "position": [19, -32],
-      "pivot": [7, 7],
-      "z": 11,
-      "placeholder": {"shape": "ellipse", "size": [14, 14], "color": "#7A5230"},
-      "outline": 3
-    },
-    {
-      "id": "button_3",
-      "parent": "torso",
-      "position": [19, 2],
-      "pivot": [7, 7],
-      "z": 11,
-      "placeholder": {"shape": "ellipse", "size": [14, 14], "color": "#7A5230"},
-      "outline": 3
-    },
-    {
-      "id": "pocket",
-      "parent": "torso",
-      "position": [-44, -34],
-      "pivot": [21.0, 21.0],
-      "z": 12,
-      "placeholder": {"shape": "path", "size": [42.0, 42.0], "color": "#B98724", "path": "M 0 0 L 42 0 L 42 42 L 0 42 Z"},
-      "outline": 4
-    },
-    {
-      "id": "pocket_card",
-      "parent": "torso",
-      "position": [-46, -62],
-      "pivot": [9.0, 14.0],
-      "z": 11,
-      "placeholder": {"shape": "path", "size": [18.0, 34.0], "color": "#8FC8F5", "path": "M 0 0 L 18 0 L 18 34 L 0 34 Z"},
-      "outline": 3.5
     },
     {"id": "neck", "parent": "torso", "position": [6, -168], "pivot": [21, 22], "z": 12, "placeholder": {"shape": "capsule", "size": [42, 48], "color": "#D3A17C"}},
     {
@@ -174,7 +111,7 @@
       "position": [58, -146],
       "pivot": [25, 25],
       "z": 19,
-      "placeholder": {"shape": "capsule", "size": [50, 132], "color": "#B98724"},
+      "placeholder": {"shape": "capsule", "size": [50, 132], "color": "#DBAA84"},
       "shade": [11, 4]
     },
     {
@@ -183,7 +120,7 @@
       "position": [0, 96],
       "pivot": [23, 23],
       "z": 20,
-      "placeholder": {"shape": "capsule", "size": [46, 112], "color": "#B98724"},
+      "placeholder": {"shape": "capsule", "size": [46, 112], "color": "#DBAA84"},
       "shade": [10, 4],
       "continues": true
     },
@@ -367,40 +304,12 @@
       "outline": 0
     },
     {
-      "id": "pencil",
-      "parent": "head",
-      "position": [-78.4, -100.8],
-      "pivot": [55.1, 20.5],
-      "z": 42,
-      "placeholder": {"shape": "path", "size": [95.1, 46.5], "color": "#F2B632", "path": "M 0 32.9 L 90.2 0 L 95.1 13.5 L 5 46.5 Z"},
-      "outline": 4,
-      "follow": 6
-    },
-    {
-      "id": "pencil_tip",
-      "parent": "pencil",
-      "position": [0, 0],
-      "pivot": [-35.1, 21.4],
-      "z": 42,
-      "placeholder": {"shape": "path", "size": [23.5, 14.4], "color": "#F0D9B0", "path": "M 0 0.9 L 23.5 0 L 4.9 14.4 Z"},
-      "outline": 4
-    },
-    {
-      "id": "pencil_rubber",
-      "parent": "pencil",
-      "position": [0, 0],
-      "pivot": [68.6, -12.4],
-      "z": 42,
-      "placeholder": {"shape": "path", "size": [18.5, 18.5], "color": "#E77A8E", "path": "M 0 5 L 13.5 0 L 18.5 13.6 L 4.9 18.5 Z"},
-      "outline": 4
-    },
-    {
       "id": "upper_arm_right",
       "parent": "torso",
       "position": [-50, -146],
       "pivot": [25, 25],
       "z": 50,
-      "placeholder": {"shape": "capsule", "size": [50, 132], "color": "#D9A32F"},
+      "placeholder": {"shape": "capsule", "size": [50, 132], "color": "#F0C09A"},
       "shade": [11, 4]
     },
     {
@@ -409,7 +318,7 @@
       "position": [0, 96],
       "pivot": [23, 23],
       "z": 51,
-      "placeholder": {"shape": "capsule", "size": [46, 112], "color": "#D9A32F"},
+      "placeholder": {"shape": "capsule", "size": [46, 112], "color": "#F0C09A"},
       "shade": [10, 4],
       "continues": true
     },
@@ -442,44 +351,59 @@
       "outline": 4.5
     },
     {
-      "id": "mug_handle",
-      "parent": "hand_right",
-      "position": [0, 16],
-      "pivot": [26.0, 19.0],
-      "z": 52,
-      "placeholder": {
-        "shape": "path",
-        "size": [52.0, 54.0],
-        "color": "#F7EFDC",
-        "path": "M 0 27 C 0 12.1 11.6 0 26 0 C 40.4 0 52 12.1 52 27 C 52 41.9 40.4 54 26 54 C 11.6 54 0 41.9 0 27 Z M 12 27 C 12 35.3 18.3 42 26 42 C 33.7 42 40 35.3 40 27 C 40 18.7 33.7 12 26 12 C 18.3 12 12 18.7 12 27 Z"
-      },
-      "while_free": "arm_right",
+      "id": "neckline",
+      "parent": "torso",
+      "position": [0, 0],
+      "pivot": [26.0, 186.0],
+      "z": 11,
+      "placeholder": {"shape": "path", "size": [68.0, 60.0], "color": "#F0C09A", "path": "M 0 0 L 4 16 Q 34 60 64 16 L 68 0 Q 32 18 0 0 Z"},
       "outline": 4
     },
     {
-      "id": "mug",
-      "parent": "mug_handle",
-      "position": [-54, 9],
-      "pivot": [36.0, 44.0],
-      "z": 52,
-      "placeholder": {"shape": "path", "size": [68.0, 86.0], "color": "#F7EFDC", "path": "M 0 6 Q 0 0 6 0 L 62 0 Q 68 0 68 6 L 68 78 Q 68 86 60 86 L 8 86 Q 0 86 0 78 Z"},
-      "shade": [9, 7],
-      "while_free": "arm_right"
+      "id": "boxer_left",
+      "parent": "thigh_left",
+      "position": [0, 0],
+      "pivot": [35.0, 30.0],
+      "z": 1,
+      "placeholder": {"shape": "path", "size": [70.0, 114.0], "color": "#D9D2C2", "path": "M 5 16 Q 35 0 65 16 L 70 106 Q 35 114 0 106 Z"},
+      "shade": [9, 4]
     },
     {
-      "id": "mug_text",
-      "parent": "mug",
-      "position": [-5, 2],
-      "pivot": [26.0, 12.0],
-      "z": 52,
+      "id": "hearts_left",
+      "parent": "thigh_left",
+      "position": [0, 0],
+      "pivot": [29.0, -34.0],
+      "z": 1,
       "placeholder": {
         "shape": "path",
-        "size": [52.0, 26.0],
-        "color": "#17131C",
-        "path": "M 0 0 L 4.5 0 L 4.5 13 L 11 13 L 11 0 L 15.5 0 L 15.5 26 L 11 26 L 11 18 L 0 18 Z M 20 0 L 32 0 L 32 26 L 20 26 Z M 24.4 4.6 L 24.4 21.4 L 27.6 21.4 L 27.6 4.6 Z M 36.5 0 L 41 0 L 41 13 L 47.5 13 L 47.5 0 L 52 0 L 52 26 L 47.5 26 L 47.5 18 L 36.5 18 Z"
+        "size": [60.0, 34.0],
+        "color": "#D9574B",
+        "path": "M 13 20 C 0 10 7 4 13 11 C 19 4 26 10 13 20 Z M 35 34 C 22 24 29 18 35 25 C 41 18 48 24 35 34 Z M 47 16 C 34 6 41 0 47 7 C 53 0 60 6 47 16 Z"
       },
-      "outline": 0,
-      "while_free": "arm_right"
+      "outline": 0
+    },
+    {
+      "id": "boxer_right",
+      "parent": "thigh_right",
+      "position": [0, 0],
+      "pivot": [35.0, 30.0],
+      "z": 4,
+      "placeholder": {"shape": "path", "size": [70.0, 114.0], "color": "#F3EDE0", "path": "M 5 16 Q 35 0 65 16 L 70 106 Q 35 114 0 106 Z"},
+      "shade": [9, 4]
+    },
+    {
+      "id": "hearts_right",
+      "parent": "thigh_right",
+      "position": [0, 0],
+      "pivot": [29.0, -34.0],
+      "z": 4,
+      "placeholder": {
+        "shape": "path",
+        "size": [60.0, 34.0],
+        "color": "#D9574B",
+        "path": "M 13 20 C 0 10 7 4 13 11 C 19 4 26 10 13 20 Z M 35 34 C 22 24 29 18 35 25 C 41 18 48 24 35 34 Z M 47 16 C 34 6 41 0 47 7 C 53 0 60 6 47 16 Z"
+      },
+      "outline": 0
     }
   ],
   "anchors": [

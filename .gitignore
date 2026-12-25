@@ -10,5 +10,11 @@ __pycache__/
 /examples/*/audio/mix.wav
 /tools/ffmpeg/
 /tools/kokoro/
-/config.json
 /notes/
+/settings/
+/config.json
+/dashboard/bin/
+/dashboard/obj/
+/tests/dashboard/bin/
+/tests/dashboard/obj/
+/dashboard/app/

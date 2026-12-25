@@ -843,6 +843,14 @@
           ],
           "description": "Character ID from the capability manifest."
         },
+        "look": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/look"
+            }
+          ],
+          "description": "Clothes, accessories and held items, from the character's wardrobe. Without it the character wears its default look; {} wears nothing extra."
+        },
         "facing": {
           "type": "string",
           "enum": [

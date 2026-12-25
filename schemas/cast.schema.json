@@ -1,0 +1,55 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://animation-engine.local/schemas/v1/cast.schema.json",
+  "title": "Cast",
+  "description": "settings/cast.json: how the user wants the characters to look and sound in new projects. The dashboard writes it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "characters"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/definitions/schema_version"
+    },
+    "kind": {
+      "const": "cast"
+    },
+    "characters": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "common.schema.json#/definitions/object_id"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "look": {
+            "$ref": "common.schema.json#/definitions/look"
+          },
+          "voice": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z]{2}_[a-z]+$",
+                "description": "A stock voice of Kokoro. templates/voices.json lists the offered ones."
+              },
+              "speed": {
+                "type": "number",
+                "minimum": 0.5,
+                "maximum": 2
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -3,3 +3,4 @@
 *.ttf binary
 *.wav binary
 *.ogg binary
+*.cmd text eol=crlf

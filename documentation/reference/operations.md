@@ -95,7 +95,7 @@ Example: `{"id": "concept_stage"}`
 
 ## `character.actions`
 
-Lists what a character can do, with parameters, channels and examples, and its expressions, moods and places.
+Lists what a character can do, with parameters, channels and examples, and its expressions, moods, places and wardrobe.
 
 `animator character actions <id>`
 
@@ -104,6 +104,12 @@ Lists what a character can do, with parameters, channels and examples, and its e
 | `character` | string | needed | balthazar or octopus. |
 
 Example: `{"character": "octopus"}`
+
+In the answer's `data`:
+
+| Field | Value | Meaning |
+| --- | --- | --- |
+| `wardrobe` | object | Clothes and accessories by slot, for "look" of the character's object. |
 
 ## `assets.list`
 
