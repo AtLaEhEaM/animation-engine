@@ -1,0 +1,62 @@
+@page "/videos/{id}"
+@{ ViewData["Title"] = "Video"; }
+@section Head {
+    <link rel="stylesheet" href="~/css/production.css" asp-append-version="true">
+}
+@section Scripts {
+    <script type="module" src="~/js/video.js"></script>
+}
+<div class="heading"><div><h1 id="title">Video</h1><p id="about"></p></div><div id="actions" class="row"></div></div>
+<partial name="_Service" />
+<section id="question" class="panel question" aria-labelledby="question-title" hidden>
+    <h2 id="question-title"></h2>
+    <p id="question-text"></p>
+    <label for="comment">What should be different?</label>
+    <textarea id="comment" rows="2"></textarea>
+    <div id="where" hidden>
+        <label for="part">In which part?</label>
+        <select id="part"></select>
+    </div>
+    <div id="answers" class="row"></div>
+</section>
+
+<div class="desk">
+    <div class="main-column">
+        <section id="watch" aria-labelledby="watch-title" hidden>
+            <h2 id="watch-title">Watch</h2>
+            <div class="row">
+                <label for="version">Version</label>
+                <select id="version"></select>
+                <label for="other">next to</label>
+                <select id="other"></select>
+            </div>
+            <div id="players" class="players">
+                <video id="player" controls preload="metadata"></video>
+                <video id="second" muted preload="metadata" hidden></video>
+            </div>
+        </section>
+        <section id="script" aria-labelledby="script-title" hidden>
+            <h2 id="script-title">Script</h2>
+            <div id="parts" class="parts"></div>
+        </section>
+        <section id="sheet" aria-labelledby="sheet-title" hidden>
+            <h2 id="sheet-title">One picture for every second</h2>
+            <img id="sheet-picture" alt="Overview of the whole video">
+        </section>
+        <section id="files-section" aria-labelledby="files-title" hidden>
+            <h2 id="files-title">Files</h2>
+            <details class="panel"><summary id="files-count"></summary><ul id="files" class="files"></ul></details>
+        </section>
+    </div>
+    <div class="side-column">
+        <section aria-labelledby="stages-title">
+            <h2 id="stages-title">Steps</h2>
+            <ol id="stages" class="panel stages"></ol>
+        </section>
+        <section aria-labelledby="log-title">
+            <h2 id="log-title">What happened</h2>
+            <label class="tick"><input type="checkbox" id="serious"> Only warnings and errors</label>
+            <ol id="log" class="panel log" tabindex="0"></ol>
+        </section>
+    </div>
+</div>

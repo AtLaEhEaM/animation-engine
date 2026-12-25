@@ -1,0 +1,195 @@
+"""Shots, acting, sounds and effects. This is code and not the model: the pace of the reference video follows rules.
+
+What the rules are after (project note on the reference Short): a cut every one to two seconds, on the beat of the
+music; faces for feelings, pictures for facts, and back to the same few set-ups; the listener reacts; the camera
+never rests. The storyboard it writes is an ordinary file, so a person or a better model can change any of it.
+"""
+from ..pipeline.pace import GRID
+
+OTHER = {"balthazar": "octopus", "octopus": "balthazar"}
+REACTIONS = {"surprised": ("surprised", "panicked", "shocked"), "annoyed": ("angry", "annoyed", "exhausted"), "confused": ("confused", "worried"), "delighted": ("excited", "happy", "satisfied", "smug")}
+LISTENING = {"balthazar": {"red": "worried", "yellow": "surprised", "purple": "confused", "green": "neutral"}, "octopus": {"confused": "smug", "worried": "smug", "excited": "annoyed", "smug": "annoyed", "angry": "satisfied", "panicked": "satisfied", "surprised": "smug", "exhausted": "focused", "neutral": "focused"}}
+SOUNDS = {"allocate": "sfx.pop", "add_variable": "sfx.pop", "push_frame": "sfx.pop", "insert": "sfx.pop", "fill": "sfx.pop", "reveal": "sfx.pop", "reveal_node": "sfx.pop", "reveal_row": "sfx.pop", "reveal_step": "sfx.pop", "reveal_all": "sfx.pop",
+          "connect_pointer": "sfx.ding", "complete_step": "sfx.ding", "visit": "sfx.ding", "highlight_path": "sfx.whoosh", "walk_path": "sfx.whoosh", "swap": "sfx.whoosh", "move_object": "sfx.whoosh", "draw": "sfx.whoosh",
+          "mark_leaked": "sfx.buzz", "free": "sfx.thud", "remove": "sfx.thud", "pop_frame": "sfx.thud", "disconnect_pointer": "sfx.thud", "pop": "sfx.thud", "print_output": "sfx.click", "type_command": "sfx.click", "type_lines": "sfx.click", "reveal_lines": "sfx.click", "compare": "sfx.click", "set_value": "sfx.click", "set_cell": "sfx.click"}
+CLOSE_PARTS = {"memory.stack_heap": "id", "diagram.flowchart": "node", "diagram.graph": "node"}  # The parameter that names a part worth a close look.
+SHORT, LONG = 750, 2500  # A shot should stay within these, in ms.
+
+
+def snap(ms):
+    return round(ms / GRID) * GRID
+
+
+def reaction(expression):
+    return next((kind for kind, faces in REACTIONS.items() if expression in faces), "confused")
+
+
+class Director:
+    def __init__(self, script, story, visuals, words, starts, end):
+        """`visuals` has the picture of each chunk, `words` the word times of each line, `starts` when each line begins."""
+        self.lines = {line["id"]: line for line in script["lines"]}
+        self.order = [line["id"] for line in script["lines"]]
+        self.script, self.story, self.visuals, self.words, self.starts, self.end = script, story, visuals, words, starts, end
+        self.seen = set()       # Pictures that have been shown.
+        self.used = {"speed_lines": 0, "grey_world": 0}
+        self.cuts = 0
+
+    def at(self, line, ms):
+        """A place in the timeline as a reference to a line."""
+        out = {"ref": line, "edge": "start"}
+        return out if ms == self.starts[line] else {**out, "offset_ms": ms - self.starts[line]}
+
+    def time(self, ref):
+        return self.starts[ref["ref"]] + (self.words[ref["ref"]][ref["word"]]["start_ms"] if "word" in ref else 0) + ref.get("offset_ms", 0)
+
+    def length(self, line):
+        return self.words[line][-1]["end_ms"]
+
+    def storyboard(self, brief):
+        chunks = []
+        for number, chunk in enumerate(self.story["chunks"]):
+            visual = self.visuals.get(chunk["id"])
+            ids = chunk["line_ids"]
+            following = self.order.index(ids[-1]) + 1
+            until = self.starts[self.order[following]] if following < len(self.order) else self.end
+            shots = self.shots(number, chunk, visual, until)
+            chunks.append({"id": chunk["id"], "line_ids": ids, "shots": shots, "characters": self.acting(ids), "visuals": [visual] if visual else [],
+                           "sfx": self.sounds(visual, shots), "effects": self.effects(ids, shots, until)})
+        return {"schema_version": "1.0", "kind": "storyboard", "script_revision": self.script["revision"], "format": brief.get("format", "wide"), "screen_title": self.script["title"][:40], "chunks": chunks}
+
+    # ---- Shots ----
+
+    def shots(self, number, chunk, visual, until):
+        out, ids = [], chunk["line_ids"]
+        beats = [self.time(b["at"]) for b in visual["beats"]] if visual else []
+
+        def cut(ms, line, **shot):
+            ms = snap(ms)
+            if out and ms - out[-1]["ms"] < GRID * 2:
+                return False
+            out.append({"ms": ms, "line": line, **shot})
+            return True
+
+        def face(ms, line, who):
+            return cut(ms, line, stage="studio", preset="character_closeup", subject=who)
+
+        def drawing(ms, line, **more):
+            new = visual["id"] not in self.seen
+            if cut(ms, line, stage=visual["id"], preset="concept_stage", **({"transition": chunk.get("transition", "cut")} if new and number else {}), **more):
+                self.seen.add(visual["id"])
+                return True
+            return False
+
+        for place, line in enumerate(ids):
+            speaker = self.lines[line]["speaker"]
+            begin = self.starts[line] if number or place else 0
+            stop = self.starts[ids[place + 1]] if place + 1 < len(ids) else until
+            own = [b for b in beats if self.starts[line] <= b < stop]
+            if line == self.order[-1]:  # The video ends with both of them.
+                stop = max(begin + 1000, until - 1750)
+            self.cuts += 1
+            now = begin
+            if not number and not place:  # The hook: where we are, then the face.
+                cut(0, line, stage="studio", preset="studio_wide")
+                now = snap(min(1500, max(1000, stop / 2)))
+                face(now, line, speaker)
+            elif visual and own and own[0] < begin + 650:
+                drawing(begin, line)
+            elif visual and visual["id"] in self.seen and speaker == "octopus" and self.cuts % 3 == 0 and not own:
+                drawing(begin, line)
+            elif self.cuts % 4 == 0 and not out:
+                cut(begin, line, stage="studio", preset="studio_medium")
+            else:
+                face(begin, line, speaker)
+            if visual and own and (not out or out[-1]["stage"] != visual["id"]):
+                drawing(max(own[0] - 350, now + SHORT), line)
+            on_picture = bool(out) and visual is not None and out[-1]["stage"] == visual["id"]
+            # Long shots are broken up: a close look at what just changed, or the face of the one who listens.
+            while stop - out[-1]["ms"] > LONG:
+                room = stop - out[-1]["ms"]
+                since = out[-1]["ms"]
+                if on_picture:
+                    later = [(b, beat) for b, beat in zip(beats, visual["beats"]) if since + SHORT <= b <= stop - 500]
+                    part = CLOSE_PARTS.get(visual["component"])
+                    named = later[-1][1].get("params", {}).get(part) if later and part else None
+                    target = later[-1][0] if later else since + room // 2
+                    if room > 2 * LONG - 1000 and not later:
+                        cut(since + room // 2, line, stage="studio", preset="character_closeup", subject=speaker)
+                        on_picture = False
+                    elif named and "focus" not in out[-1]:
+                        drawing(target, line, focus=f"{visual['id']}#{named}")
+                    else:
+                        break
+                else:
+                    middle = since + min(max(room // 2, SHORT), LONG - 500)
+                    if out[-1].get("preset") == "character_closeup" and out[-1].get("subject") == speaker:
+                        cut(middle, line, **({"stage": "studio", "preset": "studio_medium"} if self.cuts % 2 else {"stage": "studio", "preset": "character_closeup", "subject": OTHER[speaker]}))
+                    else:
+                        face(middle, line, speaker)
+                    if out[-1]["ms"] <= since:
+                        break
+            if line == self.order[-1]:
+                cut(stop, line, stage="studio", preset="studio_wide")
+        shots = []
+        for i, each in enumerate(out, 1):
+            shot = {k: v for k, v in each.items() if k not in ("ms", "line")}
+            shots.append({"id": f"{chunk['id']}_shot_{i}", **shot, "start_ref": self.at(each["line"], each["ms"])})
+        self.last_shots = out
+        return shots
+
+    # ---- Acting ----
+
+    def acting(self, ids):
+        beats = {"balthazar": [], "octopus": []}
+        for line in ids:
+            said = self.lines[line]
+            who, listener, begin, length = said["speaker"], OTHER[said["speaker"]], self.starts[line], self.length(line)
+            face = {"at": self.at(line, max(0, begin - 100)), "expression": said["expression"]}
+            if "mood" in said:
+                face["mood"] = said["mood"]
+            beats[who].append(face)
+            for action in said["actions"][:1]:
+                params = {"react": {"kind": reaction(said["expression"])}, "point": {"at": "main_monitor"}, "look_at": {"at": listener}, "explain": {"line": line}}.get(action, {})
+                beats[who].append({"at": self.at(line, begin + (0 if action == "explain" else 150)), "action": action, **({"params": params} if params else {})})
+            busy = {"point": 1600, "think": 1600, "wave": 1500, "react": 1200, "jump": 1000}.get(said["actions"][0], 0) if said["actions"] else 0
+            if who == "octopus" and length > busy + 1000 and said["actions"][:1] != ["explain"]:
+                beats[who].append({"at": self.at(line, begin + busy), "action": "explain", "params": {"line": line}})
+            # The other one listens, and shows it.
+            mirror = LISTENING[listener].get(said.get("mood") if listener == "balthazar" else said["expression"], "neutral")
+            beats[listener].append({"at": self.at(line, begin + min(600, length // 2)), "expression": mirror})
+            if length > 1400:
+                beats[listener].append({"at": self.at(line, begin + 200), "action": "look_at", "params": {"at": who}})
+        out = [{"character": who, "beats": each} for who, each in beats.items() if each]
+        opening = self.lines[self.order[0]]
+        if ids[0] == opening["id"] and opening["speaker"] == "balthazar" and any(word in opening["annotation"].lower() for word in ("run", "rush", "burst", "storm", "hurr")):
+            out[0].update(start_mark="left_offscreen", end_mark="left_near_monitor")
+        return out
+
+    # ---- Sounds and effects ----
+
+    def sounds(self, visual, shots):
+        out = [{"asset": "sfx.whoosh", "at": {**shot["start_ref"], "offset_ms": shot["start_ref"].get("offset_ms", 0) - 160}} for shot in shots if shot.get("transition", "cut") != "cut"]
+        last = -1000
+        for beat in visual["beats"] if visual else []:
+            asset, now = SOUNDS.get(beat["action"]), self.time(beat["at"])
+            if asset and now - last >= 350:
+                out.append({"asset": asset, "at": beat["at"]})
+                last = now
+        return out
+
+    def effects(self, ids, shots, until):
+        """Speed lines for a shock, a grey world for a disaster, each at most twice in a video."""
+        out, times = [], [s["ms"] for s in self.last_shots] + [until]
+        for shot, begin, stop in zip(shots, times, times[1:]):
+            if shot.get("preset") != "character_closeup" or stop - begin < 500:
+                continue
+            said = self.lines[shot["start_ref"]["ref"]]
+            if said["speaker"] != shot["subject"]:
+                continue
+            kind = "speed_lines" if said["expression"] in ("shocked", "panicked", "surprised") else "grey_world" if said["expression"] == "angry" or said.get("mood") == "red" else None
+            if not kind or self.used[kind] >= 2:
+                continue
+            self.used[kind] += 1
+            early = min(300, begin)
+            out.append({"effect": kind, "target": shot["subject"], "at": {**shot["start_ref"], "offset_ms": shot["start_ref"].get("offset_ms", 0) - early}, "duration_ms": min(stop - begin + early, 15000)})
+        return out

@@ -1,0 +1,99 @@
+@page "/settings"
+@{ ViewData["Title"] = "Settings"; }
+@section Head {
+    <link rel="stylesheet" href="~/css/production.css" asp-append-version="true">
+}
+@section Scripts {
+    <script type="module" src="~/js/settings.js"></script>
+}
+<h1>Settings</h1>
+<partial name="_Service" />
+<section aria-labelledby="checks-title">
+    <h2 id="checks-title">Is everything there?</h2>
+    <div class="panel"><ul id="checks" class="checks"><li><span></span><span class="quiet">Checking ...</span></li></ul></div>
+</section>
+<form id="settings" class="panel form" hidden>
+    <fieldset data-group="llm">
+        <legend>Language model</legend>
+        <label class="tick"><input type="radio" name="provider" value="gguf"> A model file on this PC</label>
+        <label class="tick"><input type="radio" name="provider" value="server"> A program such as Ollama or LM Studio</label>
+    </fieldset>
+    <div id="gguf">
+        <label for="folder">Folder with the model</label>
+        <input id="folder" spellcheck="false" placeholder="T:\models\Qwen4-35B-A3B\UD-Q4_K_M">
+        <div id="choices" hidden>
+            <label for="file">Model file</label>
+            <select id="file"></select>
+        </div>
+    </div>
+    <div id="server" class="columns">
+        <div>
+            <label for="endpoint">Its address</label>
+            <input id="endpoint" spellcheck="false">
+        </div>
+        <div>
+            <label for="name">Name of the model there</label>
+            <input id="name" spellcheck="false">
+        </div>
+    </div>
+    <div>
+        <label for="effort">Let the model think before it answers</label>
+        <select id="effort">
+            <option value="none">No, that is fastest</option>
+            <option value="low">A little</option>
+            <option value="medium">More</option>
+            <option value="high">A lot, which is slow</option>
+        </select>
+    </div>
+    <div class="columns">
+        <div>
+            <label for="research">Facts, after your own notes</label>
+            <select id="research">
+                <option value="wikipedia">Look the topic up in Wikipedia</option>
+                <option value="none">Stay offline</option>
+            </select>
+        </div>
+        <div>
+            <label for="renderer">Drawing</label>
+            <select id="renderer">
+                <option value="auto">Graphics card if possible</option>
+                <option value="gpu">Always the graphics card</option>
+                <option value="cpu">Processor only</option>
+            </select>
+        </div>
+    </div>
+    <fieldset id="approvals">
+        <legend>New videos stop and ask me after</legend>
+        <label class="tick"><input type="checkbox" value="script"> the script</label>
+        <label class="tick"><input type="checkbox" value="storyboard"> the picture plan</label>
+        <label class="tick"><input type="checkbox" value="preview"> the preview</label>
+        <label class="tick"><input type="checkbox" value="final"> the final video</label>
+    </fieldset>
+    <details id="images">
+        <summary>Image model for new artwork (videos do not need one)</summary>
+        <div class="columns">
+            <div>
+                <label for="image-provider">Image model</label>
+                <select id="image-provider">
+                    <option value="none">None</option>
+                    <option value="openai_compatible">A service with OpenAI's interface</option>
+                </select>
+            </div>
+            <div>
+                <label for="image-model">Its name</label>
+                <input id="image-model" spellcheck="false">
+            </div>
+            <div>
+                <label for="image-endpoint">Address</label>
+                <input id="image-endpoint" spellcheck="false" placeholder="https://api.openai.com/v1">
+            </div>
+            <div>
+                <label for="image-secret">Name of the stored key</label>
+                <input id="image-secret" spellcheck="false" placeholder="image_key">
+            </div>
+        </div>
+        <p class="quiet">The key itself is never kept here. Store it in Windows, in the engine's folder: <code>.venv\Scripts\python -m keyring set animation-engine image_key</code></p>
+    </details>
+    <div class="row"><button class="main" id="save">Save</button><span id="saved" class="good" role="status"></span></div>
+    <p class="quiet">A video that is being made keeps the old settings to its end. Voices are chosen under <a href="/characters">Characters</a>.</p>
+</form>

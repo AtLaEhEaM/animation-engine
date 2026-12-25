@@ -11,6 +11,12 @@ public sealed class EngineHome
     public int Port { get; }
     public string Animator { get; }
 
+    /// <summary>Where the video service answers, on this computer.</summary>
+    public int ServicePort { get; } = 8090;
+
+    /// <summary>The key that the video service made for programs of this user.</summary>
+    public string ServiceKey { get; }
+
     /// <summary>What the person chose in the dashboard. Git ignores it.</summary>
     public string Settings => Path.Combine(Folder, "settings");
 
@@ -22,11 +28,22 @@ public sealed class EngineHome
         Folder = folder;
         Port = DefaultPort;
         Animator = Path.Combine(folder, "engine", "bin", OperatingSystem.IsWindows() ? "animator.exe" : "animator");
+        ServiceKey = Path.Combine(folder, "database", "api_token");
         var file = Path.Combine(folder, "config.json");
         if (!File.Exists(file)) return;
         using var config = JsonDocument.Parse(File.ReadAllText(file));
         if (config.RootElement.TryGetProperty("dashboard", out var dashboard) && dashboard.TryGetProperty("port", out var port)) Port = port.GetInt32();
-        if (config.RootElement.TryGetProperty("paths", out var paths) && paths.TryGetProperty("engine", out var engine)) Animator = Path.GetFullPath(engine.GetString()!, folder);
+        if (config.RootElement.TryGetProperty("orchestrator", out var service) && service.TryGetProperty("port", out var servicePort)) ServicePort = servicePort.GetInt32();
+        if (!config.RootElement.TryGetProperty("paths", out var paths)) return;
+        if (paths.TryGetProperty("engine", out var engine)) Animator = ProgramAt(folder, engine.GetString()!);
+        if (paths.TryGetProperty("database", out var database)) ServiceKey = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(database.GetString()!, folder))!, "api_token");
+    }
+
+    /// <summary>The example config names Windows programs, so .exe is optional elsewhere.</summary>
+    private static string ProgramAt(string folder, string path)
+    {
+        var full = Path.GetFullPath(path, folder);
+        return !OperatingSystem.IsWindows() && full.EndsWith(".exe", StringComparison.Ordinal) ? full[..^4] : full;
     }
 
     /// <summary>Walks up from the program, then from the current folder, to the folder that holds templates/theme.json.</summary>

@@ -60,6 +60,12 @@
         "database": {
           "type": "string",
           "minLength": 1
+        },
+        "llama_server": {
+          "type": "string",
+          "minLength": 1,
+          "default": "tools/llama/llama-server.exe",
+          "description": "llama.cpp's server, which runs the language model when llm.provider is gguf."
         }
       }
     },
@@ -109,13 +115,32 @@
         "max_attempts"
       ],
       "properties": {
+        "provider": {
+          "type": "string",
+          "enum": [
+            "gguf",
+            "server"
+          ],
+          "default": "server",
+          "description": "gguf: the engine runs a model file from model_folder itself. server: Ollama, LM Studio or another program at \"endpoint\" runs it."
+        },
+        "model_folder": {
+          "type": "string",
+          "description": "The folder with the model's .gguf files, which are only read. Only for gguf."
+        },
+        "model_file": {
+          "type": "string",
+          "description": "Which .gguf file to use, if the folder has several; of a model in parts, the first. If it is empty or not there, the largest. Only for gguf."
+        },
         "endpoint": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "description": "Only for server."
         },
         "model": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "description": "The model's name there. Only for server."
         },
         "timeout_s": {
           "type": "integer",
@@ -129,6 +154,30 @@
         "secret_ref": {
           "type": "string",
           "minLength": 1
+        },
+        "context_tokens": {
+          "type": "integer",
+          "minimum": 4096,
+          "maximum": 1048576,
+          "default": 16384,
+          "description": "How much the model can read at once. Used with gguf and with Ollama, whose own default is too small."
+        },
+        "reasoning_effort": {
+          "type": "string",
+          "enum": [
+            "none",
+            "low",
+            "medium",
+            "high"
+          ],
+          "default": "none",
+          "description": "How long a model that can think does so before it answers. More is slower."
+        },
+        "temperature": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2,
+          "default": 0.7
         }
       }
     },
@@ -143,7 +192,12 @@
       "properties": {
         "provider": {
           "type": "string",
-          "minLength": 1
+          "enum": [
+            "kokoro_onnx",
+            "kokoro_fastapi",
+            "fake"
+          ],
+          "description": "kokoro_onnx runs in the orchestrator and needs no server. kokoro_fastapi asks the server at \"endpoint\". fake makes tones, for tests."
         },
         "endpoint": {
           "type": "string",
@@ -166,6 +220,32 @@
               "minLength": 1
             }
           }
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The file kokoro-v1.0.onnx. Only for kokoro_onnx."
+        },
+        "voices_file": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The file voices-v1.0.bin. Only for kokoro_onnx."
+        },
+        "speeds": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "balthazar": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 2
+            },
+            "octopus": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 2
+            }
+          }
         }
       }
     },
@@ -177,6 +257,20 @@
       ],
       "properties": {
         "provider": {
+          "type": "string",
+          "enum": [
+            "none",
+            "openai_compatible"
+          ],
+          "default": "none",
+          "description": "Who draws new artwork for the asset inbox. openai_compatible is any service with OpenAI's route /images/generations."
+        },
+        "endpoint": {
+          "type": "string",
+          "minLength": 1,
+          "description": "For example https://api.openai.com/v1. Prompts are sent there."
+        },
+        "model": {
           "type": "string",
           "minLength": 1
         },
@@ -197,13 +291,23 @@
       "properties": {
         "renderer": {
           "type": "string",
-          "enum": ["auto", "gpu", "cpu"],
+          "enum": [
+            "auto",
+            "gpu",
+            "cpu"
+          ],
           "default": "auto",
           "description": "Who draws the frames. auto is the GPU if there is a real one, otherwise the CPU."
         },
         "video_encoder": {
           "type": "string",
-          "enum": ["auto", "h264_nvenc", "h264_amf", "h264_qsv", "libx264"],
+          "enum": [
+            "auto",
+            "h264_nvenc",
+            "h264_amf",
+            "h264_qsv",
+            "libx264"
+          ],
           "default": "auto",
           "description": "Who encodes the final video. auto takes the first of these that works on this computer."
         },
@@ -250,6 +354,28 @@
         ]
       },
       "uniqueItems": true
+    },
+    "research": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider"
+      ],
+      "properties": {
+        "provider": {
+          "type": "string",
+          "enum": [
+            "wikipedia",
+            "none"
+          ],
+          "description": "Where facts come from besides the folder with notes. wikipedia sends the topic to English Wikipedia. none stays on this computer."
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A folder with your own .md and .txt notes. Those that fit a topic are used first."
+        }
+      }
     }
   }
 }

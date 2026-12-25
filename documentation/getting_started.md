@@ -2,6 +2,8 @@
 
 Agents: read [AGENTS.md](../AGENTS.md) instead. This page is for people.
 
+The easiest way to make a video from a topic is the [dashboard](dashboard.md): double-click `start-dashboard.cmd`. The rest of this page is for the command line.
+
 ## Get the engine
 
 Build it as the [README](../README.md) says, or download `animator-windows-x64` from a finished run under Actions on GitHub and unpack it. Both give a folder with `engine/bin/animator`, `templates`, `assets`, `examples` and this documentation. Then fetch FFmpeg once, which needs Python:
@@ -23,6 +25,18 @@ engine\bin\animator render final jobs\first
 The first command makes a folder with two JSON files, the second shows it in a window, where the arrow keys move through time and R reloads the files after an edit, and the third writes `jobs\first\final\video.mp4`. `jobs` is ignored by Git.
 
 A project is described in [animation](animation.md). For parts to copy, see the [cookbook](cookbook/README.md) and `examples/`.
+
+## Make a video from a topic
+
+See [the production pipeline](pipeline.md). In short, with a language model as a GGUF file in the folder that `llm.model_folder` names in the settings:
+
+```
+pip install -r orchestrator\requirements.txt
+python tools\get_kokoro.py
+python tools\get_llama.py
+python -m orchestrator doctor
+python -m orchestrator run "How recursion works"
+```
 
 ## MCP
 

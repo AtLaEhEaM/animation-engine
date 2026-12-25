@@ -9,6 +9,9 @@ __pycache__/
 /examples/*/final/
 /examples/*/audio/mix.wav
 /tools/ffmpeg/
+/tools/kokoro/
+/tools/llama/
+/notes/
 /settings/
 /config.json
 /dashboard/bin/
@@ -16,3 +19,9 @@ __pycache__/
 /tests/dashboard/bin/
 /tests/dashboard/obj/
 /dashboard/app/
+/assets/inbox/
+/.venv/
+# Language models are far too large for GitHub, and stay where they are.
+*.gguf
+*.gguf_file
+*.safetensors

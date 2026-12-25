@@ -1,0 +1,15 @@
+@page "/videos"
+@{ ViewData["Title"] = "Videos"; }
+@section Head {
+    <link rel="stylesheet" href="~/css/production.css" asp-append-version="true">
+}
+@section Scripts {
+    <script type="module" src="~/js/videos.js"></script>
+}
+<div class="heading"><h1>Videos</h1><a class="button main" href="/new">New video</a></div>
+<partial name="_Service" />
+<div id="jobs" aria-live="polite"></div>
+<section id="computer" aria-labelledby="computer-title" hidden>
+    <h2 id="computer-title">This computer</h2>
+    <dl id="machine" class="facts"></dl>
+</section>

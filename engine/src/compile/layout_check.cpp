@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <set>
 
 namespace ae {
@@ -12,6 +13,7 @@ constexpr double kSafeArea = 0.05;        // Of the frame, on every side.
 constexpr std::int64_t kSampleMs = 200;
 constexpr double kReadable = 0.6;         // Fainter text is not meant to be read, or not yet.
 constexpr double kReadingScreen = 500.0;  // Narrower monitors, such as the side ones, are decoration.
+constexpr int kCoveredSamples = 3;        // Shorter than this, a character only passes by.
 
 class PictureChecker {
 public:
@@ -26,10 +28,15 @@ public:
             const Camera camera = project_.camera_at(shot, time_);
             // While the camera looks at a detail, the rest may well be cut off.
             framed_ = camera.zoom <= 1.25 && std::fabs(camera.zoom - shot.camera.base.zoom) < 0.01;
+            wide_ = camera.zoom <= 1.25;
+            shown_.clear();
+            hidden_.clear();
             for (const Layer& layer : stage.layers) {
                 const Affine view = layer.screen_space ? Affine{} : view_of(camera, project_.width, project_.height);
                 for (const std::size_t node : layer.nodes) look(stage, node, view, 1.0, false);
             }
+            for (auto& [id, samples] : covered_)
+                if (!hidden_.contains(id)) samples = 0;
         }
     }
 
@@ -45,7 +52,9 @@ private:
         if (const auto* text = std::get_if<TextData>(&content)) {
             if (!text->text.empty() && text->reveal > 0.0) {
                 judge_text(node, *text, at, opacity);
-                judge_place(node, mapped(at, stage.box_of(index, "", time_)), on_screen);
+                const Box box = mapped(at, stage.box_of(index, "", time_));
+                judge_place(node, box, on_screen);
+                shown_.push_back({&node, "", box.center});
             }
         } else if (const auto* data = std::get_if<ComponentData>(&content)) {
             Sketch sketch(data->component->theme());
@@ -54,6 +63,10 @@ private:
                 if (const auto* label = std::get_if<TextData>(&item.what)) judge_text(node, *label, at * item.at, opacity);
             const auto all = sketch.parts.find("");
             if (!sketch.items.empty() && all != sketch.parts.end()) judge_place(node, mapped(at, all->second), on_screen);
+            for (const auto& [name, box] : sketch.parts)
+                if (!name.empty()) shown_.push_back({&node, name, mapped(at, box).center});
+        } else if (std::holds_alternative<CharacterData>(content)) {
+            for (const char* place : {"head", "center"}) judge_cover(node, mapped(at, stage.box_of(index, place, time_)));
         } else if (const auto* box = std::get_if<EnvironmentBox>(&content); box && box->screen.x > 0.0) {
             if (box->size.x < kReadingScreen) return;
             at = at * slot_of(*box);
@@ -83,6 +96,17 @@ private:
         warn(node, "W_OUTSIDE_SAFE_AREA", "\"" + node.id + "\" comes closer than 5% to the edge of the picture, where some players hide it.");
     }
 
+    // Everything in `shown_` was drawn before the character, so it is behind.
+    void judge_cover(const Node& character, const Box& body) {
+        if (!wide_) return;  // A close-up is about the character.
+        for (const Shown& each : shown_) {
+            if (each.middle.x < body.left() || each.middle.x > body.right() || each.middle.y < body.top() || each.middle.y > body.bottom()) continue;
+            if (!hidden_.insert(each.node->id).second) continue;
+            if (++covered_[each.node->id] != kCoveredSamples) continue;
+            warn(*each.node, "W_CHARACTER_COVERS_CONTENT", "\"" + character.id + "\" stands in front of \"" + each.node->id + (each.part.empty() ? "" : "#" + each.part) + "\".");
+        }
+    }
+
     void warn(const Node& node, const char* code, std::string message) {
         const Json& all = objects_.value()["objects"];
         std::size_t index = 0;
@@ -92,11 +116,21 @@ private:
         diagnostics_.add(std::move(out));
     }
 
+    struct Shown {
+        const Node* node;
+        std::string part;
+        Vec2 middle;  // On the picture.
+    };
+
     const CompiledProject& project_;
     Diagnostics& diagnostics_;
     const JsonDoc& objects_;
     Ticks time_ = 0;
     bool framed_ = true;
+    bool wide_ = true;
+    std::vector<Shown> shown_;             // What can be read at this moment, as far as it is drawn yet.
+    std::set<std::string> hidden_;         // What is covered at this moment.
+    std::map<std::string, int> covered_;   // For how many moments in a row.
     std::set<std::string> small_;
     std::set<std::string> outside_;
 };

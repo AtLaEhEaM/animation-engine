@@ -37,6 +37,11 @@ struct RenderReport {
 // Throws ExportError or GpuError. Warnings go to `diagnostics`.
 RenderReport render_video(const Renderer& renderer, const ValidProject& valid, const Library& library, const RenderRequest& request, Diagnostics& diagnostics);
 
+// The sound of a whole project, with warnings about its levels. Throws ExportError.
+MixedSound mix_project(const ValidProject& valid, const Library& library, Diagnostics& diagnostics);
+// Its levels, as the results of renders have them.
+Json describe_mix(const MixedSound& mixed);
+
 // The status file of a render, or of the latest one if `render_id` is empty, and whether its process still runs.
 // Nothing if there is none.
 struct RenderState {

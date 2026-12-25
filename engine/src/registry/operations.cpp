@@ -308,6 +308,23 @@ Outcome render_preview(const Session& session, const Json& params) { return rend
 Outcome render_final(const Session& session, const Json& params) { return render(session, params, "final", "", ""); }
 Outcome render_chunk(const Session& session, const Json& params) { return render(session, params, params["profile"].get<std::string>(), "", params["chunk"].get<std::string>()); }
 
+// The sound alone, to check its levels before any picture is drawn.
+Outcome mix_audio(const Session& session, const Json& params) {
+    Outcome out;
+    const auto checked = check_project(session, params["project"].get<std::string>(), out);
+    if (!checked) return out;
+    try {
+        const MixedSound mixed = mix_project(checked->valid, checked->library, out.diagnostics);
+        const auto wav = encode_wav(mixed.sound);
+        if (!write_file_atomic(checked->valid.files.folder / "audio" / "mix.wav", wav)) return fail(out, Exit::file_error, "E_IO", "Cannot write \"audio/mix.wav\".");
+        out.data = {{"audio", describe_mix(mixed)}, {"duration_ms", static_cast<std::int64_t>(mixed.sound.frames()) * 1000 / kSampleRate}};
+        out.outputs.push_back(output_of("audio", "audio/mix.wav", wav));
+    } catch (const ExportError& error) {
+        fail(out, Exit::invalid, error.code, error.what());
+    }
+    return out;
+}
+
 Outcome render_inspect(const Session& session, const Json& params) {
     Outcome out;
     const auto folder = existing_folder(session, params["project"].get<std::string>(), out);
@@ -454,6 +471,9 @@ const std::vector<Operation>& operations() {
         {"engine.gpu_check", {"gpu-check"}, "", Access::render, "Draws up to 60 frames of a project with the graphics card and the CPU, and compares looks, repeatability and speed.", {project_folder()},
          parsed(R"json({ "type": "object", "required": ["renderer", "frames", "width", "height", "repeatable", "looks_the_same", "lowest_psnr_db", "largest_difference", "workers", "ms_per_frame"], "properties": { "repeatable": { "type": "boolean" }, "looks_the_same": { "type": "boolean" } } })json"),
          {{"project", "my_video"}}, gpu_check},
+        {"audio.mix", {"audio", "mix"}, "mix_audio", Access::render, "Mixes the sound of a project into audio/mix.wav and measures its loudness, without drawing anything. Rendering a video does this too.", {project_folder()},
+         parsed(R"json({ "type": "object", "required": ["audio", "duration_ms"], "properties": { "duration_ms": { "type": "integer" }, "audio": { "type": "object", "required": ["silent"], "properties": { "silent": { "type": "boolean" }, "loudness_lufs": { "type": "number" }, "true_peak_db": { "type": "number" }, "gain_db": { "type": "number" }, "limiter_db": { "type": "number" } } } } })json"),
+         {{"project", "my_video"}}, mix_audio},
         {"render.preview", {"render", "preview"}, "render_preview", Access::render, "Makes a small video with sound, of the whole project or one chunk, in previews/. Every preview gets a new number.", for_rendering({project_folder(), {"chunk", "--chunk", text("Only this chunk.")}, profile("preview")}),
          parsed(kRendered), {{"project", "my_video"}, {"profile", "draft"}}, render_preview, true},
         {"render.final", {"render", "final"}, "render_final", Access::render, "Makes the finished video with sound and subtitles in final/. Chunks that look the same as before are not drawn again, also after a render that was stopped.", for_rendering({project_folder()}),

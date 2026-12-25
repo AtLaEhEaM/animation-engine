@@ -1,0 +1,437 @@
+"""The sixteen stages. Each reads files of the job and writes files into `ctx.out`, which the runner moves into place.
+
+A stage that cannot use what an earlier one made raises GoBack with the reasons, and the runner starts again there.
+"""
+import os, re, shutil, subprocess
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from ..agents import PROMPT_VERSION, director, illustrator, researcher, reviewer, writer
+from ..documents import digest, file_digest, problems, read_json, require, write_json
+from ..engine import EngineError
+from ..providers import ProviderError
+from ..providers.tts import save_line
+from . import pace, qa
+from .build import PictureError, build
+
+REVIEWS = 3   # Rounds of writing and reviewing.
+REPAIRS = 2   # How often quality assurance may send a chunk back.
+
+
+class StageError(Exception):
+    """The stage failed. `permanent` means that another attempt would fail the same way."""
+
+    def __init__(self, message, permanent=False, errors=()):
+        super().__init__(message)
+        self.permanent, self.errors = permanent, list(errors)
+
+
+class GoBack(Exception):
+    """An earlier stage has to do better. `notes` is stored for it."""
+
+    def __init__(self, stage, reasons, notes):
+        super().__init__("; ".join(reasons))
+        self.stage, self.reasons, self.notes = stage, reasons, notes
+
+
+@dataclass
+class Stage:
+    id: str
+    run: object
+    inputs: list = field(default_factory=list)
+    model: bool = False      # Asks the language model.
+    engine: bool = False     # Its result depends on the engine.
+    settings: object = None  # What in the config it depends on: a function of the context.
+
+
+# ---- Shared ----
+
+def words_of(ctx, script):
+    return {line["id"]: read_json(ctx.job / f"audio/{line['id']}.alignment.json") for line in script["lines"]}
+
+
+def asset_versions(ctx):
+    return {a["id"]: a["version"] for a in ctx.engine.do("assets.list")["data"]["assets"]}
+
+
+def workshop(ctx, script):
+    """A folder in which storyboards are tried out, so that a half-made one never replaces the job's project."""
+    folder = ctx.job / "state/workshop"
+    shutil.rmtree(folder, ignore_errors=True)
+    (folder / "audio").mkdir(parents=True)
+    for line in script["lines"]:
+        for end in (".wav", ".alignment.json"):
+            source, target = ctx.job / f"audio/{line['id']}{end}", folder / f"audio/{line['id']}{end}"
+            try:
+                os.link(source, target)
+            except OSError:
+                shutil.copyfile(source, target)
+    return folder
+
+
+def timing(script, alignments):
+    fits, reason = pace.plan([alignments[line["id"]]["duration_ms"] for line in script["lines"]])
+    if not fits:
+        raise StageError(reason, permanent=True)
+    return dict(zip([line["id"] for line in script["lines"]], fits[0])), fits[1]
+
+
+# ---- Words ----
+
+def topic(ctx):
+    given = ctx.brief
+    write_json(ctx.out / "brief/brief.json", {"topic": given["topic"].strip(), "details": given.get("details", []), "audience": given.get("audience", "beginner programmers"),
+                                              "target_duration_ms": given["target_duration_ms"], "format": given.get("format", "wide")})
+
+
+def research(ctx):
+    brief = read_json(ctx.job / "brief/brief.json")
+    documents, trouble = ctx.research.documents(brief["topic"])
+    for each in trouble:
+        ctx.warn(each)
+    if not documents:
+        ctx.warn("No document on this topic was found, so the facts come from the language model alone. Notes in the folder notes/ make them safer.")
+    ctx.log(f"Reading {len(documents)} documents.", {"documents": [d["location"] for d in documents]})
+    write_json(ctx.out / "brief/fact_sheet.json", require(researcher.fact_sheet(ctx.ask, brief, documents, ctx.llm.name), "fact_sheet"))
+
+
+def script(ctx):
+    brief, sheet = read_json(ctx.job / "brief/brief.json"), read_json(ctx.job / "brief/fact_sheet.json")
+    cast = {c["id"]: c for c in ctx.engine.capabilities("characters")}
+    notes, last = ctx.notes("script"), ctx.job / "script/script.json"
+    changes, previous = notes.get("changes", []), read_json(last) if notes.get("changes") and last.exists() else None
+    revision = (previous or {"revision": 0})["revision"] + 1
+    drafts = []
+    for turn in range(ctx.attempts):
+        draft = writer.script(ctx.ask, brief, sheet, cast, revision, previous, changes)
+        wrong = writer.faults(draft)
+        if draft["lines"] and draft["lines"][-1]["speaker"] and not problems(draft, "script"):
+            drafts.append((len(wrong), turn, draft))
+        if not wrong:
+            break
+        ctx.log(f"Draft {turn + 1} is not good enough yet: {' '.join(wrong)}")
+        previous, changes = draft, wrong
+    if not drafts:
+        raise StageError("The writer did not come up with a script that can be used.")
+    best = min(drafts, key=lambda d: d[:2])[2]
+    if not 75 <= best["word_count"] <= 175:
+        raise StageError(f"The best script has {best['word_count']} words, which cannot take 40 to 60 seconds.")
+    write_json(ctx.out / "script/script.json", require(best, "script"))
+    (ctx.out / "script/script.md").write_text(f"# {best['title']}\n\n" + "\n\n".join(f"**{line['speaker'].upper()}** ({line['annotation']}): \"{line['text']}\"" for line in best["lines"]) + "\n", encoding="utf-8")
+
+
+def script_review(ctx):
+    sheet, said = read_json(ctx.job / "brief/fact_sheet.json"), read_json(ctx.job / "script/script.json")
+    found = require(reviewer.review(ctx.ask, sheet, said), "script_review")
+    write_json(ctx.out / "script/script_review.json", found)
+    if found["verdict"] == "approved":
+        return
+    rounds, serious = ctx.notes("script").get("round", 1), reviewer.serious(found)
+    failed = ", ".join(check["id"] for check in found["checks"] if not check["passed"])
+    if rounds < REVIEWS:
+        raise GoBack("script", [f"The reviewer is not satisfied with: {failed}."], {"round": rounds + 1, "changes": reviewer.wishes(found)})
+    if serious:
+        raise StageError(f"After {REVIEWS} rounds the reviewer still finds mistakes: " + "; ".join(f"{c['id']}: {c['notes']}" for c in serious), permanent=True)
+    ctx.warn(f"The reviewer would still improve: {failed}. Facts, completeness and length are fine, so the video is made.")
+
+
+def segmentation(ctx):
+    sheet, said = read_json(ctx.job / "brief/fact_sheet.json"), read_json(ctx.job / "script/script.json")
+    story = require(illustrator.concepts(ctx.ask, sheet, said, ctx.engine.capabilities("components")), "story_chunks")
+    if [line for chunk in story["chunks"] for line in chunk["line_ids"]] != [line["id"] for line in said["lines"]]:
+        raise StageError("The chunks do not hold every line once, in order.")
+    write_json(ctx.out / "script/story_chunks.json", story)
+
+
+# ---- Voices ----
+
+def voice(ctx):
+    said = read_json(ctx.job / "script/script.json")
+    lengths = []
+    for number, line in enumerate(said["lines"], 1):
+        ctx.check()
+        name, speed = ctx.voice_of(line["speaker"])
+        # Lines that were spoken before are kept, so a small change to the script costs one line.
+        spoken = ctx.job / "state/voices" / digest(line["text"], name, speed, ctx.tts.name)
+        if not (spoken / "voice.alignment.json").exists():
+            save_line(spoken, "voice", line["text"], ctx.tts.synthesize(line["text"], name, speed), ctx.tts.name, name, speed)
+        alignment = {**read_json(spoken / "voice.alignment.json"), "line_id": line["id"]}
+        (ctx.out / "audio").mkdir(exist_ok=True)
+        shutil.copyfile(spoken / "voice.wav", ctx.out / f"audio/{line['id']}.wav")
+        write_json(ctx.out / f"audio/{line['id']}.alignment.json", require(alignment, "alignment"))
+        lengths.append(alignment["duration_ms"])
+        ctx.progress(number, len(said["lines"]), "lines")
+    fits, reason = pace.plan(lengths, min(pace.LONGEST, ctx.config["limits"]["max_duration_ms"]))
+    if not fits:
+        tries = ctx.notes("script").get("lengths", 0)
+        if tries >= 3:
+            raise StageError(f"The script does not get the right length. {reason}", permanent=True)
+        raise GoBack("script", [reason], {"lengths": tries + 1, "round": 1, "changes": [reason]})
+    ctx.log(f"The speech fits: {fits[1] / 1000:.1f} seconds.")
+
+
+# ---- Pictures ----
+
+def visual_planning(ctx):
+    sheet, said, story = (read_json(ctx.job / p) for p in ("brief/fact_sheet.json", "script/script.json", "script/story_chunks.json"))
+    alignments, assets = words_of(ctx, said), asset_versions(ctx)
+    starts, end = timing(said, alignments)
+    terms, kinds = illustrator.terms_of(sheet), illustrator.available(ctx.engine.capabilities("components"))
+    lines, redo = {line["id"]: line for line in said["lines"]}, ctx.notes("visual_planning")
+    folder, visuals = workshop(ctx, said), {}
+    words = {id: each["words"] for id, each in alignments.items()}
+    before = None
+
+    def board():
+        return director.Director(said, story, visuals, words, starts, end).storyboard(ctx.brief)
+
+    def attempt(chunk, visual):
+        """Whether the engine accepts the video with this picture in it."""
+        visuals[chunk["id"]] = visual
+        build(ctx.engine, folder, project_id(ctx), said, board(), alignments, assets, terms, ctx.check)
+
+    for number, chunk in enumerate(story["chunks"], 1):
+        ctx.progress(number - 1, len(story["chunks"]), "chunks")
+        spoken = [lines[id] for id in chunk["line_ids"]]
+        running = None
+        if before and chunk["camera_note"].startswith("goes on") and before["component"] == chunk["required_components"][0]:
+            running = {**before, "beats": [b for v in visuals.values() if v["id"] == before["id"] for b in v["beats"]]}
+        asked = redo.get(chunk["id"], {"times": 0, "mistakes": []})
+        # A picture that was found for exactly this is taken again: after a crash, or when another chunk is redone.
+        kept = ctx.job / "state/pictures" / (digest(chunk, spoken, running, terms_key(terms), ctx.llm.name, PROMPT_VERSION, asked) + ".json")
+        if kept.exists():
+            found = read_json(kept)
+            try:
+                attempt(chunk, found)
+                before = found
+                continue
+            except PictureError:
+                pass
+        mistakes, found = list(asked["mistakes"]), None
+        component = kinds[chunk["required_components"][0]]
+        for turn in range(ctx.attempts if asked["times"] < REPAIRS else 0):
+            ctx.check()
+            try:
+                visual = illustrator.picture(ctx.ask, component, chunk, spoken, running, mistakes, sheet)
+            except ProviderError as error:
+                if error.permanent:
+                    raise
+                mistakes = [str(error)]
+                continue
+            try:
+                attempt(chunk, visual)
+                found = visual
+                break
+            except PictureError as error:
+                mine = error.mistakes.get(chunk["id"]) or [str(error)]
+                ctx.log(f"The picture of {chunk['id']} does not work yet: {' '.join(mine[:3])}")
+                mistakes = mine[:5]
+                if turn + 1 == ctx.attempts:
+                    found = salvage(chunk, visual, error, attempt)
+        if not found:
+            found = illustrator.big_words(chunk, spoken, terms)
+            attempt(chunk, found)
+            ctx.warn(f"No diagram worked for {chunk['id']}, so it shows its most important words instead.")
+        write_json(kept, found)
+        before = found
+    final = board()
+    final["chunks"] = [{k: v for k, v in chunk.items() if k != "effects" or v} for chunk in final["chunks"]]
+    write_json(ctx.out / "storyboard/storyboard.json", require(final, "storyboard"))
+    shutil.rmtree(folder, ignore_errors=True)
+
+
+def terms_key(terms):
+    return sorted(terms)
+
+
+def salvage(chunk, visual, error, attempt):
+    """After the last try: the picture without the beats that are wrong, if enough of it is left."""
+    for _ in range(4):
+        bad = error.beats.get(chunk["id"])
+        left = [beat for i, beat in enumerate(visual["beats"]) if not bad or i not in bad]
+        if not bad or not left:
+            return None
+        visual = {**visual, "beats": left}
+        try:
+            attempt(chunk, visual)
+            return visual
+        except PictureError as again:
+            error = again
+    return None
+
+
+def project_id(ctx):
+    return ctx.job.name
+
+
+def timeline(ctx):
+    sheet, said, board = (read_json(ctx.job / p) for p in ("brief/fact_sheet.json", "script/script.json", "storyboard/storyboard.json"))
+    if problems(board, "storyboard"):
+        raise StageError("storyboard/storyboard.json is not valid: " + "; ".join(problems(board, "storyboard")), permanent=True)
+    folder = workshop(ctx, said)
+    try:
+        build(ctx.engine, folder, project_id(ctx), said, board, words_of(ctx, said), asset_versions(ctx), illustrator.terms_of(sheet), ctx.check)
+    except PictureError as error:
+        raise GoBack("visual_planning", [str(error)], redo_notes(ctx, error.mistakes)) from None
+    project = read_json(folder / "project.json")
+    for item in project["objects"]:  # What the person chose for the characters, kept in the project so that it stays reproducible.
+        if item["type"] == "character" and ctx.cast(item["id"]).get("look"):
+            item["look"] = ctx.cast(item["id"])["look"]
+    write_json(ctx.out / "project.json", project)
+    write_json(ctx.out / "timeline/timeline.json", read_json(folder / "timeline/timeline.json"))
+    shutil.rmtree(folder, ignore_errors=True)
+
+
+def redo_notes(ctx, mistakes):
+    """Notes for the planner: which chunks to draw anew and why. Raises if a chunk has had its chances."""
+    notes = dict(ctx.notes("visual_planning"))
+    for chunk, reasons in mistakes.items():
+        times = notes.get(chunk, {"times": 0})["times"] + 1
+        if times > REPAIRS:
+            raise StageError(f"{chunk} still fails after {REPAIRS} repairs: {'; '.join(reasons)}", permanent=True)
+        notes[chunk] = {"times": times, "mistakes": reasons}
+    return notes
+
+
+def scene_construction(ctx):
+    checked = ctx.engine.do("project.validate", project=str(ctx.job))
+    if checked["data"]["not_checked"]:
+        raise StageError("The engine cannot draw all of it: " + "; ".join(checked["data"]["not_checked"]), permanent=True)
+    write_json(ctx.out / "timeline/resolved.json", ctx.engine.do("timeline.resolve", project=str(ctx.job))["data"])
+
+
+def animation(ctx):
+    """A sheet with one picture for every second, for people and models that want to see the video at a glance."""
+    checked = ctx.engine.do("project.validate", project=str(ctx.job))
+    bad = [w for w in checked["warnings"] if w["code"] in qa.PICTURE]
+    if bad:
+        raise StageError("The engine warns: " + "; ".join(w["message"] for w in bad), errors=bad)
+    frames, count = ctx.job / "state/frames", -(-checked["data"]["duration_ms"] // 1000)
+    shutil.rmtree(frames, ignore_errors=True)
+    for second in range(count):
+        ctx.check()
+        ctx.engine.do("scene.preview", project=str(ctx.job), at_ms=min(second * 1000 + 500, checked["data"]["duration_ms"] - 40), profile="draft", out=f"state/frames/{second:03}.png")
+        ctx.progress(second + 1, count, "pictures")
+    (ctx.out / "previews").mkdir(exist_ok=True)
+    wide = ctx.brief.get("format", "wide") == "wide"
+    columns = 6 if wide else 10
+    done = subprocess.run([ctx.ffmpeg, "-v", "error", "-y", "-i", str(frames / "%03d.png"), "-vf", f"scale={320 if wide else 180}:-2,tile={columns}x{-(-count // columns)}:padding=4", "-frames:v", "1", str(ctx.out / "previews/contact_sheet.png")], capture_output=True, timeout=300)
+    if done.returncode:
+        raise StageError("FFmpeg could not make the contact sheet: " + done.stderr.decode(errors="replace")[:300])
+    shutil.rmtree(frames, ignore_errors=True)
+
+
+# ---- Sound and video ----
+
+def audio_mix(ctx):
+    mixed = ctx.engine.do("audio.mix", project=str(ctx.job))
+    sound, loud = mixed["data"]["audio"], [w for w in mixed["warnings"] if w["code"] in ("W_LOUDNESS", "W_AUDIO_CLIPPING")]
+    if sound["silent"] or loud:
+        raise StageError("The sound is not right: " + ("it is silent" if sound["silent"] else loud[0]["message"]), permanent=True)
+    ctx.made("audio/mix.wav")
+
+
+def preview_render(ctx):
+    ctx.llm.release()
+    done = ctx.render("render.preview")
+    keep(ctx, done, "state/preview_render.json")
+
+
+def final_render(ctx):
+    ctx.llm.release()
+    done = ctx.render("render.final", encoder=ctx.config["render"].get("video_encoder", "auto"))
+    keep(ctx, done, "state/final_render.json")
+
+
+def keep(ctx, done, name):
+    for output in done["outputs"]:
+        if output["path"] != "audio/mix.wav":  # That one belongs to the stage before.
+            ctx.made(output["path"])
+    write_json(ctx.out / name, {"data": done["data"], "outputs": done["outputs"], "warnings": done["warnings"]})
+
+
+def judge(ctx, stage, scale):
+    made = read_json(ctx.job / f"state/{stage}.json")
+    video = next(o["path"] for o in made["outputs"] if o["kind"] == "video")
+    files = {name: read_json(ctx.job / path) for name, path in (("project", "project.json"), ("timeline", "timeline/timeline.json"), ("resolved", "timeline/resolved.json"), ("script", "script/script.json"),
+                                                               ("review", "script/script_review.json"), ("storyboard", "storyboard/storyboard.json"))}
+    checks = qa.inspect(ctx.job / video, made["data"], made["warnings"], ffmpeg=ctx.ffmpeg, ffprobe=ctx.ffprobe, scale=scale, **files)
+    return qa.report(checks, video, made["warnings"])
+
+
+def preview_qa(ctx):
+    found = require(judge(ctx, "preview_render", 0.5), "qa_report")
+    write_json(ctx.out / "reports/preview_qa.json", found)
+    failed = [c for c in found["checks"] if not c["passed"]]
+    if not failed:
+        return
+    said = "; ".join(f"{c['id']}{' in ' + c['chunk_id'] if 'chunk_id' in c else ''}: {c.get('measured')}" for c in failed)
+    blamed = {}
+    for check in failed:
+        if check["group"] == "animation" and "chunk_id" in check or check["id"] == "no_frozen_picture":
+            blamed.setdefault(check["chunk_id"], []).append(str(check.get("measured")))
+    if len(failed) == sum(map(len, blamed.values())):
+        raise GoBack("visual_planning", [said], redo_notes(ctx, blamed))
+    raise StageError("The preview does not pass: " + said, permanent=True)
+
+
+def final_qa(ctx):
+    found = require(judge(ctx, "final_render", 1), "qa_report")
+    write_json(ctx.out / "reports/final_qa.json", found)
+    failed = [c for c in found["checks"] if not c["passed"]]
+    if failed:
+        raise StageError("The finished video does not pass: " + "; ".join(f"{c['id']}: {c.get('measured')}" for c in failed), permanent=True)
+
+
+def packaging(ctx):
+    made, info = read_json(ctx.job / "state/final_render.json"), ctx.engine.do("engine.info")["data"]
+    line = read_json(ctx.job / "timeline/timeline.json")
+    face = next((s for s in line["shots"] if s["preset"] == "character_closeup"), line["shots"][0])
+    ctx.engine.do("scene.preview", project=str(ctx.job), at_ms=face["start_ms"] + 400, out="state/thumbnail.png")
+    (ctx.out / "final").mkdir(exist_ok=True)
+    shutil.move(ctx.job / "state/thumbnail.png", ctx.out / "final/thumbnail.png")
+    kinds = {"final/video.mp4": "video", "final/video.srt": "subtitle", "final/video.vtt": "subtitle", "final/thumbnail.png": "frame", "script/script.json": "other", "brief/fact_sheet.json": "other", "storyboard/storyboard.json": "other",
+             "project.json": "project", "timeline/timeline.json": "timeline", "timeline/resolved.json": "resolved_timeline", "reports/preview_qa.json": "report", "reports/final_qa.json": "report", "previews/contact_sheet.png": "contact_sheet", "audio/mix.wav": "audio"}
+    kinds.update({f"audio/{l['id']}{end}": kind for l in line["audio"]["dialogue"] for end, kind in ((".wav", "audio"), (".alignment.json", "other"))})
+    outputs = []
+    for path, kind in kinds.items():
+        file = ctx.out / path if (ctx.out / path).exists() else ctx.job / path
+        if not file.is_file():
+            raise StageError(f"{path} is missing.")
+        outputs.append({"kind": kind, "path": path, "bytes": file.stat().st_size, "sha256": file_digest(file)})
+    voices = {who: "{} at speed {}".format(*ctx.voice_of(who)) for who in ("balthazar", "octopus")}
+    data = made["data"]
+    write_json(ctx.out / "reports/production_report.json", require({
+        "schema_version": "1.0", "kind": "production_report", "job_id": ctx.id, "engine_version": info["engine"]["version"],
+        "schema_versions": {kind: "1.0" for kind in ("project", "timeline", "script", "storyboard")},
+        "models": [{"role": "language model", "name": ctx.llm.name}, *({"role": f"voice of {who}", "name": ctx.tts.name, "version": name} for who, name in voices.items()),
+                   {"role": "renderer", "name": " ".join(str(v) for k, v in data["renderer"].items() if k in ("backend", "device", "library", "driver_version"))}, {"role": "video encoder", "name": data["video_encoder"], "version": data["ffmpeg"][:80]}],
+        "duration_ms": round(data["frames"] * 1000 * data["fps"]["den"] / data["fps"]["num"]), "checks": read_json(ctx.job / "reports/final_qa.json")["checks"],
+        "frames_hash": digest([chunk["frames_hash"] for chunk in data["chunks"]]), "outputs": outputs,
+        "warnings": made["warnings"] + [{"code": "W_PRODUCTION", "severity": "warning", "message": message} for message in ctx.warnings()],
+        "regenerated_chunks": sorted(ctx.notes("visual_planning"))}, "production_report"))
+
+
+BRIEF, SHEET, SCRIPT, STORY, BOARD, REVIEW = "brief/brief.json", "brief/fact_sheet.json", "script/script.json", "script/story_chunks.json", "storyboard/storyboard.json", "script/script_review.json"
+FILES = ["project.json", "timeline/timeline.json"]
+voices = lambda ctx: [ctx.tts.name, *(ctx.voice_of(who) for who in ("balthazar", "octopus"))]
+looks = lambda ctx: [ctx.cast(who).get("look") for who in ("balthazar", "octopus")]
+STAGES = [
+    Stage("topic", topic, settings=lambda ctx: ctx.brief),
+    Stage("research", research, [BRIEF], model=True, settings=lambda ctx: ctx.config["research"]),
+    Stage("script", script, [BRIEF, SHEET], model=True),
+    Stage("script_review", script_review, [SHEET, SCRIPT], model=True),
+    Stage("segmentation", segmentation, [SHEET, SCRIPT], model=True),
+    Stage("voice", voice, [SCRIPT], settings=voices),
+    Stage("visual_planning", visual_planning, [SHEET, SCRIPT, STORY, "audio/"], model=True, engine=True),
+    Stage("timeline", timeline, [SHEET, SCRIPT, BOARD, "audio/"], engine=True, settings=looks),
+    Stage("scene_construction", scene_construction, FILES + ["audio/"], engine=True),
+    Stage("animation", animation, FILES + ["audio/"], engine=True),
+    Stage("audio_mix", audio_mix, FILES + ["audio/"], engine=True),
+    Stage("preview_render", preview_render, FILES + ["audio/"], engine=True),
+    Stage("preview_qa", preview_qa, ["state/preview_render.json", REVIEW, SCRIPT, *FILES]),
+    Stage("final_render", final_render, FILES + ["audio/"], engine=True, settings=lambda ctx: ctx.config["render"].get("video_encoder", "auto")),
+    Stage("final_qa", final_qa, ["state/final_render.json", REVIEW, SCRIPT, *FILES]),
+    Stage("packaging", packaging, ["state/final_render.json", "reports/final_qa.json", "previews/contact_sheet.png", *FILES], engine=True)]
+CHECKPOINTS = {"script_review": "script", "visual_planning": "storyboard", "preview_qa": "preview", "final_qa": "final"}  # Stages after which a person may want to look.
+REJECTED = {"script": "script", "storyboard": "visual_planning", "preview": "visual_planning", "final": "visual_planning"}  # Where a "no" leads.

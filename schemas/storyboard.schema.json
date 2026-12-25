@@ -61,7 +61,12 @@
                   "$ref": "common.schema.json#/definitions/object_id"
                 },
                 "stage": {
-                  "$ref": "common.schema.json#/definitions/object_id"
+                  "allOf": [
+                    {
+                      "$ref": "common.schema.json#/definitions/object_id"
+                    }
+                  ],
+                  "description": "studio, or the ID of a visual, which then fills the picture."
                 },
                 "preset": {
                   "$ref": "common.schema.json#/definitions/preset_name"
@@ -75,6 +80,14 @@
                 "transition": {
                   "type": "string",
                   "minLength": 1
+                },
+                "focus": {
+                  "allOf": [
+                    {
+                      "$ref": "common.schema.json#/definitions/object_ref"
+                    }
+                  ],
+                  "description": "A part of a visual that the camera goes close to during the shot."
                 }
               }
             },
@@ -144,11 +157,17 @@
               ],
               "properties": {
                 "id": {
-                  "$ref": "common.schema.json#/definitions/object_id"
+                  "allOf": [
+                    {
+                      "$ref": "common.schema.json#/definitions/object_id"
+                    }
+                  ],
+                  "description": "The same ID in a later chunk goes on with the same picture. Then props must be equal."
                 },
                 "component": {
                   "type": "string",
-                  "minLength": 1
+                  "minLength": 1,
+                  "description": "A component from the capability manifest, or \"text\" for one or two lines of big words, with the props lines [{text, color}] and the action pop {line}."
                 },
                 "surface": {
                   "allOf": [
@@ -206,10 +225,55 @@
                 }
               }
             }
+          },
+          "effects": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "effect",
+                "at",
+                "duration_ms"
+              ],
+              "properties": {
+                "effect": {
+                  "$ref": "common.schema.json#/definitions/object_id"
+                },
+                "at": {
+                  "$ref": "common.schema.json#/definitions/time_ref"
+                },
+                "duration_ms": {
+                  "type": "integer",
+                  "minimum": 100,
+                  "maximum": 15000
+                },
+                "target": {
+                  "$ref": "common.schema.json#/definitions/object_ref"
+                },
+                "params": {
+                  "type": "object",
+                  "description": "Checked in the semantic pass against the parameter schema published in the capability manifest."
+                }
+              }
+            }
           }
         }
       },
       "minItems": 1
+    },
+    "format": {
+      "type": "string",
+      "enum": [
+        "wide",
+        "vertical"
+      ],
+      "default": "wide"
+    },
+    "screen_title": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Shown on the main monitor while it has nothing else to show."
     }
   }
 }

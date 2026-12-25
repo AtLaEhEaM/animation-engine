@@ -1,0 +1,49 @@
+@page "/assets"
+@{ ViewData["Title"] = "Assets"; }
+@section Head {
+    <link rel="stylesheet" href="~/css/production.css" asp-append-version="true">
+}
+@section Scripts {
+    <script type="module" src="~/js/assets.js"></script>
+}
+<h1>Assets</h1>
+<partial name="_Service" />
+<section aria-labelledby="add-title">
+    <h2 id="add-title">Add pictures and sounds</h2>
+    <div id="drop" class="panel drop">
+        <label class="button" for="pick">Choose files</label>
+        <input id="pick" class="hidden" type="file" accept=".png,.wav,.ogg" multiple>
+        <span class="quiet">or drop them here: PNG, WAV or OGG, up to 30 MB each. Nothing is used in a video before you approve it.</span>
+    </div>
+    <form id="generate" class="panel form" hidden>
+        <div>
+            <label for="prompt">Or describe a picture for the image model</label>
+            <textarea id="prompt" rows="3" required></textarea>
+        </div>
+        <div class="columns">
+            <div>
+                <label for="picture-name">Name</label>
+                <input id="picture-name" required placeholder="prop_coffee_cup">
+            </div>
+            <div>
+                <label for="picture-size">Shape</label>
+                <select id="picture-size">
+                    <option value="1024x1024">Square</option>
+                    <option value="1536x1024">Wide</option>
+                    <option value="1024x1536">Tall</option>
+                </select>
+            </div>
+        </div>
+        <label class="tick"><input id="clear" type="checkbox" checked> Transparent background</label>
+        <div class="row"><button class="main" id="make">Make the picture</button><span id="making" class="quiet" role="status"></span></div>
+        <p class="quiet">The description is sent to the service named under Settings, which may charge for it.</p>
+    </form>
+</section>
+<section aria-labelledby="inbox-title">
+    <h2 id="inbox-title">Waiting for your approval</h2>
+    <div id="inbox" class="list"></div>
+</section>
+<section aria-labelledby="library-title">
+    <h2 id="library-title">Library</h2>
+    <div id="library" class="gallery"></div>
+</section>

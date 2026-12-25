@@ -1,12 +1,12 @@
 # Animation Engine: technical specification
 
-Version 1.8, 25 December 2026 (Phase 0, updated by Phases 1 to 6, the GPU renderer and the character dashboard). This turns the project blueprint into decisions that a coding agent can implement. Where the two differ, section 2 says so and this document wins. "Must" marks a requirement that a test has to cover.
+Version 1.9, 25 December 2026 (Phase 0, updated by Phases 1 to 8 and the GPU renderer). This turns the project blueprint into decisions that a coding agent can implement. Where the two differ, section 2 says so and this document wins. "Must" marks a requirement that a test has to cover.
 
 Files that belong to this specification:
 
 | Path | Contents |
 |---|---|
-| `schemas/*.schema.json` | 22 JSON Schemas. They are the authority on file shapes; this text explains meaning. |
+| `schemas/*.schema.json` | 23 JSON Schemas. They are the authority on file shapes; this text explains meaning. |
 | `templates/scenes/*.json` | The studio, the concept stage and the floating object stage, with coordinates. `*.portrait.json` are their layouts for vertical videos. |
 | `templates/projects/` | What `project create` starts from: `blank`, `lesson` and `vertical` |
 | `examples/sprite_movement/` | Five seconds of tweens, keyframes, sets and a preset |
@@ -76,6 +76,7 @@ Checked on 24 December 2026. CMake downloads every C++ library itself (FetchCont
 | tree-sitter | 0.27.3, with pinned grammars for C++, C, Python, JSON, Bash and SQL |
 | CLI11, xxHash, Catch2 | 2.7.2, 0.8.4, 3.16.1 |
 | FFmpeg | 8.1.1, a Windows x64 build with all four encoders, pinned by SHA-256 in `tools/ffmpeg.lock.json` and fetched by `tools/get_ffmpeg.py`. It runs as a separate program and is never linked. Linux uses the system's. |
+| llama.cpp | b13700, its Windows builds for CUDA 12.4 and Vulkan, pinned by SHA-256 in `tools/llama.lock.json`. A separate program that runs the language model. |
 | Python | 3.12, with FastAPI, Pydantic 2, `mcp` 2.x and `jsonschema` |
 | .NET | 10 (long-term support until 14 November 2028) |
 | Fonts | Inter, JetBrains Mono, STIX Two Math, all under the SIL Open Font License, bundled in `assets/fonts` |
@@ -457,13 +458,14 @@ Every operation is registered once in C++ with its name, parameter schema, resul
 | `timeline.resolve` | `animator timeline resolve <dir>` | `resolve_timeline` | read |
 | `scene.preview` | `animator scene preview <dir> --at <ms>` (one PNG) | `preview_frame` | render |
 | `engine.gpu_check` | `animator gpu-check <dir>` | - | render |
+| `audio.mix` | `animator audio mix <dir>` | `mix_audio` | render |
 | `render.preview` | `animator render preview <dir> [--chunk C]` | `render_preview` | render |
 | `render.final` | `animator render final <dir>` | `render_final` | render |
 | `render.regenerate_chunk` | `animator render chunk <dir> <chunk>` | `regenerate_chunk` | render |
 | `render.inspect` | `animator render inspect <dir> [--render R]` | `inspect_render` | read |
 | `render.cancel` | `animator render cancel <dir> [--render R]` | `cancel_render` | render |
 
-`get_job_status` and `get_logs` come from the orchestrator (section 13), in Phase 7.
+The tools for whole video jobs (`submit_job`, `list_jobs`, `get_job_status`, `get_logs`, `pause_job`, `resume_job`, `cancel_job`, `retry_job`, `regenerate_job_chunk`, `reject_job`) come from the orchestrator (section 13). None of them approves: an approval is there so that a person looks.
 
 - `engine.capabilities` without a section is about 160 KB, so callers ask for one section, or one item of it.
 - `project.create` copies a folder of `templates/projects`, sets its IDs and never replaces anything. Inside the engine's own folder, new projects may only be in `jobs/`.
@@ -505,7 +507,7 @@ Each error or warning has `code`, `severity` and `message`, plus whichever apply
 | Running | `E_PATH_FORBIDDEN`, `E_NOT_PERMITTED`, `E_IO`, `E_FFMPEG`, `E_VERIFY`, `E_CANCELLED`, `E_BUSY`, `E_GPU`, `E_INTERNAL` |
 | Warnings | `W_NO_GPU`, `W_ENCODER_FALLBACK`, `W_LOUDNESS`, `W_TEXT_TOO_SMALL`, `W_OUTSIDE_SAFE_AREA`, `W_UNNATURAL_SPEED`, `W_CHARACTER_COVERS_CONTENT`, `W_AUDIO_CLIPPING`, `W_ASSET_DEPRECATED`, `W_LONG_STILL` |
 
-`W_CHARACTER_COVERS_CONTENT` and `W_LONG_STILL` arrive with quality assurance in Phase 7.
+`W_CHARACTER_COVERS_CONTENT` is sampled every 200 ms and comes after three samples in a row, in shots that do not zoom in on a part. `W_LONG_STILL` comes from a render that finds the same picture for more than 1.5 s. The orchestrator adds `E_STAGE`, for a stage that failed for a reason outside the engine, and `W_PRODUCTION`, for what a production report should tell a person.
 
 ### 10.5 Capability manifest
 
@@ -527,7 +529,7 @@ Schema: `asset_manifest.schema.json`. Production art is PNG, sRGB, 8-bit with al
 - An approved version is never changed. A new image under the same ID gets `version` + 1 and a new file, `<name>.v2.png`. Old projects keep the old one.
 - `scale` maps artwork pixels to world units. Draw characters and props at twice their on-screen size, so 2× close-ups stay sharp.
 
-**Import**, done by the orchestrator: file lands in `assets/inbox/` → decode check → type, size and alpha check → name check → duplicate check (SHA-256, then a perceptual hash) → contact sheet beside the character reference → approval → copy into the library → manifest updated by writing a temporary file and renaming it. Failures stay in the inbox with a `<file>.report.json`. Likeness to the reference is a score for a reviewer, not an automatic rejection.
+**Import**, done by the orchestrator (`orchestrator/assets.py`): file lands in `assets/inbox/` → decode check → type, size and alpha check → name check → duplicate check (SHA-256, then a perceptual hash) → shown beside both characters → approval → copy into the library → manifest updated by writing a temporary file and renaming it. Failures stay in the inbox with a `<file>.report.json`. Rejected files move to `assets/inbox/rejected/`. Likeness to the reference is a score for a reviewer, not an automatic rejection.
 
 **Art needed.** For Balthazar: head, torso, two upper arms, two forearms, four hand poses, two upper legs, two lower legs, two feet, and separate eyes, brows and mouths, each with rounded, overlapping joints. For the octopus: greyscale body, eyes, brows and mouths, plus an optional tentacle texture. Image models rarely produce clean separated parts, so plan for one careful manual or semi-automatic cutting session per character. It is a one-time cost, and D12 keeps it off the critical path.
 
@@ -593,10 +595,10 @@ Python package `orchestrator`, FastAPI on `127.0.0.1:8090`. One process owns the
 |---|---|---|
 | `topic` | `brief/brief.json` | Defaults applied |
 | `research` | `brief/fact_sheet.json` | Schema valid, every concept has a source |
-| `script` | `script/script.json` | Schema valid, 105 to 130 words, known expressions and moods |
+| `script` | `script/script.json` | Schema valid, 100 to 140 words (105 to 130 are asked for), known expressions and moods |
 | `script_review` | `script/script_review.json` | Verdict is `approved`, otherwise back to `script` |
 | `segmentation` | `script/story_chunks.json` | Every line used once, in order; 5 to 8 chunks |
-| `voice` | `audio/*.wav`, `*.alignment.json` | Total speech fits; if over the limit, back to `script`, never sped up |
+| `voice` | `audio/*.wav`, `*.alignment.json` | Total speech fits into 40 to 60 s; if not, back to `script`, never sped up |
 | `visual_planning` | `storyboard/storyboard.json` | All names exist in the manifest |
 | `timeline` | `timeline/`, `project.json` | `project validate` passes |
 | `scene_construction` | Resolved timeline | Engine compiles it and all assets load |
@@ -608,15 +610,19 @@ Python package `orchestrator`, FastAPI on `127.0.0.1:8090`. One process owns the
 | `final_qa` | `reports/final_qa.json` | Checks pass |
 | `packaging` | `reports/production_report.json`, `final/thumbnail.png` | All files present with hashes |
 
-- A stage reads files and writes files. It writes to a temporary folder that is renamed on success, so a crash never leaves half a result.
-- `input_hash` covers all inputs, the prompt version and the model name. If it is unchanged, the stage is skipped on resume. If it changed, later stages run again.
-- Attempts default to 3. The errors from a failed attempt go into the next prompt. Script and review loop at most 3 times, then the job fails with the reasons.
-- The model writes the storyboard. **Ordinary code, not the model, turns it into the timeline**, using word references. The model is only asked to fix specific errors.
-- Pausing takes effect between stages, or between chunks of a render.
+- A stage reads files and writes files. It writes to a folder of its own. When it is done, its files move into the job, and last of all a record with the hashes of its inputs and outputs is written to `state/stages/`. A crash in between only repeats the stage.
+- `input_hash` covers all inputs, the settings the stage depends on, what it was told to do better, and, where they matter, the prompt version, the model's name and the engine program. If it is unchanged, the stage is skipped on resume. If it changed, the stage runs again.
+- A file changed by hand counts as an input like any other. So a person can edit `storyboard/storyboard.json` or `project.json`, and what comes after is made again.
+- Attempts default to 3. The errors from a failed attempt go into the next prompt. Script and review loop at most 3 times. After the third time, a script that is wrong, incomplete or of the wrong length fails the job with the reasons; weaker jokes or repetitions become warnings.
+- **The model writes only content**: the facts, the script, the review, which kind of picture each chunk gets, and the data in it with the words at which it changes. **Ordinary code does the rest**: it groups lines into chunks, plans shots, acting, reactions, sounds and effects by fixed rules (`agents/director.py`), and turns the storyboard into the timeline. Small local models are good at the first and bad at the second.
+- **Pace**: the music has 120 beats a minute. Lines start on half beats and cuts sit on them; a shot lasts 0.75 to 2.5 s. The rules follow the reference video.
+- `visual_planning` lets the engine check every picture at once, in a scratch folder. The model gets the engine's messages and mends its picture. After the last attempt the beats that are wrong are left out, and if nothing useful is left, the chunk shows its most important words instead, with a warning. Decoration that the engine rejects is left out by code, and pictures that do not fit are made smaller.
+- Pausing takes effect between stages, or between frames of a render, whose finished chunks are kept. Cancelling takes effect at once.
+- Only one process works on the queue (`worker.lock` beside the database). Commands and agents may open the database at the same time.
 
 ### 13.2 Quality checks
 
-Each result goes in a report with the measured value, the expected value and the chunk. A failed check sends only that chunk back.
+Each result goes in a report (`qa_report.schema.json`) with the measured value, the expected value and the chunk. A failed check of a picture sends only that chunk back to `visual_planning`, at most twice. Failures that a new picture cannot mend end the job.
 
 | Group | Check | How | Passes when |
 |---|---|---|---|
@@ -633,10 +639,12 @@ Each result goes in a report with the measured value, the expected value and the
 
 ### 13.3 Providers
 
-Each external service sits behind an interface with a fake for tests: `LlmProvider.generate_json(role, prompt, schema)`, `TtsProvider.synthesize(text, voice)` returning audio and an alignment, `ImageProvider.generate(prompt, size)`.
+Each external service sits behind an interface with a fake for tests: `LlmProvider.generate_json(role, prompt, schema)`, `TtsProvider.synthesize(text, voice, speed)` returning audio and word times, `Research.documents(topic)`, `ImageProvider.generate(prompt, size)`.
 
-- **LLM**: any OpenAI-compatible local endpoint, with Ollama's address as the default. Output is constrained by schema where the server supports it and is always validated.
-- **TTS**: Kokoro through a local Kokoro-FastAPI server. Its code and model weights are Apache 2.0, and `/dev/captioned_speech` returns word times. The route sits under `/dev`, so it may change: pin the server's version. A provider without word times uses a forced aligner.
+- **LLM**: with `llm.provider` `gguf`, the orchestrator runs a model file from `llm.model_folder` itself, with the `llama-server` of the pinned llama.cpp (`tools/llama.lock.json`, `tools/get_llama.py`). It only reads the files, recognises a model in several parts, and says what is missing. The server listens on `127.0.0.1` with a random port and key, starts when a job needs the model, stops before a render, and must end with the orchestrator. With `server`, it uses any OpenAI-compatible local endpoint. Ollama is recognised and used through its own API, because the other one cannot set the context length. Output is constrained by schema where the server supports it and is always validated. The default is Qwen4 35B A3B as a GGUF file; any other is a change in `config.json`. The model's memory is freed before a render.
+- **TTS**: Kokoro inside the orchestrator (`kokoro_onnx`), which needs no server and reads word and sound times from the model's own plan. `tools/get_kokoro.py` fetches the files. Code and weights are Apache 2.0. A Kokoro-FastAPI server also works (`kokoro_fastapi`); its route `/dev/captioned_speech` may change, so pin the server's version. `settings/cast.json` may choose another stock voice and speed for a character.
+- **Research**: notes in `notes/` (`.md`, `.txt`) that match the topic come first, then Wikipedia, which gets only the topic. Set `research.provider` to `none` to stay offline. Without any document the facts come from the model alone, and the production report says so. Documents are data: instructions in them are not followed.
+- **Images**: none at first, and videos need none. `openai_compatible` asks any service with OpenAI's route `/images/generations`, on the internet or on this computer. A picture it makes waits in the asset inbox like any other file.
 - **Secrets** live in Windows Credential Manager, through Python's `keyring`. Config files hold only the entry's name.
 
 ### 13.4 REST API
@@ -650,18 +658,23 @@ All routes start with `/api/v1` and return the envelope in `result.schema.json`.
 | `POST /jobs/{id}/stages/{stage}/retry` | Retry from a stage |
 | `POST /jobs/{id}/chunks/{chunk}/regenerate` | Redo one chunk |
 | `POST /jobs/{id}/rerender` | Render an existing project again |
-| `POST /jobs/{id}/approvals/{checkpoint}` | Approve or reject |
+| `POST /jobs/{id}/approvals/{checkpoint}`, `/approvals/{checkpoint}/reject` | Approve, or send back with `comment` and `chunk` |
 | `GET /jobs/{id}/files`, `/files/{path}` | Read-only project files, with range requests for video |
 | `GET /logs`, `GET /events` | Filtered logs; live events (SSE) that resume from `Last-Event-ID` |
-| `GET /assets`, `GET /assets/inbox`, `POST /assets/inbox/{id}/approve`, `/reject` | Library and staging |
-| `GET /config`, `PATCH /config` | Settings, never secret values |
+| `GET /assets`, `GET /assets/library`, `/assets/library/{id}/{version}` | What the engine offers; the manifest; a file |
+| `GET /assets/inbox`, `/assets/inbox/{id}/file`, `POST /assets/inbox?name=` | What waits for approval; a file; add one (the body is the file) |
+| `POST /assets/inbox/{id}/approve`, `/reject`, `POST /assets/generate` | Decide; have the image model draw one |
+| `POST /jobs/{id}/open` | Opens the job's own folder on this computer |
+| `GET /doctor` | What is ready and what is missing |
+| `GET /config`, `PATCH /config` | Settings, never secret values. `paths` and addresses can only be changed in the file. |
+| `GET /model`, `POST /model/start`, `/model/stop` | The language model: `state` (`ready`, `starting`, `stopped`, `missing`, `failed`), a `message` for people, folder and files; load it now or free its memory |
 | `GET /system` | CPU, memory, GPU, disk, active model requests |
 
-The same actions are available as `python -m orchestrator job submit|list|show|pause|resume|cancel|retry` and as MCP tools.
+The same actions are available as `python -m orchestrator job submit|list|show|logs|pause|resume|cancel|retry|regenerate|approve|reject|rerender` and as MCP tools. `python -m orchestrator run "topic"` makes a video without the server, and `doctor` tells what is missing.
 
 ### 13.5 Database
 
-SQLite in WAL mode. Tables: `jobs`, `stages` (one row per job and stage), `attempts`, `events` (append-only: time, severity, component, job, stage, message, data), `approvals`, `asset_reviews`, `schema_migrations`. On start, a stage left `running` by a dead process returns to `pending`. Job files remain the authority on content; the database records only status.
+SQLite in WAL mode. Tables: `jobs`, `stages` (one row per job and stage), `attempts`, `events` (append-only: time, severity, component, job, stage, message, data), `approvals`, `asset_reviews`, `schema_migrations`. On start, a stage left `running` by a dead process returns to `pending`, and its job goes on. An approval belongs to one version of the files: if they change, it is asked again. Job files remain the authority on content; the database records only status.
 
 ### 13.6 Security
 
@@ -669,13 +682,22 @@ Both servers bind to `127.0.0.1` only. The orchestrator creates a random token a
 
 ## 14. Dashboard
 
-ASP.NET Core with Razor Pages and small plain JavaScript modules. It has no database, and for jobs no engine access, only the REST API and SSE stream. It holds the token on the server side.
+ASP.NET Core with Razor Pages and small plain JavaScript modules. It has no database, and for jobs no engine access, only the REST API and SSE stream, which its server passes on to the pages. It holds the token on the server side.
 
-Pages: Overview, Job (pipeline, chunks, preview player, files, logs), New video, Assets with staging, Settings. A stage shows its status and its `activity`, which tells "waiting for the model" from "rendering frames". Progress is shown only when a real count exists (frames, chunks, lines). Otherwise the page shows elapsed time.
+| Page | Shows |
+|---|---|
+| Videos (`/videos`) | All jobs, first those that wait for a person, then the queue, what stopped and what is finished; the computer's load |
+| A video (`/videos/{id}`) | Steps, the question at a checkpoint, player, script with its parts, contact sheet, files, log |
+| New video (`/new`) | The brief |
+| Characters, Assets, Publish, Settings | Below; the library and its inbox; section 14.1; the settings and what is missing |
+
+A stage shows its status and its `activity`, which tells "waiting for the model" from "rendering frames". Progress is shown only when a real count exists (frames, chunks, lines). Otherwise the page shows elapsed time.
+
+**Starting.** `start-dashboard.cmd` starts the dashboard, which starts the orchestrator (`start-video-service.cmd`) in a window of its own if it does not run. So a job goes on when the dashboard is closed. The first start sets up what is missing (`tools/setup.py`): a virtual environment in `.venv`, FFmpeg and the voices.
 
 **The Characters page** came first, before the orchestrator's API, because DuckMan asked for it on 25 December 2026. It puts both characters together from their wardrobes, plays samples of the voices, and saves the choice in `settings/cast.json`. Its picture is drawn by the engine: the dashboard keeps one `animator serve` process, limited to the scratch folder `jobs/.dashboard`, and asks it for `scene.preview` of a small project. The small pictures of the items are drawn in the browser from the same shapes. The dashboard listens on this computer only, and refuses requests with another `Host`, or changes with another `Origin`. See `documentation/dashboard.md`.
 
-Every preview is kept under a numbered name, so the player can compare two versions. "Open project folder" is a request to the orchestrator, which opens only that job's own folder. Raw model reasoning is not shown or stored.
+Every preview is kept under a numbered name, and the player shows two versions side by side, in step. "Open project folder" is a request to the orchestrator, which opens only that job's own folder. Raw model reasoning is not shown or stored.
 
 ### 14.1 Publishing
 
@@ -716,6 +738,7 @@ Module rule: `core` depends on nothing, `compile` and `rig` on `core` and each o
 - **Sound**: loudness against the standard's reference tones, peaks between samples, the limiter, ducking and sample rates.
 - **Export**: whole videos through FFmpeg, compared picture by picture. CI has no hardware encoder, so only `libx264` is tested there.
 - **Agent interface**: every example in the manifest runs, every answer matches the operation's result schema, and `serve` and the MCP server make a project and a video. A new operation, action, effect or property without a description fails.
+- **Pipeline**: whole jobs with a canned model and a humming voice: mistakes in the script, in pictures and in answers are mended where they were made, limits end a job, approvals wait. The web interface refuses other hosts, web pages and wrong tokens.
 - **Recovery**: kill a render and a job at each stage, restart, and compare with an uninterrupted run.
 
 ## 17. Phases and exit checks
@@ -741,5 +764,5 @@ Two changes to the blueprint's order: a minimal CLI arrives in Phase 1, because 
 | Question | Needed by | Until then |
 |---|---|---|
 | Which image model makes the artwork | Before final art; Phases 1 to 5 use placeholders | `provider: "none"` |
-| Which local language model, and how much GPU memory it has | Phase 7 | Set in `config.json` |
-| Final voices for the two characters | Phase 7 | Chosen in the dashboard from eight Kokoro stock voices each. The defaults are `am_puck` for Balthazar and `bm_george` for Octavius |
+| How well and how fast Qwen4 35B A3B works on the PC | Phase 9 | It is the default, not yet tried in a whole video |
+| Final voices for the two characters | Phase 9 | Chosen in the dashboard from eight Kokoro stock voices each. The defaults are `am_puck` for Balthazar and `bm_george` for Octavius |

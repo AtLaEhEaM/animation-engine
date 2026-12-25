@@ -342,6 +342,29 @@ TEST_CASE("small text and things near the edge give warnings") {
     CHECK(warned({{"label", "Edge"}}, {200, 540}) == std::set<std::string>{"W_OUTSIDE_SAFE_AREA"});
 }
 
+TEST_CASE("a character in front of something to read gives a warning") {
+    const auto warned = [](const char* mark) {
+        Json project = read_json(kRoot / "examples/character_demo/project.json");
+        Json timeline = read_json(kRoot / "examples/character_demo/timeline/timeline.json");
+        timeline["clips"] = Json::array();
+        timeline["shots"] = Json::array({timeline["shots"][0]});
+        timeline["shots"][0]["preset"] = "studio_wide";
+        for (Json& object : project["objects"])
+            if (object["id"] == "balthazar") object["transform"] = {{"mark", mark}};
+        const std::string stage = project["stages"][0]["id"];
+        project["objects"].push_back({{"id", "note"}, {"type", "text"}, {"text", "Read me"}, {"style", "title"}, {"size", 60}, {"stages", Json::array({stage})}, {"layer", "characters_back"}, {"transform", {{"position", {960, 620}}}}});
+        Diagnostics diagnostics;
+        const auto valid = check(project, timeline, kRoot / "examples/character_demo", diagnostics);
+        REQUIRE(valid);
+        check_picture(*compile_project(*valid, library()), *valid, diagnostics);
+        int count = 0;
+        for (const Diagnostic& each : diagnostics.warnings()) count += each.code == "W_CHARACTER_COVERS_CONTENT";
+        return count;
+    };
+    CHECK(warned("left_default") == 0);
+    CHECK(warned("center_front") == 1);
+}
+
 // ---- Effects on the whole picture, and vertical videos ----
 
 namespace {

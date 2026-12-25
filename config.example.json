@@ -7,7 +7,8 @@
     "ffprobe": "tools/ffmpeg/bin/ffprobe.exe",
     "assets": "assets",
     "jobs": "jobs",
-    "database": "database/jobs.db"
+    "database": "database/jobs.db",
+    "llama_server": "tools/llama/llama-server.exe"
   },
   "orchestrator": {
     "host": "127.0.0.1",
@@ -18,18 +19,32 @@
     "port": 8791
   },
   "llm": {
+    "provider": "gguf",
+    "model_folder": "T:\\models\\Qwen4-35B-A3B\\UD-Q4_K_M",
     "endpoint": "http://127.0.0.1:11434/v1",
-    "model": "set-me",
+    "model": "qwen3.5:9b",
     "timeout_s": 600,
-    "max_attempts": 3
+    "max_attempts": 3,
+    "context_tokens": 16384,
+    "reasoning_effort": "none"
   },
   "tts": {
-    "provider": "kokoro_fastapi",
+    "provider": "kokoro_onnx",
     "endpoint": "http://127.0.0.1:8880",
+    "model": "tools/kokoro/kokoro-v1.0.onnx",
+    "voices_file": "tools/kokoro/voices-v1.0.bin",
     "voices": {
       "balthazar": "am_puck",
       "octopus": "bm_george"
+    },
+    "speeds": {
+      "balthazar": 1.0,
+      "octopus": 1.08
     }
+  },
+  "research": {
+    "provider": "wikipedia",
+    "notes": "notes"
   },
   "image_generation": {
     "provider": "none"

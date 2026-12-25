@@ -60,6 +60,15 @@
           "type": "integer",
           "minimum": 40000,
           "maximum": 60000
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "wide",
+            "vertical"
+          ],
+          "default": "wide",
+          "description": "wide is 1920 x 1080, vertical is 1080 x 1920."
         }
       }
     },

@@ -92,7 +92,7 @@ private:
         value_["updated_at"] = utc_timestamp();
         written_ = Clock::now();
         const std::string text = value_.dump(2) + "\n";
-        // On Windows this fails while another program reads the file. The next update makes up for it.
+        // If this fails, because another program holds the file, the next update makes up for it.
         write_file_atomic(folder() / "status.json", std::as_bytes(std::span(text)));
     }
     void log() {
@@ -299,7 +299,7 @@ private:
         const double compared = seconds(begun);
 
         status_.enter("mixing");
-        const MixedSound mixed = mix_sound();
+        const MixedSound mixed = mix_project(valid_, library_, diagnostics_);
 
         std::string encoder = ffmpeg.choose_encoder(request_.encoder, profile_, request_.graphics, folder_ / kFolder / "cache" / "encoder.json");
         const auto drawing = Clock::now();
@@ -359,7 +359,6 @@ private:
         std::int64_t reused = 0;
         for (const Chunk& chunk : chunks_)
             if (chunk.state == "cached") reused += chunk.count;
-        const auto rounded = [](double value) { return std::round(value * 100.0) / 100.0; };
         report.data = {{"profile", request_.profile},
                        {"width", format_.width},
                        {"height", format_.height},
@@ -372,8 +371,7 @@ private:
                        {"workers", workers_},
                        {"streams", streams},
                        {"seconds", {{"comparing", compared}, {"drawing_and_encoding", drawn}, {"all", seconds(begun)}}},
-                       {"audio", mixed.silent ? Json{{"silent", true}}
-                                              : Json{{"silent", false}, {"loudness_lufs", rounded(mixed.loudness_lufs)}, {"true_peak_db", rounded(mixed.true_peak_db)}, {"gain_db", rounded(mixed.gain_db)}, {"limiter_db", rounded(mixed.limiter_db)}}}};
+                       {"audio", describe_mix(mixed)}};
         report.data["chunks"] = Json::array();
         for (const Chunk& chunk : chunks_) report.data["chunks"].push_back({{"id", chunk.id}, {"state", chunk.state}, {"first_frame", chunk.first}, {"frame_count", chunk.count}, {"frames_hash", chunk.frames_hash}});
         Json warnings = Json::array();
@@ -409,9 +407,22 @@ private:
     }
 
     void read_contents() {
+        const std::int64_t longest = 3 * static_cast<std::int64_t>(format_.fps.num) / (2 * static_cast<std::int64_t>(format_.fps.den));  // 1.5 s.
+        std::string last;
+        std::int64_t same = 0;
         for (Chunk& chunk : chunks_) {
             std::string all;
-            in_order(chunk.count, workers_, [&](std::int64_t i) { return renderer_.content_hash(chunk.first + i, format_.width, format_.height); }, [&](std::int64_t, std::string hash) { all += hash + "\n"; });
+            const auto take = [&](std::int64_t i, std::string hash) {
+                same = hash == last ? same + 1 : 0;
+                if (same == longest + 1) {
+                    Diagnostic still{.code = "W_LONG_STILL", .message = "The picture does not change for more than 1.5 seconds.", .file = {}, .pointer = {}, .object_id = {}, .chunk_id = chunk.id, .clip_id = {}, .time_ms = {}, .allowed_values = {}, .suggestion = "Add movement, such as a slow zoom_to of the camera."};
+                    still.time_ms = (chunk.first + i - same) * 1000 * format_.fps.den / format_.fps.num;
+                    diagnostics_.add(std::move(still));
+                }
+                all += hash + "\n";
+                last = std::move(hash);
+            };
+            in_order(chunk.count, workers_, [&](std::int64_t i) { return renderer_.content_hash(chunk.first + i, format_.width, format_.height); }, take);
             chunk.content = text_sha256(all);
             status_.check_cancelled();
         }
@@ -486,17 +497,6 @@ private:
         cache_.keep(chunk.key, chunk.count, chunk.frames_hash);
     }
 
-    MixedSound mix_sound() {
-        const auto plan = plan_mix(valid_, library_, diagnostics_);
-        if (!plan) throw ExportError("E_ASSET_FORMAT", "The sound cannot be mixed: " + diagnostics_.errors().front().message);
-        MixedSound out = mix(*plan);
-        if (!out.silent && out.limiter_db < -9.0)
-            diagnostics_.add("W_AUDIO_CLIPPING", "The limiter turns the sound down by up to " + std::to_string(std::lround(-out.limiter_db)) + " dB, which can be heard. Lower the loudest sounds.");
-        if (!out.silent && std::fabs(out.loudness_lufs - plan->loudness_lufs) > 1.0)
-            diagnostics_.add("W_LOUDNESS", "The sound is " + std::to_string(std::lround(out.loudness_lufs)) + " LUFS, but the project asks for " + std::to_string(std::lround(plan->loudness_lufs)) + ".");
-        return out;
-    }
-
     // The part of the mix that belongs to some frames. It ends with the last frame, padded with silence if need be.
     Sound sound_of(const Sound& all, std::int64_t first, std::int64_t count) const {
         const auto at = [&](std::int64_t frame) { return static_cast<std::size_t>(frame * project_.fps.den * kSampleRate / project_.fps.num) * 2; };
@@ -537,8 +537,35 @@ bool is_render_id(const std::string& id) {
 
 }  // namespace
 
+MixedSound mix_project(const ValidProject& valid, const Library& library, Diagnostics& diagnostics) {
+    const auto plan = plan_mix(valid, library, diagnostics);
+    if (!plan) throw ExportError("E_ASSET_FORMAT", "The sound cannot be mixed: " + diagnostics.errors().front().message);
+    MixedSound out = mix(*plan);
+    if (!out.silent && out.limiter_db < -9.0)
+        diagnostics.add("W_AUDIO_CLIPPING", "The limiter turns the sound down by up to " + std::to_string(std::lround(-out.limiter_db)) + " dB, which can be heard. Lower the loudest sounds.");
+    if (!out.silent && std::fabs(out.loudness_lufs - plan->loudness_lufs) > 1.0)
+        diagnostics.add("W_LOUDNESS", "The sound is " + std::to_string(std::lround(out.loudness_lufs)) + " LUFS, but the project asks for " + std::to_string(std::lround(plan->loudness_lufs)) + ".");
+    return out;
+}
+
+Json describe_mix(const MixedSound& mixed) {
+    if (mixed.silent) return {{"silent", true}};
+    const auto rounded = [](double value) { return std::round(value * 100.0) / 100.0; };
+    return {{"silent", false}, {"loudness_lufs", rounded(mixed.loudness_lufs)}, {"true_peak_db", rounded(mixed.true_peak_db)}, {"gain_db", rounded(mixed.gain_db)}, {"limiter_db", rounded(mixed.limiter_db)}};
+}
+
 RenderReport render_video(const Renderer& renderer, const ValidProject& valid, const Library& library, const RenderRequest& request, Diagnostics& diagnostics) {
     return Job(renderer, valid, library, request, diagnostics).run();
+}
+
+/// The status of a render. A render that is just starting has none yet, and on Windows it cannot be opened in the moment it is replaced, so this waits a little.
+static std::optional<std::vector<std::byte>> read_status(const fs::path& folder) {
+    std::error_code error;
+    for (int wait_ms = 5;; wait_ms *= 2) {
+        if (auto bytes = read_file(folder / "status.json")) return bytes;
+        if (wait_ms > 80 || !fs::is_directory(folder, error)) return std::nullopt;
+        std::this_thread::sleep_for(std::chrono::milliseconds(wait_ms));
+    }
 }
 
 std::optional<RenderState> inspect_render(const fs::path& project, const std::string& render_id) {
@@ -546,7 +573,7 @@ std::optional<RenderState> inspect_render(const fs::path& project, const std::st
     if (id.empty())
         if (const auto all = list_renders(project); !all.empty()) id = all.back();
     if (!is_render_id(id)) return std::nullopt;
-    const auto bytes = read_file(renders_folder(project) / id / "status.json");
+    const auto bytes = read_status(renders_folder(project) / id);
     if (!bytes) return std::nullopt;
     RenderState out{Json::parse(as_text(*bytes), nullptr, false), false};
     if (!out.status.is_object()) return std::nullopt;
