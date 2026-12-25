@@ -27,7 +27,8 @@
     {
       "frame": 15,
       "hashes": {
-        "linux-gcc": "fdbf1fff8a2028bfcbb60c3ca4f60462"
+        "linux-gcc": "fdbf1fff8a2028bfcbb60c3ca4f60462",
+        "windows-msvc": "fdbf1fff8a2028bfcbb60c3ca4f60462"
       },
       "image": "sprite_movement_0015.png",
       "project": "sprite_movement"
@@ -35,7 +36,8 @@
     {
       "frame": 40,
       "hashes": {
-        "linux-gcc": "53c9670ea377b49bb4bf50031f7e5f90"
+        "linux-gcc": "53c9670ea377b49bb4bf50031f7e5f90",
+        "windows-msvc": "53c9670ea377b49bb4bf50031f7e5f90"
       },
       "image": "sprite_movement_0040.png",
       "project": "sprite_movement"
@@ -43,7 +45,8 @@
     {
       "frame": 68,
       "hashes": {
-        "linux-gcc": "5c52cdc8c8bcf90187e947e0743f0134"
+        "linux-gcc": "5c52cdc8c8bcf90187e947e0743f0134",
+        "windows-msvc": "5c52cdc8c8bcf90187e947e0743f0134"
       },
       "image": "sprite_movement_0068.png",
       "project": "sprite_movement"
@@ -51,7 +54,8 @@
     {
       "frame": 100,
       "hashes": {
-        "linux-gcc": "cf8076e66b1af5f4cb37cd264668f7e1"
+        "linux-gcc": "cf8076e66b1af5f4cb37cd264668f7e1",
+        "windows-msvc": "cf8076e66b1af5f4cb37cd264668f7e1"
       },
       "image": "sprite_movement_0100.png",
       "project": "sprite_movement"
@@ -59,7 +63,8 @@
     {
       "frame": 140,
       "hashes": {
-        "linux-gcc": "8ae78277755afd10a758a15ad65a49cb"
+        "linux-gcc": "8ae78277755afd10a758a15ad65a49cb",
+        "windows-msvc": "8ae78277755afd10a758a15ad65a49cb"
       },
       "image": "sprite_movement_0140.png",
       "project": "sprite_movement"
@@ -67,7 +72,8 @@
     {
       "frame": 80,
       "hashes": {
-        "linux-gcc": "13c3b9454a6517f9c881033d140bd55b"
+        "linux-gcc": "13c3b9454a6517f9c881033d140bd55b",
+        "windows-msvc": "13c3b9454a6517f9c881033d140bd55b"
       },
       "image": "sprite_movement_0080.png",
       "project": "sprite_movement"
