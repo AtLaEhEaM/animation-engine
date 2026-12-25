@@ -233,7 +233,7 @@ class Worker:
         self.engine = engine or Engine(config.engine, config.jobs, config["render"].get("renderer", "auto"), config.tool("ffmpeg"), config.home)
         made = providers.make(config)
         self.runner = Runner(store, config, self.engine, llm or made["llm"], tts or made["tts"], research or made["research"])
-        self.thread, self.now = None, None
+        self.thread, self.now, self.settings = None, None, None
 
     def start(self):
         """False if another process works on the jobs already."""
@@ -245,8 +245,16 @@ class Worker:
         self.thread.start()
         return True
 
+    def use(self, config):
+        """New settings. The job that is being done now still ends with the old ones."""
+        self.settings = config
+
     def _loop(self):
         while not self.runner.stopping.is_set():
+            if self.settings:
+                self.config, self.settings = self.settings, None
+                self.runner.config = self.config
+                self.runner.llm, self.runner.tts, self.runner.research = providers.make(self.config).values()
             self.now = self.store.next_job()
             if self.now:
                 self.runner.run(self.now)

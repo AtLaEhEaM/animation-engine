@@ -19,9 +19,9 @@ def from_notes(folder, topic, most=2, length=6000):
         if path.suffix.lower() not in (".md", ".txt") or path.name.lower() == "readme.md":
             continue
         text = path.read_text("utf-8", errors="replace")
-        score = 3 * len(wanted & words_of(path.stem + " " + text[:200])) + len(wanted & words_of(text))
-        if wanted & words_of(path.stem + " " + text[:200]) and score >= 4:
-            found.append((-score, path.name, {"title": path.stem.replace("_", " "), "location": "notes/" + path.relative_to(folder).as_posix(), "text": text[:length]}))
+        top = wanted & words_of(path.stem + " " + text[:200])
+        if len(top) >= min(2, len(wanted)) > 0:  # One word in common says little, unless the topic is one word.
+            found.append((-3 * len(top) - len(wanted & words_of(text)), path.name, {"title": path.stem.replace("_", " "), "location": "notes/" + path.relative_to(folder).as_posix(), "text": text[:length]}))
     return [each[2] for each in sorted(found, key=lambda f: f[:2])[:most]]
 
 

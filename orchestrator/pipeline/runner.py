@@ -12,7 +12,8 @@ from ..agents import PROMPT_VERSION
 from ..documents import digest, file_digest, read_json, replace, utc_now, write_json
 from ..engine import EngineError
 from ..providers import ProviderError
-from .stages import CHECKPOINTS, STAGES, GoBack, StageError
+from . import stages as all_stages
+from .stages import CHECKPOINTS, GoBack, StageError
 
 RECORDS, OUT = "state/stages", "state/out"
 
@@ -122,7 +123,7 @@ class Context:
         self.log(message, severity="warning")
 
     def warnings(self):
-        return [text for stage in STAGES for text in (self.record.stage(stage.id) or {}).get("warnings", [])] + self.warned
+        return [text for stage in all_stages.STAGES for text in (self.record.stage(stage.id) or {}).get("warnings", [])] + self.warned
 
     def notes(self, stage):
         return self.record.notes(stage)
@@ -197,8 +198,8 @@ class Runner:
 
     def stages(self, ctx, job):
         number = 0
-        while number < len(STAGES):
-            stage = STAGES[number]
+        while number < len(all_stages.STAGES):
+            stage = all_stages.STAGES[number]
             ctx.stage = stage.id
             ctx.looked = 0
             ctx.check(pause=True)
@@ -208,10 +209,10 @@ class Runner:
                 try:
                     record = self.work(ctx, stage, hash)
                 except GoBack as back:
-                    to = [s.id for s in STAGES].index(back.stage)
+                    to = [s.id for s in all_stages.STAGES].index(back.stage)
                     ctx.log(f"Back to {back.stage}: {back}", severity="warning")
                     ctx.record.note(back.stage, {**ctx.record.notes(back.stage), **back.notes})
-                    for later in STAGES[to:number + 1]:
+                    for later in all_stages.STAGES[to:number + 1]:
                         self.store.set_stage(ctx.id, later.id, status="pending", activity="none", done=None, total=None)
                     number = to
                     continue
