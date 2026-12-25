@@ -85,120 +85,7 @@
     "parts": {
       "type": "array",
       "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "id",
-          "position",
-          "pivot",
-          "z"
-        ],
-        "properties": {
-          "id": {
-            "$ref": "common.schema.json#/definitions/object_id"
-          },
-          "parent": {
-            "$ref": "common.schema.json#/definitions/object_id"
-          },
-          "asset": {
-            "$ref": "common.schema.json#/definitions/asset_id"
-          },
-          "placeholder": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "shape",
-              "size",
-              "color"
-            ],
-            "properties": {
-              "shape": {
-                "type": "string",
-                "enum": [
-                  "rect",
-                  "ellipse",
-                  "capsule",
-                  "path"
-                ]
-              },
-              "size": {
-                "$ref": "common.schema.json#/definitions/vec2"
-              },
-              "color": {
-                "$ref": "common.schema.json#/definitions/color"
-              },
-              "path": {
-                "type": "string",
-                "minLength": 1,
-                "description": "For the shape path: SVG path data with absolute M, L, C, Q and Z, measured from the top left corner of size."
-              }
-            },
-            "description": "Stand-in artwork, in world units. pivot x art_scale is the joint, measured from its top left corner."
-          },
-          "position": {
-            "allOf": [
-              {
-                "$ref": "common.schema.json#/definitions/vec2"
-              }
-            ],
-            "description": "Joint position in the parent's space."
-          },
-          "pivot": {
-            "allOf": [
-              {
-                "$ref": "common.schema.json#/definitions/vec2"
-              }
-            ],
-            "description": "Joint position in the artwork, in artwork pixels."
-          },
-          "art_scale": {
-            "type": "number",
-            "exclusiveMinimum": 0
-          },
-          "z": {
-            "type": "integer"
-          },
-          "rotation_limits": {
-            "$ref": "common.schema.json#/definitions/vec2"
-          },
-          "recolor": {
-            "type": "boolean",
-            "description": "Painted through the mood palette: black becomes the shade, middle grey the base and white the light colour."
-          },
-          "follow": {
-            "type": "number",
-            "description": "Follow-through: degrees the part turns for every 100 units that it lags behind. Default 0."
-          },
-          "outline": {
-            "type": "number",
-            "minimum": 0,
-            "description": "Width of the ink line around the part, instead of the rig's own. 0 leaves it out."
-          },
-          "shade": {
-            "allOf": [
-              {
-                "$ref": "common.schema.json#/definitions/vec2"
-              }
-            ],
-            "description": "Hatches the edge on this side, about this many units deep. Needs ink.hatch."
-          },
-          "continues": {
-            "type": "boolean",
-            "description": "This limb goes on from its parent, a capsule of the same colour, with no line across the joint."
-          },
-          "on_face": {
-            "type": "boolean",
-            "description": "Moves sideways with the eyes and mouth as the head turns."
-          },
-          "while_free": {
-            "type": "string",
-            "enum": [
-              "arm_left",
-              "arm_right"
-            ],
-            "description": "Something held: shown only while no action other than walking uses this arm."
-          }
-        }
+        "$ref": "#/definitions/part"
       },
       "minItems": 1
     },
@@ -600,6 +487,129 @@
       },
       "uniqueItems": true,
       "description": "Actions this rig supports."
+    }
+  },
+  "definitions": {
+    "part": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "position",
+        "pivot",
+        "z"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/definitions/object_id"
+        },
+        "parent": {
+          "$ref": "common.schema.json#/definitions/object_id"
+        },
+        "asset": {
+          "$ref": "common.schema.json#/definitions/asset_id"
+        },
+        "placeholder": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "shape",
+            "size",
+            "color"
+          ],
+          "properties": {
+            "shape": {
+              "type": "string",
+              "enum": [
+                "rect",
+                "ellipse",
+                "capsule",
+                "path"
+              ]
+            },
+            "size": {
+              "$ref": "common.schema.json#/definitions/vec2"
+            },
+            "color": {
+              "$ref": "common.schema.json#/definitions/color"
+            },
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "description": "For the shape path: SVG path data with absolute M, L, C, Q and Z, measured from the top left corner of size."
+            }
+          },
+          "description": "Stand-in artwork, in world units. pivot x art_scale is the joint, measured from its top left corner."
+        },
+        "position": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/vec2"
+            }
+          ],
+          "description": "Joint position in the parent's space."
+        },
+        "pivot": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/vec2"
+            }
+          ],
+          "description": "Joint position in the artwork, in artwork pixels."
+        },
+        "art_scale": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "z": {
+          "type": "integer"
+        },
+        "rotation_limits": {
+          "$ref": "common.schema.json#/definitions/vec2"
+        },
+        "recolor": {
+          "type": "boolean",
+          "description": "Painted through the mood palette: black becomes the shade, middle grey the base and white the light colour."
+        },
+        "follow": {
+          "type": "number",
+          "description": "Follow-through: degrees the part turns for every 100 units that it lags behind. Default 0."
+        },
+        "outline": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Width of the ink line around the part, instead of the rig's own. 0 leaves it out."
+        },
+        "shade": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/vec2"
+            }
+          ],
+          "description": "Hatches the edge on this side, about this many units deep. Needs ink.hatch."
+        },
+        "continues": {
+          "type": "boolean",
+          "description": "This limb goes on from its parent, a capsule of the same colour, with no line across the joint."
+        },
+        "on_face": {
+          "type": "boolean",
+          "description": "Moves sideways with the eyes and mouth as the head turns."
+        },
+        "while_free": {
+          "type": "string",
+          "enum": [
+            "arm_left",
+            "arm_right"
+          ],
+          "description": "Something held: shown only while no action other than walking uses this arm."
+        },
+        "tentacle": {
+          "type": "string",
+          "pattern": "^tentacle_[1-8]$",
+          "description": "Held by this tentacle instead of having a parent: position counts from its tip. On the left side the picture is mirrored."
+        }
+      }
     }
   }
 }

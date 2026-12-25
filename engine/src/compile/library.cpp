@@ -2,6 +2,7 @@
 
 #include "compile/catalog.h"
 #include "compile/embedded_schemas.h"
+#include "rig/outfit.h"
 
 namespace ae {
 namespace {
@@ -33,6 +34,11 @@ std::optional<fs::path> Library::find_home(fs::path start) {
         if (fs::is_regular_file(start / "templates" / "theme.json", error)) return start;
         if (!start.has_relative_path()) return std::nullopt;
     }
+}
+
+std::shared_ptr<const Rig> Library::dressed(const std::string& character, const Json& look, Diagnostics& diagnostics) const {
+    const JsonDoc rig = JsonDoc::from_value(dress(bare_.at(character), wardrobes_.at(character), look), "templates/wardrobes/" + character + ".json");
+    return schemas_.validate(rig, "rig", diagnostics) ? read_rig(rig, diagnostics) : nullptr;
 }
 
 std::optional<Library> Library::load(const fs::path& home, const fs::path& assets, Diagnostics& diagnostics) {
@@ -67,7 +73,18 @@ std::optional<Library> Library::load(const fs::path& home, const fs::path& asset
         auto doc = load_document(home / "templates" / "characters" / name, "templates/characters/" + name, "rig", library.schemas_, diagnostics);
         if (!doc) continue;
         if (doc->value()["id"] != character.id) diagnostics.add(doc->at("/id", "E_REF_UNKNOWN", "This file must hold the character \"" + character.id + "\"."));
-        else if (auto rig = read_rig(*doc, diagnostics)) library.rigs_.emplace(character.id, std::move(rig));
+        if (doc->value()["id"] != character.id || !read_rig(*doc, diagnostics)) continue;
+        auto wardrobe = load_document(home / "templates" / "wardrobes" / name, "templates/wardrobes/" + name, "wardrobe", library.schemas_, diagnostics);
+        if (!wardrobe) continue;
+        bool known = true;
+        check_look(wardrobe->value(), wardrobe->value()["default"], [&](const LookProblem& problem) {
+            known = false;
+            diagnostics.add(wardrobe->at("/default" + problem.pointer, "E_REF_UNKNOWN", problem.message));
+        });
+        library.bare_.emplace(character.id, doc->value());
+        library.wardrobes_.emplace(character.id, wardrobe->value());
+        if (!known) continue;
+        if (auto rig = library.dressed(character.id, wardrobe->value()["default"], diagnostics)) library.rigs_.emplace(character.id, std::move(rig));
     }
 
     const fs::path manifest_path = library.assets_folder_ / "manifest.json";

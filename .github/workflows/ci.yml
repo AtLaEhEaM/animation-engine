@@ -40,6 +40,9 @@ jobs:
           for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
           cmake --preset windows || exit /b 1
           cmake --build --preset windows -- -k 0 || exit /b 1
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "10.0.x"
       - run: python tools/get_ffmpeg.py
       # Windows brings a Direct3D 12 driver that runs on the CPU.
       - run: ctest --preset windows
@@ -55,7 +58,14 @@ jobs:
           mkdir -p package/engine/bin
           cp engine/bin/animator.exe package/engine/bin/
           # Everything but the source, so that an agent can work with it.
-          cp -r templates assets examples schemas documentation orchestrator tools README.md SPEC.md AGENTS.md package/
+          cp -r templates assets examples schemas documentation orchestrator tools README.md SPEC.md AGENTS.md start-dashboard.cmd package/
+          dotnet publish dashboard -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:DebugType=none -o package/dashboard/app
+      # On a copy, because it saves looks.
+      - name: Test the packaged dashboard
+        shell: bash
+        run: |
+          cp -r package package_test
+          python tests/dashboard_test.py package_test
       - uses: actions/upload-artifact@v7
         with:
           name: animator-windows-x64

@@ -90,6 +90,7 @@ struct ValidProject {
     std::vector<ActionClip> actions;   // Of characters and the camera, sorted by start.
     std::map<std::string, Speech> speech;  // By dialogue line.
     std::map<std::string, std::shared_ptr<const PlacedComponent>> components;  // By object, with their actions.
+    std::map<std::string, std::shared_ptr<const Rig>> rigs;  // Of the characters, by object, in their looks.
 };
 
 // Reads <folder>/project.json and the timeline it names, and runs pass one.

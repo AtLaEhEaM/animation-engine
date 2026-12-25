@@ -1,0 +1,1089 @@
+{
+  "schema_version": "1.0",
+  "kind": "wardrobe",
+  "id": "octopus",
+  "title": "Octavius",
+  "default": {"hat": "top_hat", "face": "gentleman", "neck": "bow_tie"},
+  "slots": [
+    {
+      "id": "hat",
+      "title": "Hat",
+      "items": [
+        {
+          "id": "top_hat",
+          "title": "Top hat",
+          "parts": [
+            {
+              "id": "hat",
+              "parent": "body",
+              "position": [25.5, -189.5],
+              "pivot": [37.2, 89.2],
+              "z": 4,
+              "placeholder": {"shape": "path", "size": [92.0, 89.2], "color": "#22242F", "path": "M 0 73.4 L 5.8 0 Q 47.2 17.9 92 12.1 L 77.3 84.2 Q 37.2 89.2 0 73.4 Z"},
+              "follow": 7
+            },
+            {
+              "id": "hat_band",
+              "parent": "hat",
+              "position": [0, 0],
+              "pivot": [37.4, 35.4],
+              "z": 4,
+              "placeholder": {"shape": "path", "size": [81.7, 36.9], "color": "#D9574B", "path": "M 1.5 0 Q 39.9 17.6 81.7 11.3 L 77.3 31.9 Q 37.2 36.9 0 21 Z"},
+              "outline": 4
+            },
+            {
+              "id": "hat_brim",
+              "parent": "hat",
+              "position": [0, 0],
+              "pivot": [60.7, 20.7],
+              "z": 5,
+              "placeholder": {
+                "shape": "path",
+                "size": [124.8, 37.0],
+                "color": "#22242F",
+                "path": "M 2.8 12.5 Q 58.4 37 118.6 28.9 Q 124.8 17.6 114.6 14.7 Q 60.7 20.7 10.6 0 Q 0 0 2.8 12.5 Z"
+              }
+            },
+            {
+              "id": "hat_shine",
+              "parent": "hat",
+              "position": [0, 0],
+              "pivot": [24.4, 72.9],
+              "z": 5,
+              "placeholder": {"shape": "path", "size": [11.3, 34.4], "color": "#5B6280", "path": "M 1.4 0 Q 8.4 4 11.3 4.4 L 9.4 34.4 Q 2.8 32.7 0 30.8 Z"},
+              "outline": 0
+            }
+          ]
+        },
+        {
+          "id": "crown",
+          "title": "Crown",
+          "parts": [
+            {
+              "id": "crown",
+              "parent": "body",
+              "position": [25.5, -189.5],
+              "pivot": [52.7, 75.1],
+              "z": 4,
+              "placeholder": {
+                "shape": "path",
+                "size": [117.5, 96.3],
+                "color": "#FFC93C",
+                "path": "M 3.4 73.5 L 0 8.8 L 26.6 39.5 L 60.2 0 L 85.3 45.4 L 117.5 20.6 L 101.3 83.3 Q 50.6 96.3 3.4 73.5 Z"
+              },
+              "follow": 7,
+              "shade": [12, 6]
+            },
+            {
+              "id": "crown_band",
+              "parent": "crown",
+              "position": [0, 0],
+              "pivot": [49.9, 11.6],
+              "z": 5,
+              "placeholder": {"shape": "path", "size": [101.1, 37.7], "color": "#F2B632", "path": "M 0 0 Q 48.9 21.4 101.1 10.1 L 97.9 26.3 Q 47.3 37.7 0 16.5 Z"},
+              "outline": 4
+            },
+            {
+              "id": "crown_jewels",
+              "parent": "crown",
+              "position": [0, 0],
+              "pivot": [59.4, 84.4],
+              "z": 5,
+              "placeholder": {
+                "shape": "path",
+                "size": [131.3, 100.2],
+                "color": "#D9574B",
+                "path": "M 0.3 15.8 C 0.7 12.2 3.9 9.6 7.5 10 C 11.1 10.3 13.8 13.5 13.4 17.2 C 13 20.8 9.8 23.4 6.2 23 C 2.6 22.7 0 19.4 0.3 15.8 Z M 59.8 7 C 60.2 2.9 63.8 0 67.8 0.4 C 71.9 0.8 74.8 4.4 74.4 8.4 C 74 12.5 70.4 15.5 66.4 15 C 62.3 14.6 59.3 11 59.8 7 Z M 117.8 27.6 C 118.2 24 121.4 21.4 125 21.8 C 128.6 22.1 131.3 25.3 130.9 28.9 C 130.5 32.5 127.3 35.2 123.7 34.8 C 120.1 34.5 117.5 31.2 117.8 27.6 Z M 52.7 93.6 C 53 90.5 55.8 88.2 59 88.5 C 62.1 88.8 64.4 91.6 64.1 94.8 C 63.8 97.9 61 100.2 57.8 99.9 C 54.7 99.6 52.4 96.8 52.7 93.6 Z"
+              },
+              "outline": 3
+            },
+            {
+              "id": "crown_gems",
+              "parent": "crown",
+              "position": [0, 0],
+              "pivot": [33.3, 3.9],
+              "z": 5,
+              "placeholder": {
+                "shape": "path",
+                "size": [65.8, 15.9],
+                "color": "#4FB286",
+                "path": "M 0.3 4.7 C 0.5 2 2.9 0 5.6 0.3 C 8.3 0.6 10.3 3 10 5.7 C 9.8 8.4 7.4 10.4 4.7 10.1 C 2 9.8 0 7.4 0.3 4.7 Z M 55.7 10.3 C 56 7.6 58.4 5.6 61.1 5.9 C 63.8 6.1 65.8 8.6 65.5 11.3 C 65.3 14 62.8 15.9 60.1 15.7 C 57.4 15.4 55.5 13 55.7 10.3 Z"
+              },
+              "outline": 3
+            }
+          ]
+        },
+        {
+          "id": "wizard_hat",
+          "title": "Wizard hat",
+          "parts": [
+            {
+              "id": "wizard_hat",
+              "parent": "body",
+              "position": [25.5, -189.5],
+              "pivot": [50.3, 157.8],
+              "z": 4,
+              "placeholder": {
+                "shape": "path",
+                "size": [114.3, 172.5],
+                "color": "#3B4C9B",
+                "path": "M 0 149.5 C 19.3 105.2 31.6 65.3 59.2 20.2 Q 87.6 0 114.3 29.1 Q 91.5 26.8 86.2 46 C 90.3 87.6 95.2 121.1 104.5 159.9 Q 48.8 172.5 0 149.5 Z"
+              },
+              "follow": 7,
+              "shade": [14, 5]
+            },
+            {
+              "id": "wizard_stars",
+              "parent": "wizard_hat",
+              "position": [0, 0],
+              "pivot": [17.5, 111.1],
+              "z": 4,
+              "placeholder": {
+                "shape": "path",
+                "size": [56.7, 94.3],
+                "color": "#FFC93C",
+                "path": "M 11.6 54.5 L 13.9 62 L 21.7 63.5 L 15.2 68 L 16.3 75.8 L 10 71 L 2.9 74.5 L 5.5 67 L 0 61.3 L 7.9 61.4 Z M 44.9 34.7 L 46.6 40.1 L 52.1 41.2 L 47.5 44.4 L 48.3 50 L 43.8 46.6 L 38.7 49 L 40.5 43.7 L 36.6 39.6 L 42.3 39.7 Z M 35.2 0 L 36.7 4.8 L 41.7 5.8 L 37.5 8.7 L 38.2 13.7 L 34.2 10.6 L 29.6 12.8 L 31.3 8 L 27.7 4.4 L 32.8 4.4 Z M 50.2 80.6 L 51.7 85.5 L 56.7 86.4 L 52.5 89.3 L 53.2 94.3 L 49.2 91.2 L 44.6 93.4 L 46.2 88.6 L 42.7 85 L 47.8 85.1 Z"
+              },
+              "outline": 0
+            },
+            {
+              "id": "wizard_brim",
+              "parent": "wizard_hat",
+              "position": [0, 0],
+              "pivot": [102.2, 14.1],
+              "z": 5,
+              "placeholder": {
+                "shape": "path",
+                "size": [202.6, 43.5],
+                "color": "#2D3A78",
+                "path": "M 11.3 0 Q 102.4 12.5 194.4 15.1 Q 202.6 32.4 185.7 35.7 Q 99.3 43.5 15.7 21.9 Q 0 13.7 11.3 0 Z"
+              }
+            }
+          ]
+        },
+        {
+          "id": "chef_hat",
+          "title": "Chef hat",
+          "parts": [
+            {
+              "id": "chef_hat",
+              "parent": "body",
+              "position": [25.5, -189.5],
+              "pivot": [79.5, 136.6],
+              "z": 4,
+              "placeholder": {
+                "shape": "path",
+                "size": [169.9, 133.3],
+                "color": "#FFFDF6",
+                "path": "M 37.1 115.9 L 36.9 84.5 C 0 74.2 11.8 22.7 50.3 33.1 C 65.2 0 119 5.4 127.2 39.2 C 168.6 36.8 169.9 89.6 131.6 94 L 125.2 124.7 Q 79.8 133.3 37.1 115.9 Z"
+              },
+              "follow": 7,
+              "shade": [14, 8]
+            },
+            {
+              "id": "chef_folds",
+              "parent": "chef_hat",
+              "position": [0, 0],
+              "pivot": [19.4, 54.5],
+              "z": 4,
+              "placeholder": {
+                "shape": "path",
+                "size": [54.0, 40.3],
+                "color": "#B9B2A6",
+                "path": "M 3.3 34.6 L 3.4 0 L 0.2 0 L 0 34.6 Z M 25.8 40.3 L 29.7 1.1 L 26.4 0.8 L 22.5 40 Z M 47.3 39.3 L 54 5.4 L 50.8 4.7 L 44.1 38.7 Z"
+              },
+              "outline": 0
+            },
+            {
+              "id": "chef_band",
+              "parent": "chef_hat",
+              "position": [0, 0],
+              "pivot": [47.6, 29.2],
+              "z": 5,
+              "placeholder": {"shape": "path", "size": [97.4, 48.8], "color": "#ECE8DE", "path": "M 2.7 0 Q 48.6 19.4 97.4 9.5 L 94.6 37.2 Q 45.6 48.8 0 27.7 Z"}
+            }
+          ]
+        },
+        {
+          "id": "graduation_cap",
+          "title": "Graduation cap",
+          "parts": [
+            {
+              "id": "mortar",
+              "parent": "body",
+              "position": [25.5, -189.5],
+              "pivot": [50.7, 32.8],
+              "z": 4,
+              "placeholder": {"shape": "path", "size": [104.1, 52.4], "color": "#2C2E3C", "path": "M 2.9 0 L 104.1 10.1 L 101.1 39.5 Q 48.7 52.4 0 29.4 Z"},
+              "follow": 7
+            },
+            {
+              "id": "board",
+              "parent": "mortar",
+              "position": [0, 0],
+              "pivot": [95.9, 68.5],
+              "z": 5,
+              "placeholder": {"shape": "path", "size": [199.0, 65.2], "color": "#3A3D4E", "path": "M 102.8 0 L 199 42.6 L 96.2 65.2 L 0 22.6 Z"},
+              "shade": [8, 6]
+            },
+            {
+              "id": "tassel_cord",
+              "parent": "mortar",
+              "position": [0, 0],
+              "pivot": [-2.6, 39.2],
+              "z": 5,
+              "placeholder": {"shape": "path", "size": [75.2, 58.3], "color": "#FFC93C", "path": "M 1.3 0 L 75.2 19 L 72.9 58.3 L 68.1 57.8 L 69.9 22.6 L 0 4.9 Z"},
+              "outline": 2.5
+            },
+            {
+              "id": "tassel",
+              "parent": "mortar",
+              "position": [0, 0],
+              "pivot": [-60.0, -16.5],
+              "z": 5,
+              "placeholder": {"shape": "path", "size": [21.3, 27.9], "color": "#FFC93C", "path": "M 5.9 0 L 20.6 1.5 L 21.3 27.9 L 0 25.8 Z"},
+              "outline": 3.5
+            },
+            {
+              "id": "board_button",
+              "parent": "mortar",
+              "position": [0, 0],
+              "pivot": [3.1, 41.2],
+              "z": 5,
+              "placeholder": {
+                "shape": "path",
+                "size": [13.5, 8.9],
+                "color": "#FFC93C",
+                "path": "M 0.3 3.8 C 0.5 1.6 3.6 0 7.2 0.4 C 10.8 0.8 13.5 2.9 13.3 5.1 C 13.1 7.4 10 8.9 6.4 8.6 C 2.8 8.2 0 6.1 0.3 3.8 Z"
+              },
+              "outline": 3
+            }
+          ]
+        },
+        {
+          "id": "propeller_cap",
+          "title": "Propeller cap",
+          "parts": [
+            {
+              "id": "propeller_cap",
+              "parent": "body",
+              "position": [25.5, -189.5],
+              "pivot": [64.0, 71.8],
+              "z": 4,
+              "placeholder": {
+                "shape": "path",
+                "size": [137.4, 94.6],
+                "color": "#D9574B",
+                "path": "M 0 68.7 C 0.4 16 38.2 0 70.9 3.3 C 103.5 6.5 137.4 29.7 127.3 81.4 Q 61.7 94.6 0 68.7 Z"
+              },
+              "follow": 7,
+              "shade": [14, 6]
+            },
+            {
+              "id": "cap_panel_1",
+              "parent": "propeller_cap",
+              "position": [0, 0],
+              "pivot": [34.3, 68.5],
+              "z": 4,
+              "placeholder": {
+                "shape": "path",
+                "size": [75.1, 86.4],
+                "color": "#FFC93C",
+                "path": "M 0.5 76.6 C 0 32.1 20.9 4.5 41.2 0 C 60.1 8.5 75.1 39.6 65.8 83.2 Q 32.5 86.4 0.5 76.6 Z"
+              },
+              "outline": 4
+            },
+            {
+              "id": "cap_panel_2",
+              "parent": "propeller_cap",
+              "position": [0, 0],
+              "pivot": [12.9, 68.5],
+              "z": 4,
+              "placeholder": {"shape": "path", "size": [28.7, 84.3], "color": "#4F9BD9", "path": "M 0 82 C 2.6 39.4 12.3 9.1 19.8 0 C 25.3 10.4 28.7 42.1 22.8 84.3 Z"},
+              "outline": 4
+            },
+            {
+              "id": "cap_pin",
+              "parent": "propeller_cap",
+              "position": [0, 0],
+              "pivot": [-4.3, 88.4],
+              "z": 4,
+              "placeholder": {"shape": "path", "size": [7.0, 21.7], "color": "#6B7280", "path": "M 2.1 0 L 7 0.5 L 4.9 21.7 L 0 21.3 Z"},
+              "outline": 3
+            },
+            {
+              "id": "propeller",
+              "parent": "propeller_cap",
+              "position": [0, 0],
+              "pivot": [50.2, 103.3],
+              "z": 5,
+              "placeholder": {
+                "shape": "path",
+                "size": [118.1, 30.4],
+                "color": "#97DDBC",
+                "path": "M 59 15.2 C 77 0.5 114.4 5.9 118.1 17.8 C 111.9 30.4 76.2 25.1 59 15.2 C 40.3 21.5 3.7 24.5 0 12.6 C 6.2 0 43.5 5.4 59 15.2 Z"
+              },
+              "outline": 4
+            },
+            {
+              "id": "propeller_hub",
+              "parent": "propeller_cap",
+              "position": [0, 0],
+              "pivot": [-2.8, 94.1],
+              "z": 5,
+              "placeholder": {
+                "shape": "path",
+                "size": [12.1, 12.0],
+                "color": "#D9574B",
+                "path": "M 0.3 5.4 C 0.6 2.3 3.5 0 6.6 0.3 C 9.8 0.6 12.1 3.4 11.8 6.6 C 11.4 9.7 8.6 12 5.5 11.7 C 2.3 11.4 0 8.6 0.3 5.4 Z"
+              },
+              "outline": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "face",
+      "title": "Face",
+      "items": [
+        {
+          "id": "gentleman",
+          "title": "Monocle and moustache",
+          "parts": [
+            {
+              "id": "moustache",
+              "parent": "body",
+              "position": [0, 0],
+              "pivot": [96.0, 11.0],
+              "z": 1,
+              "placeholder": {
+                "shape": "path",
+                "size": [198.0, 54.0],
+                "color": "#22242F",
+                "path": "M 99 15 C 81 0 51 4.5 37.5 24 C 28.5 37.5 12 34.5 15 21 C 0 37.5 13.5 54 33 51 C 58.5 48 82.5 40.5 99 27 C 115.5 40.5 139.5 48 165 51 C 184.5 54 198 37.5 183 21 C 186 34.5 169.5 37.5 160.5 24 C 147 4.5 117 0 99 15 Z"
+              },
+              "on_face": true,
+              "outline": 3
+            }
+          ],
+          "face": {"monocle": {"radius": 37, "width": 6, "color": "#FFC93C", "chain": [30, 128], "drop": [34, 74]}}
+        },
+        {"id": "monocle", "title": "Monocle", "face": {"monocle": {"radius": 37, "width": 6, "color": "#FFC93C", "chain": [30, 128], "drop": [34, 74]}}},
+        {
+          "id": "moustache",
+          "title": "Moustache",
+          "parts": [
+            {
+              "id": "moustache",
+              "parent": "body",
+              "position": [0, 0],
+              "pivot": [96.0, 11.0],
+              "z": 1,
+              "placeholder": {
+                "shape": "path",
+                "size": [198.0, 54.0],
+                "color": "#22242F",
+                "path": "M 99 15 C 81 0 51 4.5 37.5 24 C 28.5 37.5 12 34.5 15 21 C 0 37.5 13.5 54 33 51 C 58.5 48 82.5 40.5 99 27 C 115.5 40.5 139.5 48 165 51 C 184.5 54 198 37.5 183 21 C 186 34.5 169.5 37.5 160.5 24 C 147 4.5 117 0 99 15 Z"
+              },
+              "on_face": true,
+              "outline": 3
+            }
+          ]
+        },
+        {
+          "id": "reading_glasses",
+          "title": "Reading glasses",
+          "parts": [
+            {
+              "id": "lenses",
+              "parent": "body",
+              "position": [0, 0],
+              "pivot": [66.0, 12.5],
+              "z": 2,
+              "placeholder": {
+                "shape": "path",
+                "size": [136.5, 34.5],
+                "color": "#FBF7EA40",
+                "path": "M 0 0 L 60 0 C 58.5 27 42 34.5 30 34.5 C 16.5 34.5 0 25.5 0 0 Z M 76.5 0 L 136.5 0 C 136.5 25.5 120 34.5 106.5 34.5 C 94.5 34.5 78 27 76.5 0 Z"
+              },
+              "on_face": true,
+              "outline": 0
+            },
+            {
+              "id": "frames",
+              "parent": "body",
+              "position": [0, 0],
+              "pivot": [73.5, 18.5],
+              "z": 2,
+              "placeholder": {
+                "shape": "path",
+                "size": [151.5, 48.0],
+                "color": "#E8665B",
+                "path": "M 1.5 0 L 72 0 L 75 4.5 L 79.5 0 L 150 0 C 151.5 36 132 48 114 48 C 96 48 81 37.5 78 13.5 L 73.5 13.5 C 69 37.5 54 48 37.5 48 C 19.5 48 0 36 1.5 0 Z M 9 7.5 C 10.5 30 24 39.7 37.5 39.7 C 49.5 39.7 63 31.5 64.5 7.5 Z M 87 7.5 C 88.5 31.5 102 39.7 114 39.7 C 127.5 39.7 141 30 142.5 7.5 Z"
+              },
+              "on_face": true,
+              "outline": 3
+            }
+          ]
+        },
+        {
+          "id": "star_shades",
+          "title": "Star sunglasses",
+          "parts": [
+            {
+              "id": "star_bridge",
+              "parent": "body",
+              "position": [0, 0],
+              "pivot": [10.5, 44.0],
+              "z": 2,
+              "placeholder": {"shape": "path", "size": [25.5, 7.5], "color": "#F49AB2", "path": "M 0 0 L 25.5 0 L 25.5 7.5 L 0 7.5 Z"},
+              "on_face": true,
+              "outline": 3
+            },
+            {
+              "id": "star_frames",
+              "parent": "body",
+              "position": [0, 0],
+              "pivot": [79.7, 82.6],
+              "z": 2,
+              "placeholder": {
+                "shape": "path",
+                "size": [163.5, 84.1],
+                "color": "#F49AB2",
+                "path": "M 44.2 0 L 59.5 25.4 L 88.5 32.1 L 69 54.5 L 71.6 84.1 L 44.2 72.5 L 16.9 84.1 L 19.5 54.5 L 0 32.1 L 28.9 25.4 Z M 119.2 0 L 134.5 25.4 L 163.5 32.1 L 144 54.5 L 146.6 84.1 L 119.2 72.5 L 91.9 84.1 L 94.5 54.5 L 75 32.1 L 103.9 25.4 Z"
+              },
+              "on_face": true,
+              "outline": 4
+            },
+            {
+              "id": "star_lenses",
+              "parent": "body",
+              "position": [0, 0],
+              "pivot": [68.3, 70.6],
+              "z": 2,
+              "placeholder": {
+                "shape": "path",
+                "size": [140.6, 62.4],
+                "color": "#3A2340",
+                "path": "M 32.8 0 L 44.2 18.8 L 65.6 23.8 L 51.2 40.4 L 53.1 62.4 L 32.8 53.8 L 12.5 62.4 L 14.5 40.4 L 0 23.8 L 21.5 18.8 Z M 107.8 0 L 119.2 18.8 L 140.6 23.8 L 126.2 40.4 L 128.1 62.4 L 107.8 53.8 L 87.5 62.4 L 89.4 40.4 L 75 23.8 L 96.5 18.8 Z"
+              },
+              "on_face": true,
+              "outline": 3
+            },
+            {
+              "id": "star_shine",
+              "parent": "body",
+              "position": [0, 0],
+              "pivot": [49.6, 50.5],
+              "z": 2,
+              "placeholder": {"shape": "path", "size": [86.7, 19.7], "color": "#8F6AA0", "path": "M 7.5 0 L 0 18 L 4.2 19.7 L 11.7 1.7 Z M 82.5 0 L 75 18 L 79.2 19.7 L 86.7 1.7 Z"},
+              "on_face": true,
+              "outline": 0
+            }
+          ]
+        },
+        {
+          "id": "eyepatch",
+          "title": "Eyepatch",
+          "parts": [
+            {
+              "id": "patch_strap",
+              "parent": "body",
+              "position": [0, 0],
+              "pivot": [94.5, 101.0],
+              "z": 2,
+              "placeholder": {
+                "shape": "path",
+                "size": [193.5, 52.5],
+                "color": "#22242F",
+                "path": "M 109.5 40.5 L 3 0 L 0 9 L 108 52.5 Z M 162 40.5 L 192 21 L 193.5 31.5 L 163.5 52.5 Z"
+              },
+              "outline": 2
+            },
+            {
+              "id": "patch",
+              "parent": "body",
+              "position": [0, 0],
+              "pivot": [-3.0, 80.0],
+              "z": 2,
+              "placeholder": {"shape": "path", "size": [75.0, 76.5], "color": "#22242F", "path": "M 3 12 Q 36 0 70.5 12 C 75 52.5 57 75 37.5 76.5 C 16.5 75 0 52.5 3 12 Z"},
+              "shade": [10, 6],
+              "on_face": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "neck",
+      "title": "Neck",
+      "items": [
+        {
+          "id": "bow_tie",
+          "title": "Bow tie",
+          "parts": [
+            {
+              "id": "bow_left",
+              "parent": "body",
+              "position": [0, 92],
+              "pivot": [54.0, 21.0],
+              "z": 3,
+              "placeholder": {"shape": "path", "size": [54.0, 45.0], "color": "#D9574B", "path": "M 54 21 L 10 0 Q 0 23 10 45 Z"},
+              "shade": [5, 6]
+            },
+            {
+              "id": "bow_right",
+              "parent": "body",
+              "position": [0, 92],
+              "pivot": [0.0, 21.0],
+              "z": 3,
+              "placeholder": {"shape": "path", "size": [54.0, 45.0], "color": "#D9574B", "path": "M 0 21 L 44 0 Q 54 23 44 45 Z"},
+              "shade": [5, 6]
+            },
+            {
+              "id": "bow_knot",
+              "parent": "body",
+              "position": [0, 92],
+              "pivot": [11.5, 12.5],
+              "z": 4,
+              "placeholder": {"shape": "ellipse", "size": [23, 25], "color": "#D9574B"}
+            }
+          ]
+        },
+        {
+          "id": "necktie",
+          "title": "Necktie",
+          "parts": [
+            {
+              "id": "tie_collar",
+              "parent": "body",
+              "position": [0, 0],
+              "pivot": [74.0, -74.0],
+              "z": 3,
+              "placeholder": {"shape": "path", "size": [148.0, 46.0], "color": "#FBF7EA", "path": "M 2 0 Q 74 30 146 0 L 148 16 Q 74 46 0 16 Z"},
+              "outline": 4
+            },
+            {
+              "id": "necktie",
+              "parent": "body",
+              "position": [0, 0],
+              "pivot": [22.0, -104.0],
+              "z": 3,
+              "placeholder": {"shape": "path", "size": [44.0, 90.0], "color": "#4F9BD9", "path": "M 11 0 L 33 0 L 44 66 L 22 90 L 0 66 Z"},
+              "shade": [7, 5]
+            },
+            {
+              "id": "tie_stripes",
+              "parent": "body",
+              "position": [0, 0],
+              "pivot": [20.0, -112.0],
+              "z": 3,
+              "placeholder": {"shape": "path", "size": [39.0, 50.0], "color": "#FBF7EA", "path": "M 6 12 L 32 0 L 34 10 L 4 24 Z M 2 38 L 37 22 L 39 33 L 0 50 Z"},
+              "outline": 0
+            },
+            {
+              "id": "tie_knot",
+              "parent": "body",
+              "position": [0, 0],
+              "pivot": [17.0, -88.0],
+              "z": 4,
+              "placeholder": {"shape": "path", "size": [34.0, 20.0], "color": "#4F9BD9", "path": "M 0 0 L 34 0 L 28 20 L 6 20 Z"},
+              "outline": 4
+            }
+          ]
+        },
+        {
+          "id": "scarf",
+          "title": "Striped scarf",
+          "parts": [
+            {
+              "id": "scarf_tail",
+              "parent": "body",
+              "position": [0, 0],
+              "pivot": [-26.0, -86.0],
+              "z": 3,
+              "placeholder": {"shape": "path", "size": [50.0, 86.0], "color": "#4FB286", "path": "M 0 6 L 34 0 L 50 78 L 12 86 Z"},
+              "shade": [7, 4]
+            },
+            {
+              "id": "scarf_stripes",
+              "parent": "body",
+              "position": [0, 0],
+              "pivot": [-31.0, -111.0],
+              "z": 3,
+              "placeholder": {"shape": "path", "size": [43.0, 49.0], "color": "#F7EFDC", "path": "M 0 7 L 34 0 L 37 14 L 3 21 Z M 5 35 L 40 28 L 43 42 L 7 49 Z"},
+              "outline": 3
+            },
+            {
+              "id": "scarf",
+              "parent": "body",
+              "position": [0, 0],
+              "pivot": [94.0, -66.0],
+              "z": 4,
+              "placeholder": {"shape": "path", "size": [188.0, 66.0], "color": "#4FB286", "path": "M 10 0 Q 94 34 178 0 Q 188 18 178 34 Q 94 66 10 34 Q 0 18 10 0 Z"},
+              "shade": [14, 9]
+            }
+          ]
+        },
+        {
+          "id": "medal",
+          "title": "Medal",
+          "parts": [
+            {
+              "id": "medal_ribbon",
+              "parent": "body",
+              "position": [0, 0],
+              "pivot": [62.0, -78.0],
+              "z": 3,
+              "placeholder": {"shape": "path", "size": [128.0, 74.0], "color": "#D9574B", "path": "M 0 0 L 20 8 L 66 56 L 108 8 L 128 0 L 72 74 L 58 74 Z"},
+              "outline": 4
+            },
+            {
+              "id": "medal",
+              "parent": "body",
+              "position": [0, 0],
+              "pivot": [24.0, -137.0],
+              "z": 4,
+              "placeholder": {
+                "shape": "path",
+                "size": [54.0, 54.0],
+                "color": "#FFC93C",
+                "path": "M 0 27 C 0 12.1 12.1 0 27 0 C 41.9 0 54 12.1 54 27 C 54 41.9 41.9 54 27 54 C 12.1 54 0 41.9 0 27 Z"
+              },
+              "shade": [7, 5]
+            },
+            {
+              "id": "medal_star",
+              "parent": "body",
+              "position": [0, 0],
+              "pivot": [11.3, -150.0],
+              "z": 4,
+              "placeholder": {
+                "shape": "path",
+                "size": [28.6, 27.1],
+                "color": "#C9871F",
+                "path": "M 14.3 0 L 18.3 9.5 L 28.6 10.4 L 20.7 17.1 L 23.1 27.1 L 14.3 21.8 L 5.5 27.1 L 7.9 17.1 L 0 10.4 L 10.3 9.5 Z"
+              },
+              "outline": 0
+            }
+          ]
+        },
+        {
+          "id": "pearls",
+          "title": "Pearl necklace",
+          "parts": [
+            {
+              "id": "pearls",
+              "parent": "body",
+              "position": [0, 0],
+              "pivot": [86.5, -66.7],
+              "z": 3,
+              "placeholder": {
+                "shape": "path",
+                "size": [173.0, 53.4],
+                "color": "#FBF3EA",
+                "path": "M 0 10.5 C 0 4.7 4.7 0 10.5 0 C 16.3 0 21 4.7 21 10.5 C 21 16.3 16.3 21 10.5 21 C 4.7 21 0 16.3 0 10.5 Z M 6.6 23.1 C 6.6 17.3 11.3 12.6 17.1 12.6 C 22.9 12.6 27.6 17.3 27.6 23.1 C 27.6 28.9 22.9 33.6 17.1 33.6 C 11.3 33.6 6.6 28.9 6.6 23.1 Z M 21.3 32.9 C 21.3 27.1 26 22.4 31.8 22.4 C 37.6 22.4 42.3 27.1 42.3 32.9 C 42.3 38.7 37.6 43.4 31.8 43.4 C 26 43.4 21.3 38.7 21.3 32.9 Z M 40.3 39.3 C 40.3 33.5 45 28.8 50.8 28.8 C 56.6 28.8 61.3 33.5 61.3 39.3 C 61.3 45.1 56.6 49.8 50.8 49.8 C 45 49.8 40.3 45.1 40.3 39.3 Z M 64.1 42.9 C 64.1 37.1 68.8 32.4 74.6 32.4 C 80.4 32.4 85.1 37.1 85.1 42.9 C 85.1 48.7 80.4 53.4 74.6 53.4 C 68.8 53.4 64.1 48.7 64.1 42.9 Z M 87.9 42.9 C 87.9 37.1 92.6 32.4 98.4 32.4 C 104.2 32.4 108.9 37.1 108.9 42.9 C 108.9 48.7 104.2 53.4 98.4 53.4 C 92.6 53.4 87.9 48.7 87.9 42.9 Z M 111.7 39.3 C 111.7 33.5 116.4 28.8 122.2 28.8 C 128 28.8 132.7 33.5 132.7 39.3 C 132.7 45.1 128 49.8 122.2 49.8 C 116.4 49.8 111.7 45.1 111.7 39.3 Z M 130.7 32.9 C 130.7 27.1 135.4 22.4 141.2 22.4 C 147 22.4 151.7 27.1 151.7 32.9 C 151.7 38.7 147 43.4 141.2 43.4 C 135.4 43.4 130.7 38.7 130.7 32.9 Z M 145.4 23.1 C 145.4 17.3 150.1 12.6 155.9 12.6 C 161.7 12.6 166.4 17.3 166.4 23.1 C 166.4 28.9 161.7 33.6 155.9 33.6 C 150.1 33.6 145.4 28.9 145.4 23.1 Z M 152 10.5 C 152 4.7 156.7 0 162.5 0 C 168.3 0 173 4.7 173 10.5 C 173 16.3 168.3 21 162.5 21 C 156.7 21 152 16.3 152 10.5 Z"
+              },
+              "outline": 3.5
+            },
+            {
+              "id": "pearl_shine",
+              "parent": "body",
+              "position": [0, 0],
+              "pivot": [81.8, -71.4],
+              "z": 3,
+              "placeholder": {
+                "shape": "path",
+                "size": [157.6, 38.0],
+                "color": "#FFFFFF",
+                "path": "M 0 2.8 C 0 1.2 1.3 0 2.8 0 C 4.4 0 5.6 1.2 5.6 2.8 C 5.6 4.3 4.4 5.6 2.8 5.6 C 1.3 5.6 0 4.3 0 2.8 Z M 6.6 15.4 C 6.6 13.9 7.8 12.6 9.4 12.6 C 10.9 12.6 12.2 13.9 12.2 15.4 C 12.2 17 10.9 18.2 9.4 18.2 C 7.8 18.2 6.6 17 6.6 15.4 Z M 21.3 25.2 C 21.3 23.7 22.6 22.4 24.1 22.4 C 25.7 22.4 26.9 23.7 26.9 25.2 C 26.9 26.8 25.7 28 24.1 28 C 22.6 28 21.3 26.8 21.3 25.2 Z M 40.3 31.6 C 40.3 30.1 41.6 28.8 43.1 28.8 C 44.7 28.8 45.9 30.1 45.9 31.6 C 45.9 33.2 44.7 34.4 43.1 34.4 C 41.6 34.4 40.3 33.2 40.3 31.6 Z M 64.1 35.2 C 64.1 33.6 65.4 32.4 66.9 32.4 C 68.5 32.4 69.7 33.6 69.7 35.2 C 69.7 36.7 68.5 38 66.9 38 C 65.4 38 64.1 36.7 64.1 35.2 Z M 87.9 35.2 C 87.9 33.6 89.1 32.4 90.7 32.4 C 92.2 32.4 93.5 33.6 93.5 35.2 C 93.5 36.7 92.2 38 90.7 38 C 89.1 38 87.9 36.7 87.9 35.2 Z M 111.7 31.6 C 111.7 30.1 112.9 28.8 114.5 28.8 C 116 28.8 117.3 30.1 117.3 31.6 C 117.3 33.2 116 34.4 114.5 34.4 C 112.9 34.4 111.7 33.2 111.7 31.6 Z M 130.7 25.2 C 130.7 23.7 131.9 22.4 133.5 22.4 C 135 22.4 136.3 23.7 136.3 25.2 C 136.3 26.8 135 28 133.5 28 C 131.9 28 130.7 26.8 130.7 25.2 Z M 145.4 15.4 C 145.4 13.9 146.7 12.6 148.2 12.6 C 149.8 12.6 151 13.9 151 15.4 C 151 17 149.8 18.2 148.2 18.2 C 146.7 18.2 145.4 17 145.4 15.4 Z M 152 2.8 C 152 1.2 153.2 0 154.8 0 C 156.3 0 157.6 1.2 157.6 2.8 C 157.6 4.3 156.3 5.6 154.8 5.6 C 153.2 5.6 152 4.3 152 2.8 Z"
+              },
+              "outline": 0
+            }
+          ]
+        },
+        {
+          "id": "cape",
+          "title": "Cape",
+          "parts": [
+            {
+              "id": "cape",
+              "parent": "body",
+              "position": [0, 0],
+              "pivot": [186.0, 96.0],
+              "z": -3,
+              "placeholder": {
+                "shape": "path",
+                "size": [372.0, 292.0],
+                "color": "#C8453B",
+                "path": "M 120 0 C 76 76 36 186 0 272 Q 36 260 68 286 Q 102 264 140 292 Q 186 268 232 292 Q 270 264 304 286 Q 336 260 372 272 C 336 186 296 76 252 0 Z"
+              },
+              "shade": [26, 10],
+              "follow": 5
+            },
+            {
+              "id": "cape_collar",
+              "parent": "body",
+              "position": [0, 0],
+              "pivot": [96.0, -58.0],
+              "z": 3,
+              "placeholder": {"shape": "path", "size": [192.0, 46.0], "color": "#8E2A2A", "path": "M 12 0 L 0 38 L 70 46 L 96 34 L 122 46 L 192 38 L 180 0 Q 96 42 12 0 Z"},
+              "outline": 4
+            },
+            {
+              "id": "cape_clasp",
+              "parent": "body",
+              "position": [0, 0],
+              "pivot": [12.0, -84.0],
+              "z": 4,
+              "placeholder": {
+                "shape": "path",
+                "size": [24.0, 24.0],
+                "color": "#FFC93C",
+                "path": "M 0 12 C 0 5.4 5.4 0 12 0 C 18.6 0 24 5.4 24 12 C 24 18.6 18.6 24 12 24 C 5.4 24 0 18.6 0 12 Z"
+              },
+              "outline": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arms",
+      "title": "Arms",
+      "items": [
+        {
+          "id": "mug",
+          "title": "Mug",
+          "parts": [
+            {
+              "id": "mug_steam",
+              "position": [18, 0],
+              "pivot": [18.0, 88.0],
+              "z": 0,
+              "placeholder": {
+                "shape": "path",
+                "size": [48.0, 30.0],
+                "color": "#F7EFDCB0",
+                "path": "M 10 30 C 0 20 20 12 10 0 C 28 12 10 20 16 30 Z M 30 30 C 20 20 40 12 30 0 C 48 12 30 20 36 30 Z"
+              },
+              "outline": 0
+            },
+            {
+              "id": "mug_handle",
+              "position": [18, 0],
+              "pivot": [45.0, 37.0],
+              "z": 0,
+              "placeholder": {
+                "shape": "path",
+                "size": [38.0, 38.0],
+                "color": "#F7EFDC",
+                "path": "M 0 19 C 0 8.5 8.5 0 19 0 C 29.5 0 38 8.5 38 19 C 38 29.5 29.5 38 19 38 C 8.5 38 0 29.5 0 19 Z M 8 19 C 8 25.1 12.9 30 19 30 C 25.1 30 30 25.1 30 19 C 30 12.9 25.1 8 19 8 C 12.9 8 8 12.9 8 19 Z"
+              },
+              "outline": 4
+            },
+            {
+              "id": "mug",
+              "position": [18, 0],
+              "pivot": [22.0, 48.0],
+              "z": 0,
+              "placeholder": {"shape": "path", "size": [54.0, 62.0], "color": "#F7EFDC", "path": "M 0 0 L 54 0 L 52 54 Q 50 62 42 62 L 12 62 Q 4 62 2 54 Z"},
+              "shade": [8, 6]
+            },
+            {
+              "id": "mug_heart",
+              "position": [18, 0],
+              "pivot": [18.0, 30.0],
+              "z": 0,
+              "placeholder": {"shape": "path", "size": [46.0, 30.0], "color": "#D9574B", "path": "M 23 30 C 0 14 12 0 23 10 C 34 0 46 14 23 30 Z"},
+              "outline": 0
+            }
+          ]
+        },
+        {
+          "id": "book",
+          "title": "Open book",
+          "parts": [
+            {
+              "id": "book_cover",
+              "position": [18, 0],
+              "pivot": [48.0, 44.0],
+              "z": 0,
+              "placeholder": {"shape": "path", "size": [96.0, 60.0], "color": "#C8453B", "path": "M 0 0 L 48 8 L 96 0 L 96 52 L 48 60 L 0 52 Z"}
+            },
+            {
+              "id": "book_pages",
+              "position": [18, 0],
+              "pivot": [42.0, 54.0],
+              "z": 0,
+              "placeholder": {"shape": "path", "size": [84.0, 62.0], "color": "#FBF7EA", "path": "M 0 6 Q 22 0 42 14 Q 62 0 84 6 L 84 54 Q 62 48 42 62 Q 22 48 0 54 Z"},
+              "outline": 4
+            },
+            {
+              "id": "book_lines",
+              "position": [18, 0],
+              "pivot": [34.4, 39.7],
+              "z": 0,
+              "placeholder": {
+                "shape": "path",
+                "size": [68.8, 31.4],
+                "color": "#8A8496",
+                "path": "M 0 3.4 L 25 9.4 L 25.8 6 L 0.8 0 Z M 43.8 9.4 L 68.8 3.4 L 68 0 L 43 6 Z M 0 14.4 L 25 20.4 L 25.8 17 L 0.8 11 Z M 43.8 20.4 L 68.8 14.4 L 68 11 L 43 17 Z M 0 25.4 L 25 31.4 L 25.8 28 L 0.8 22 Z M 43.8 31.4 L 68.8 25.4 L 68 22 L 43 28 Z"
+              },
+              "outline": 0
+            }
+          ]
+        },
+        {
+          "id": "phone",
+          "title": "Phone",
+          "parts": [
+            {
+              "id": "phone",
+              "position": [18, 0],
+              "pivot": [20.0, 74.0],
+              "z": 0,
+              "placeholder": {"shape": "path", "size": [50.0, 86.0], "color": "#22242F", "path": "M 0 8 Q 0 0 8 0 L 42 0 Q 50 0 50 8 L 50 78 Q 50 86 42 86 L 8 86 Q 0 86 0 78 Z"}
+            },
+            {
+              "id": "phone_screen",
+              "position": [18, 0],
+              "pivot": [13.0, 63.0],
+              "z": 0,
+              "placeholder": {"shape": "path", "size": [36.0, 60.0], "color": "#8FC8F5", "path": "M 0 0 L 36 0 L 36 60 L 0 60 Z"},
+              "outline": 0
+            },
+            {
+              "id": "phone_play",
+              "position": [18, 0],
+              "pivot": [2.0, 46.0],
+              "z": 0,
+              "placeholder": {"shape": "path", "size": [18.0, 26.0], "color": "#FBF7EA", "path": "M 0 0 L 18 13 L 0 26 Z"},
+              "outline": 0
+            }
+          ]
+        },
+        {
+          "id": "flask",
+          "title": "Flask",
+          "parts": [
+            {
+              "id": "flask",
+              "position": [18, 0],
+              "pivot": [34.0, 66.0],
+              "z": 0,
+              "placeholder": {"shape": "path", "size": [76.0, 82.0], "color": "#E6F4F1", "path": "M 26 0 L 50 0 L 50 32 L 72 72 Q 76 82 64 82 L 12 82 Q 0 82 4 72 L 26 32 Z"}
+            },
+            {
+              "id": "flask_liquid",
+              "position": [18, 0],
+              "pivot": [30.0, 22.0],
+              "z": 0,
+              "placeholder": {"shape": "path", "size": [67.0, 35.0], "color": "#4FB286", "path": "M 13 8 Q 34 0 55 8 L 64 28 Q 67 35 59 35 L 9 35 Q 0 35 4 28 Z"},
+              "outline": 0
+            },
+            {
+              "id": "flask_bubbles",
+              "position": [18, 0],
+              "pivot": [8.5, 31.0],
+              "z": 0,
+              "placeholder": {
+                "shape": "path",
+                "size": [24.0, 35.5],
+                "color": "#BFF0D9",
+                "path": "M 0 31 C 0 28.5 2 26.5 4.5 26.5 C 7 26.5 9 28.5 9 31 C 9 33.5 7 35.5 4.5 35.5 C 2 35.5 0 33.5 0 31 Z M 17 25 C 17 23.1 18.6 21.5 20.5 21.5 C 22.4 21.5 24 23.1 24 25 C 24 26.9 22.4 28.5 20.5 28.5 C 18.6 28.5 17 26.9 17 25 Z M 9.5 3 C 9.5 1.3 10.8 0 12.5 0 C 14.2 0 15.5 1.3 15.5 3 C 15.5 4.7 14.2 6 12.5 6 C 10.8 6 9.5 4.7 9.5 3 Z"
+              },
+              "outline": 0
+            },
+            {
+              "id": "flask_lip",
+              "position": [18, 0],
+              "pivot": [13.0, 72.0],
+              "z": 0,
+              "placeholder": {"shape": "path", "size": [34.0, 9.0], "color": "#E6F4F1", "path": "M 0 0 L 34 0 L 34 9 L 0 9 Z"},
+              "outline": 4
+            }
+          ]
+        },
+        {
+          "id": "magnifier",
+          "title": "Magnifying glass",
+          "parts": [
+            {
+              "id": "magnifier_handle",
+              "position": [18, 0],
+              "pivot": [7.0, 28.2],
+              "z": 0,
+              "placeholder": {"shape": "path", "size": [26.0, 40.4], "color": "#9A6238", "path": "M 10 40.4 L 26 4.4 L 16 0 L 0 36 Z"},
+              "outline": 4
+            },
+            {
+              "id": "magnifier_lens",
+              "position": [18, 0],
+              "pivot": [-2.0, 74.0],
+              "z": 0,
+              "placeholder": {
+                "shape": "path",
+                "size": [48.0, 48.0],
+                "color": "#C9ECFA90",
+                "path": "M 0 24 C 0 10.7 10.7 0 24 0 C 37.3 0 48 10.7 48 24 C 48 37.3 37.3 48 24 48 C 10.7 48 0 37.3 0 24 Z"
+              },
+              "outline": 0
+            },
+            {
+              "id": "magnifier_ring",
+              "position": [18, 0],
+              "pivot": [3.0, 79.0],
+              "z": 0,
+              "placeholder": {
+                "shape": "path",
+                "size": [58.0, 58.0],
+                "color": "#FFC93C",
+                "path": "M 0 29 C 0 13 13 0 29 0 C 45 0 58 13 58 29 C 58 45 45 58 29 58 C 13 58 0 45 0 29 Z M 7 29 C 7 41.1 16.8 51 29 51 C 41.1 51 51 41.1 51 29 C 51 16.9 41.1 7 29 7 C 16.8 7 7 16.9 7 29 Z"
+              },
+              "outline": 3.5
+            },
+            {
+              "id": "magnifier_shine",
+              "position": [18, 0],
+              "pivot": [-10.0, 68.0],
+              "z": 0,
+              "placeholder": {"shape": "path", "size": [16.0, 17.0], "color": "#FFFFFF", "path": "M 0 16 Q 2 2 16 0 Q 6 6 5 17 Z"},
+              "outline": 0
+            }
+          ]
+        },
+        {
+          "id": "bell",
+          "title": "Bell",
+          "parts": [
+            {
+              "id": "bell_clapper",
+              "position": [18, 0],
+              "pivot": [5.0, 1.0],
+              "z": 0,
+              "placeholder": {"shape": "path", "size": [18.0, 18.0], "color": "#C9871F", "path": "M 0 9 C 0 4 4 0 9 0 C 14 0 18 4 18 9 C 18 14 14 18 9 18 C 4 18 0 14 0 9 Z"},
+              "outline": 4
+            },
+            {
+              "id": "bell",
+              "position": [18, 0],
+              "pivot": [30.0, 60.0],
+              "z": 0,
+              "placeholder": {"shape": "path", "size": [68.0, 74.0], "color": "#FFC93C", "path": "M 0 62 C 10 52 8 34 12 20 C 18 0 50 0 56 20 C 60 34 58 52 68 62 Q 34 74 0 62 Z"},
+              "shade": [8, 5]
+            },
+            {
+              "id": "bell_grip",
+              "position": [18, 0],
+              "pivot": [7.0, 73.0],
+              "z": 0,
+              "placeholder": {
+                "shape": "path",
+                "size": [22.0, 22.0],
+                "color": "#F2B632",
+                "path": "M 0 11 C 0 4.9 4.9 0 11 0 C 17.1 0 22 4.9 22 11 C 22 17.1 17.1 22 11 22 C 4.9 22 0 17.1 0 11 Z M 6 11 C 6 13.8 8.2 16 11 16 C 13.8 16 16 13.8 16 11 C 16 8.2 13.8 6 11 6 C 8.2 6 6 8.2 6 11 Z"
+              },
+              "outline": 3.5
+            }
+          ]
+        },
+        {
+          "id": "pencil",
+          "title": "Pencil",
+          "parts": [
+            {
+              "id": "pencil",
+              "position": [18, 0],
+              "pivot": [15.1, 54.3],
+              "z": 0,
+              "placeholder": {"shape": "path", "size": [36.2, 72.6], "color": "#F2B632", "path": "M 14.2 72.6 L 36.2 4.6 L 22 0 L 0 68 Z"},
+              "outline": 4
+            },
+            {
+              "id": "pencil_tip",
+              "position": [18, 0],
+              "pivot": [-6.9, 73.0],
+              "z": 0,
+              "placeholder": {"shape": "path", "size": [14.2, 23.3], "color": "#F0D9B0", "path": "M 0 18.7 L 14.2 23.3 L 14.1 0 Z"},
+              "outline": 4
+            },
+            {
+              "id": "pencil_lead",
+              "position": [18, 0],
+              "pivot": [-16.6, 73.0],
+              "z": 0,
+              "placeholder": {"shape": "path", "size": [4.6, 12.4], "color": "#17131C", "path": "M 0 11 L 4.6 12.4 L 4.4 0 Z"},
+              "outline": 0
+            },
+            {
+              "id": "pencil_rubber",
+              "position": [18, 0],
+              "pivot": [19.1, -13.6],
+              "z": 0,
+              "placeholder": {"shape": "path", "size": [18.2, 16.8], "color": "#E77A8E", "path": "M 14.2 16.8 L 18.2 4.8 L 4 0 L 0 12 Z"},
+              "outline": 4
+            }
+          ]
+        },
+        {
+          "id": "rubber_duck",
+          "title": "Rubber duck",
+          "parts": [
+            {
+              "id": "duck",
+              "position": [18, 0],
+              "pivot": [34.0, 22.0],
+              "z": 0,
+              "placeholder": {
+                "shape": "path",
+                "size": [72.0, 44.0],
+                "color": "#FFC93C",
+                "path": "M 2 6 C 6 14 14 10 18 4 C 30 0 44 0 54 6 C 70 14 72 28 62 36 C 50 44 20 44 10 34 C 2 26 0 16 2 6 Z"
+              },
+              "shade": [7, 6]
+            },
+            {
+              "id": "duck_head",
+              "position": [18, 0],
+              "pivot": [1.0, 52.0],
+              "z": 0,
+              "placeholder": {
+                "shape": "path",
+                "size": [38.0, 36.0],
+                "color": "#FFC93C",
+                "path": "M 0 18 C 0 8.1 8.5 0 19 0 C 29.5 0 38 8.1 38 18 C 38 27.9 29.5 36 19 36 C 8.5 36 0 27.9 0 18 Z"
+              },
+              "shade": [6, 5]
+            },
+            {
+              "id": "duck_beak",
+              "position": [18, 0],
+              "pivot": [-32.0, 42.0],
+              "z": 0,
+              "placeholder": {"shape": "path", "size": [22.0, 18.0], "color": "#F08A3C", "path": "M 0 4 Q 16 0 22 9 Q 14 18 0 15 Z"},
+              "outline": 4
+            },
+            {
+              "id": "duck_eye",
+              "position": [18, 0],
+              "pivot": [-20.8, 42.0],
+              "z": 0,
+              "placeholder": {"shape": "path", "size": [6.4, 8.0], "color": "#17131C", "path": "M 0 4 C 0 1.8 1.4 0 3.2 0 C 5 0 6.4 1.8 6.4 4 C 6.4 6.2 5 8 3.2 8 C 1.4 8 0 6.2 0 4 Z"},
+              "outline": 0
+            },
+            {
+              "id": "duck_wing",
+              "position": [18, 0],
+              "pivot": [12.0, 10.0],
+              "z": 0,
+              "placeholder": {"shape": "path", "size": [28.0, 20.0], "color": "#F2B632", "path": "M 0 6 C 8 0 20 0 28 8 C 20 20 4 20 0 6 Z"},
+              "outline": 3.5
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -27,7 +27,13 @@ public:
     const SchemaSet& schemas() const { return schemas_; }
     // By ID. A place has one layout for wide and one for vertical pictures.
     const std::map<std::string, Json>& environments(bool portrait = false) const { return portrait ? portraits_ : environments_; }
+    // In their default look.
     const std::map<std::string, std::shared_ptr<const Rig>>& rigs() const { return rigs_; }
+    // The characters without clothes and accessories have these on offer, by character.
+    const std::map<std::string, Json>& wardrobes() const { return wardrobes_; }
+    // A character in the look of a project's object. The names in the look must exist (rig/outfit.h). Null only if
+    // the wardrobe itself is damaged, with the reasons in `diagnostics`.
+    std::shared_ptr<const Rig> dressed(const std::string& character, const Json& look, Diagnostics& diagnostics) const;
     const Json& theme() const { return theme_; }
     // The theme's colours and the widths of its fonts, for technical visuals.
     const std::shared_ptr<const Theme>& look() const { return look_; }
@@ -44,6 +50,8 @@ private:
     SchemaSet schemas_;
     std::map<std::string, Json> environments_;
     std::map<std::string, Json> portraits_;
+    std::map<std::string, Json> bare_;  // The rigs as they are in their files.
+    std::map<std::string, Json> wardrobes_;
     std::map<std::string, std::shared_ptr<const Rig>> rigs_;
     Json theme_;
     std::shared_ptr<const Theme> look_;
