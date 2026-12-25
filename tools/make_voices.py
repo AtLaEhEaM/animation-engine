@@ -7,6 +7,8 @@ Needs: pip install kokoro-onnx onnx. The two files come from the release "model-
 https://github.com/thewh1teagle/kokoro-onnx. Kokoro's model and its stock voices are under the Apache 2.0 licence.
 They are not anyone's cloned voice. Only stock voices are accepted here.
 
+Without --cast, the voices are those chosen in the dashboard (settings/cast.json), else the defaults of templates/voices.json.
+
 This is the stand-in for the TTS provider of Phase 7. It reads each line's "text" and "speaker" from the timeline.
 Times come from the model itself: it plans how long to hold every sound, and this script reads that plan.
 """
@@ -17,10 +19,24 @@ import numpy as np
 import onnx
 from kokoro_onnx import Kokoro
 
-CAST = {"balthazar": "am_puck:1.0", "octopus": "bm_george:1.05"}
+ROOT = Path(__file__).resolve().parent.parent
 DURATIONS = "/encoder/Clip_output_0"  # Where the model keeps the length of each sound, in steps of 25 ms.
 MARKS = "\u02c8\u02cc\u02d0"  # Stress and length: no sounds of their own.
 LEVEL = 0.1  # Average level of the speech, so that all voices are equally loud. -20 dB.
+
+
+def chosen_cast():
+    """The voice of each character, as voice:speed."""
+    cast = {}
+    for who, offer in json.loads((ROOT / "templates/voices.json").read_text("utf-8"))["characters"].items():
+        voice = next(voice for voice in offer["voices"] if voice["id"] == offer["default"])
+        cast[who] = f"{voice['id']}:{voice['speed']}"
+    settings = ROOT / "settings/cast.json"
+    if settings.exists():
+        for who, choice in json.loads(settings.read_text("utf-8"))["characters"].items():
+            if "voice" in choice:
+                cast[who] = f"{choice['voice']['id']}:{choice['voice'].get('speed', 1)}"
+    return cast
 
 
 def load(model, voices):
@@ -79,7 +95,7 @@ def main():
     options.add_argument("--cast", nargs="*", default=[], metavar="SPEAKER=VOICE[:SPEED]")
     options.add_argument("--line", nargs="*", help="only these lines")
     options = options.parse_args()
-    cast = CAST | dict(entry.split("=", 1) for entry in options.cast)
+    cast = chosen_cast() | dict(entry.split("=", 1) for entry in options.cast)
     project = json.loads((options.project / "project.json").read_text("utf-8"))
     path = options.project / project["timeline"]
     timeline = json.loads(path.read_text("utf-8"))

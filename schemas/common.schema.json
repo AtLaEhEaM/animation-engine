@@ -348,6 +348,29 @@
           "$ref": "#/definitions/sha256"
         }
       }
+    },
+    "look": {
+      "type": "object",
+      "description": "What a character wears and holds: an item for each slot of its wardrobe. A slot that is left out is empty.",
+      "propertyNames": {
+        "$ref": "#/definitions/object_id"
+      },
+      "properties": {
+        "arms": {
+          "type": "object",
+          "description": "What the octopus holds, by tentacle, such as {\"tentacle_1\": \"mug\"}.",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^tentacle_[1-8]$"
+          },
+          "additionalProperties": {
+            "$ref": "#/definitions/object_id"
+          }
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/object_id"
+      }
     }
   }
 }

@@ -1,3 +1,24 @@
 @page
 @{ ViewData["Title"] = "Characters"; }
-<h1>Characters</h1>
+@section Head { <link rel="stylesheet" href="~/css/characters.css" asp-append-version="true"> }
+@section Scripts { <script type="module" src="~/js/characters.js" asp-append-version="true"></script> }
+
+<div class="top">
+    <h1>Characters</h1>
+    <div class="tabs" role="group" aria-label="Character" id="who"></div>
+    <div class="actions">
+        <span id="state" role="status"></span>
+        <button id="shuffle" type="button">Shuffle</button>
+        <button id="standard" type="button">Standard look</button>
+        <button id="save" type="button" class="main">Save</button>
+    </div>
+</div>
+<div class="room">
+    <section class="stage" aria-label="Preview">
+        <div class="picture"><img id="picture" alt="" width="1080" height="1920"><p id="problem" class="bad" role="alert" hidden></p></div>
+        <div class="tabs" role="group" aria-label="Pose" id="poses"></div>
+        <div class="tabs" role="group" aria-label="Mood" id="moods"></div>
+        <p class="quiet">The engine draws this picture, so this is how videos look. A saved look and voice are used in new videos. Videos you already have keep theirs.</p>
+    </section>
+    <div id="slots"></div>
+</div>

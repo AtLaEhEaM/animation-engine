@@ -1,16 +1,18 @@
 # Animation Engine: technical specification
 
-Version 1.7, 25 December 2026 (Phase 0, updated by Phases 1 to 6 and the GPU renderer). This turns the project blueprint into decisions that a coding agent can implement. Where the two differ, section 2 says so and this document wins. "Must" marks a requirement that a test has to cover.
+Version 1.8, 25 December 2026 (Phase 0, updated by Phases 1 to 6, the GPU renderer and the character dashboard). This turns the project blueprint into decisions that a coding agent can implement. Where the two differ, section 2 says so and this document wins. "Must" marks a requirement that a test has to cover.
 
 Files that belong to this specification:
 
 | Path | Contents |
 |---|---|
-| `schemas/*.schema.json` | 19 JSON Schemas. They are the authority on file shapes; this text explains meaning. |
+| `schemas/*.schema.json` | 22 JSON Schemas. They are the authority on file shapes; this text explains meaning. |
 | `templates/scenes/*.json` | The studio, the concept stage and the floating object stage, with coordinates. `*.portrait.json` are their layouts for vertical videos. |
 | `templates/projects/` | What `project create` starts from: `blank`, `lesson` and `vertical` |
 | `examples/sprite_movement/` | Five seconds of tweens, keyframes, sets and a preset |
-| `templates/characters/*.json` | The rigs of Balthazar and the octopus, with the shapes they are drawn from |
+| `templates/characters/*.json` | The rigs of Balthazar and the octopus, with the shapes they are drawn from, without clothes or accessories |
+| `templates/wardrobes/*.json` | What each of them can wear and hold, and their standard looks |
+| `templates/voices.json` | The stock voices on offer for each of them |
 | `examples/character_demo/` | Fourteen seconds in which both characters act and talk, with silent stand-in audio |
 | `examples/pointer_demo/` | A valid 12-second project using placeholder art and silent stand-in audio |
 | `examples/memory_leak/` | A finished 52-second lesson with voices, music, effects and captions: the exit check of Phase 5 |
@@ -30,13 +32,13 @@ Files that belong to this specification:
    │  REST + SSE on 127.0.0.1:8090         └─> ffmpeg.exe -> MP4
    ├─ SQLite (jobs, events)
    ├─ local LLM, TTS, image provider
-   └─< dashboard (ASP.NET Core, 127.0.0.1:8080)
+   └─< dashboard (ASP.NET Core, 127.0.0.1:8791)
 ```
 
 - **Engine**: one executable, `animator`. It knows nothing about AI, jobs or the dashboard.
 - **Orchestrator**: owns production jobs, model calls, the asset library and the database.
 - **MCP adapter**: a thin Python wrapper over the engine API and the orchestrator API. It contains no animation logic.
-- **Dashboard**: calls only the orchestrator's REST API. Everything works with it switched off.
+- **Dashboard**: calls only the orchestrator's REST API for jobs. The Characters page needs no job, so it runs the engine itself (`animator serve`). Everything works with it switched off.
 
 An animation project is a folder of JSON and media. It can be rendered with the engine alone.
 
@@ -239,7 +241,7 @@ An action emits events at known times, such as `footstep`, `landed` or `line_rev
 
 Schema: `rig.schema.json`. A rig is a tree of parts plus channels, expressions and anchors. Every rig has the anchors `head`, `face`, `center`, `feet` and `hand_left`/`hand_right` or `tentacle_tip_1..8`. An object or effect attached to an anchor follows it as the character moves.
 
-The characters are drawn from the shapes in their rigs, with no image files. Balthazar is tired: eye bags, stubble, an old cardigan, a pencil behind his ear and a mug that says 404. The octopus, Lord Octavius, has a top hat, a monocle, a moustache and a bow tie. Artwork named by a part's `asset` is **not drawn yet**, because none exists.
+The characters are drawn from the shapes in their rigs, with no image files. By default Balthazar is tired: eye bags, stubble, an old cardigan, a pencil behind his ear and a mug that says 404. The octopus, Lord Octavius, has a top hat, a monocle, a moustache and a bow tie. Artwork named by a part's `asset` is **not drawn yet**, because none exists.
 
 A rig's `ink` gives the comic look:
 
@@ -250,6 +252,10 @@ A rig's `ink` gives the comic look:
 - `while_free` names a channel. The part is there only while no action other than walking uses that channel, so the mug is gone while its hand points.
 
 Nothing may cover the mouth in any of its shapes, the moustache included.
+
+**Looks.** The rig is the bare character, and what it wears comes from its wardrobe (`wardrobe.schema.json`). A wardrobe has slots with items, and an item adds parts to the rig, changes some (a JSON merge patch for each part) or changes the face. A character object's `look` names one item per slot; for the octopus, `arms` also names one per tentacle. A look is complete: a slot it does not mention is empty, so `{}` is the bare character. Without `look` the wardrobe's `default` is worn. The clothes are put on when the project is loaded, so everything after that, from actions to hatching, treats them as parts of the rig. A part with `tentacle: N` sits at the tip of that tentacle and turns with it, and the tip is drawn once more over it as a grip. An item or slot that does not exist is an error that lists those that do.
+
+`settings/cast.json` (`cast.schema.json`) holds the look and voice the user chose in the dashboard. `project create` copies the looks into the new project, so a later change never alters a video that exists. Git ignores the file, and an update must keep it.
 
 ### 7.1 Channels and layers
 
@@ -663,9 +669,11 @@ Both servers bind to `127.0.0.1` only. The orchestrator creates a random token a
 
 ## 14. Dashboard
 
-ASP.NET Core with Razor Pages and small plain JavaScript modules. It has no database and no engine access, only the REST API and SSE stream. It holds the token on the server side.
+ASP.NET Core with Razor Pages and small plain JavaScript modules. It has no database, and for jobs no engine access, only the REST API and SSE stream. It holds the token on the server side.
 
 Pages: Overview, Job (pipeline, chunks, preview player, files, logs), New video, Assets with staging, Settings. A stage shows its status and its `activity`, which tells "waiting for the model" from "rendering frames". Progress is shown only when a real count exists (frames, chunks, lines). Otherwise the page shows elapsed time.
+
+**The Characters page** came first, before the orchestrator's API, because DuckMan asked for it on 25 December 2026. It puts both characters together from their wardrobes, plays samples of the voices, and saves the choice in `settings/cast.json`. Its picture is drawn by the engine: the dashboard keeps one `animator serve` process, limited to the scratch folder `jobs/.dashboard`, and asks it for `scene.preview` of a small project. The small pictures of the items are drawn in the browser from the same shapes. The dashboard listens on this computer only, and refuses requests with another `Host`, or changes with another `Origin`. See `documentation/dashboard.md`.
 
 Every preview is kept under a numbered name, so the player can compare two versions. "Open project folder" is a request to the orchestrator, which opens only that job's own folder. Raw model reasoning is not shown or stored.
 
@@ -734,4 +742,4 @@ Two changes to the blueprint's order: a minimal CLI arrives in Phase 1, because 
 |---|---|---|
 | Which image model makes the artwork | Before final art; Phases 1 to 5 use placeholders | `provider: "none"` |
 | Which local language model, and how much GPU memory it has | Phase 7 | Set in `config.json` |
-| Final voices for the two characters | Phase 7 | Two Kokoro stock voices: `am_puck` for Balthazar, `bm_george` for Octavius |
+| Final voices for the two characters | Phase 7 | Chosen in the dashboard from eight Kokoro stock voices each. The defaults are `am_puck` for Balthazar and `bm_george` for Octavius |

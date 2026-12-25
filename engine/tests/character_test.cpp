@@ -511,6 +511,191 @@ TEST_CASE("a startled octopus drops his monocle") {
     CHECK(face.pose_ms("octopus", 2500).face.startled == 1.0);
 }
 
+namespace {
+
+// Curves in straight pieces, one list of points per closed outline, in the space of the character.
+std::vector<std::vector<Vec2>> outlines(const PlacedShape& placed) {
+    const ShapeData& shape = placed.shape;
+    std::vector<std::vector<Vec2>> out;
+    if (shape.kind == ShapeData::Kind::path) {
+        Vec2 pen;
+        for (const PathCommand& c : shape.path) {
+            if (c.kind == 'M') out.emplace_back();
+            if (c.kind == 'Z') continue;
+            const int last = c.kind == 'C' ? 4 : c.kind == 'Q' ? 2 : 0;
+            const Vec2 end{c.v[static_cast<std::size_t>(last)], c.v[static_cast<std::size_t>(last + 1)]};
+            for (int i = 1; i <= 12; ++i) {
+                const double t = i / 12.0;
+                const double s = 1.0 - t;
+                Vec2 p = end;
+                if (c.kind == 'Q') p = {s * s * pen.x + 2 * s * t * c.v[0] + t * t * end.x, s * s * pen.y + 2 * s * t * c.v[1] + t * t * end.y};
+                if (c.kind == 'C') p = {s * s * s * pen.x + 3 * s * s * t * c.v[0] + 3 * s * t * t * c.v[2] + t * t * t * end.x, s * s * s * pen.y + 3 * s * s * t * c.v[1] + 3 * s * t * t * c.v[3] + t * t * t * end.y};
+                out.back().push_back(p);
+            }
+            pen = end;
+        }
+    } else if (!shape.points.empty()) {
+        out.push_back(shape.points);
+    } else {
+        out.emplace_back();
+        for (int i = 0; i < 24; ++i) out.back().push_back({0.5 * shape.size.x * std::cos(i * 0.2618), 0.5 * shape.size.y * std::sin(i * 0.2618)});
+    }
+    for (std::vector<Vec2>& each : out)
+        for (Vec2& p : each) p = placed.at.map(p);
+    return out;
+}
+
+bool covers(const std::vector<std::vector<Vec2>>& shape, Vec2 p) {
+    int turns = 0;
+    for (const std::vector<Vec2>& points : shape)
+        for (std::size_t i = 0; i < points.size(); ++i) {
+            const Vec2 a = points[i];
+            const Vec2 b = points[(i + 1) % points.size()];
+            if ((a.y > p.y) == (b.y > p.y)) continue;
+            if (p.x < a.x + (b.x - a.x) * (p.y - a.y) / (b.y - a.y)) turns += b.y > a.y ? 1 : -1;
+        }
+    return turns != 0;
+}
+
+// Every look with one item, and the arms with one thing in all of them.
+std::vector<Json> single_looks(const std::string& character) {
+    std::vector<Json> out = {Json::object()};
+    for (const Json& slot : library().wardrobes().at(character)["slots"])
+        for (const Json& item : slot["items"]) {
+            Json look;
+            if (slot["id"] != "arms") look[slot["id"].get<std::string>()] = item["id"];
+            else
+                for (int i = 1; i <= 8; ++i) look["arms"]["tentacle_" + std::to_string(i)] = item["id"];
+            out.push_back(std::move(look));
+        }
+    return out;
+}
+
+Scene in_look(const std::string& character, const Json& look, Json clips = Json::array()) {
+    return scene(std::move(clips), [&](Json& project) {
+        for (Json& object : project["objects"])
+            if (object["id"] == character) object["look"] = look;
+    });
+}
+
+const CharacterData& data_of(const Scene& from, const std::string& id) { return std::get<CharacterData>(from.stage().nodes[from.index(id)].content); }
+
+}  // namespace
+
+TEST_CASE("every item can be worn, and none hides the mouth") {
+    for (const std::string id : {"balthazar", "octopus"}) {
+        const std::vector<Json> looks = single_looks(id);
+        CHECK(looks.size() == (id == "octopus" ? 27u : 31u));
+        for (const Json& look : looks) {
+            INFO(id << " in " << look.dump());
+            const Scene worn = in_look(id, look);
+            for (const Diagnostic& error : worn.diagnostics.errors()) UNSCOPED_INFO(error.to_json().dump());
+            REQUIRE(worn.valid);
+            CHECK(worn.diagnostics.warnings().empty());
+            const CharacterData& data = data_of(worn, id);
+            const RigAnchor& anchor = data.rig->anchors.at("face");
+            CharacterPose pose = worn.pose_ms(id, 0);
+            const Affine face = pose.figure * pose.parts[static_cast<std::size_t>(anchor.part)] * place(anchor.position, 0.0);
+            FaceLayout only_mouth = data.rig->face;
+            only_mouth.glass.reset();
+            int hidden = 0;
+            for (const std::string& name : mouth_shape_names())
+                for (const double turn : {-0.6, 0.0, 0.6}) {
+                    pose.turn = turn;
+                    pose.face.mouth = mouth_shape(name);
+                    std::vector<PlacedShape> mouth;
+                    draw_face(only_mouth, pose.face, pose.look, turn, face, mouth);
+                    const std::vector<Vec2>& lips = mouth.back().shape.points;
+                    const std::vector<PlacedShape> all = draw_character(data, pose);
+                    const auto drawn = std::find_if(all.begin(), all.end(), [&](const PlacedShape& each) { return each.shape.points == lips; });
+                    REQUIRE(drawn != all.end());
+                    for (auto later = drawn + 1; later != all.end(); ++later) {
+                        if (!later->shape.fill) continue;
+                        const auto shape = outlines(*later);
+                        for (const Vec2& point : lips) hidden += covers(shape, mouth.back().at.map(point));
+                    }
+                }
+            CHECK(hidden == 0);
+        }
+    }
+}
+
+TEST_CASE("a character without a look wears the default one") {
+    for (const std::string id : {"balthazar", "octopus"}) {
+        const Json standard = library().wardrobes().at(id)["default"];
+        const Scene plain = scene(Json::array());
+        const Scene chosen = in_look(id, standard);
+        const Scene bare = in_look(id, Json::object());
+        REQUIRE((chosen.valid && bare.valid));
+        const auto parts = [&](const Scene& from) {
+            std::vector<std::string> out;
+            for (const RigPart& part : data_of(from, id).rig->parts) out.push_back(part.id);
+            return out;
+        };
+        CHECK(parts(plain) == parts(chosen));
+        CHECK(parts(plain) != parts(bare));
+    }
+}
+
+TEST_CASE("a tentacle carries what it holds") {
+    const Json look = {{"arms", {{"tentacle_1", "mug"}, {"tentacle_7", "mug"}}}};
+    const Scene held = in_look("octopus", look, Json::array({action("a", "octopus", "wave", 500, 2500, {{"tentacle", 7}})}));
+    REQUIRE(held.valid);
+    CHECK(data_of(held, "octopus").rig->find_part("mug_1") >= 0);
+    CHECK(data_of(held, "octopus").rig->find_part("mug_2") < 0);
+    Vec2 lowest{0.0, -1.0e9};
+    Vec2 highest{0.0, 1.0e9};
+    for (std::int64_t ms = 0; ms < 3500; ms += 50) {
+        const Vec2 mug = held.at_ms("octopus", "mug_7", ms);
+        CHECK(distance(mug, held.at_ms("octopus", "tentacle_tip_7", ms)) < 25.0);
+        if (mug.y > lowest.y) lowest = mug;
+        if (mug.y < highest.y) highest = mug;
+    }
+    CHECK(lowest.y - highest.y > 60.0);
+
+    // Things in hand must not jump either, whatever the arms do.
+    Json all;
+    for (int i = 1; i <= 8; ++i) all["arms"]["tentacle_" + std::to_string(i)] = "book";
+    const Scene busy = in_look("octopus", all, read_json(kDemo / "timeline/timeline.json")["clips"]);
+    REQUIRE(busy.valid);
+    const Rig& rig = *data_of(busy, "octopus").rig;
+    std::vector<Vec2> before;
+    for (std::int64_t ms = 0; ms < 14000; ms += 4) {
+        const CharacterPose pose = busy.pose_ms("octopus", ms);
+        std::vector<Vec2> now;
+        for (int i = 1; i <= 8; ++i)
+            for (const Vec2 corner : {Vec2{0, 0}, Vec2{50, -50}}) now.push_back(pose.place(rig, "book_pages_" + std::to_string(i)).map(corner));
+        for (std::size_t i = 0; i < before.size(); ++i)
+            if (distance(before[i], now[i]) > 18.0) FAIL_CHECK("thing " << i << " jumps " << distance(before[i], now[i]) << " units at " << ms << " ms");
+        before = std::move(now);
+    }
+}
+
+TEST_CASE("a look that names something else is refused with a suggestion") {
+    const auto refused = [](const char* who, Json look) { return error_codes(in_look(who, look).diagnostics); };
+    const std::set<std::string> unknown = {"E_REF_UNKNOWN"};
+    CHECK(refused("balthazar", {{"hat", "beany"}}) == unknown);
+    CHECK(refused("balthazar", {{"hats", "beanie"}}) == unknown);
+    CHECK(refused("balthazar", {{"arms", {{"tentacle_1", "mug"}}}}) == unknown);
+    CHECK(refused("octopus", {{"arms", {{"tentacle_1", "top_hat"}}}}) == unknown);
+    CHECK(refused("octopus", {{"arms", {{"tentacle_9", "mug"}}}}) == std::set<std::string>{"E_SCHEMA"});
+    CHECK(refused("octopus", {{"arms", "mug"}}) == std::set<std::string>{"E_SCHEMA"});
+    const Scene wrong = in_look("balthazar", {{"hat", "beany"}});
+    CHECK(wrong.diagnostics.errors().front().pointer == "/objects/0/look/hat");
+    CHECK(wrong.diagnostics.errors().front().suggestion.find("beanie") != std::string::npos);
+
+    // Things may hang on what is worn, and only then.
+    const auto hanging = [](const char* extra) {
+        return error_codes(scene(Json::array(), [&](Json& project) {
+            project["objects"][0]["look"] = {{"extra", extra}};
+            const Json note = {{"id", "note"}, {"type", "group"}, {"parent", "balthazar#duck"}};
+            project["objects"].insert(project["objects"].begin(), note);
+        }).diagnostics);
+    };
+    CHECK(hanging("rubber_duck").empty());
+    CHECK(hanging("mug_404") == unknown);
+}
+
 TEST_CASE("mood, expression and body are independent") {
     const Scene mood = scene(Json::array({action("a", "octopus", "set_mood", 1000, 500, {{"mood", "red"}})}));
     const Scene none = scene(Json::array());

@@ -74,6 +74,12 @@ private:
             out.recolor = from.value("recolor", false);
             out.follow = from.value("follow", 0.0);
             out.on_face = from.value("on_face", false);
+            if (from.contains("tentacle")) {
+                if (from.contains("parent")) fail(at + "/tentacle", "E_VALUE_RANGE", "A part hangs either on a tentacle or on a parent.");
+                out.tentacle = from["tentacle"].get<std::string>().back() - '1';
+            } else if (out.parent >= 0) {
+                out.tentacle = rig_.parts[static_cast<std::size_t>(out.parent)].tentacle;
+            }
             if (from.contains("while_free")) out.while_free = channel::from_name(from["while_free"].get<std::string>());
             if (from.contains("rotation_limits")) {
                 out.lowest = from["rotation_limits"][0].get<double>();
@@ -202,6 +208,8 @@ private:
         } else if (rig_.id == "octopus") {
             fail("", "E_REF_UNKNOWN", "The octopus needs its eight tentacles.");
         }
+        for (std::size_t i = 0; i < rig_.parts.size(); ++i)
+            if (rig_.parts[i].tentacle >= 0 && (rig_.tentacles.empty() || static_cast<int>(i) <= rig_.body)) fail("/parts/" + std::to_string(i) + "/tentacle", "E_REF_UNKNOWN", "Only a character with tentacles can hold this, and it comes after the body.");
         if (json_.contains("mood_palette"))
             for (const auto& [name, colors] : json_["mood_palette"].items()) rig_.moods[name] = {color(colors["shade"]), color(colors["base"]), color(colors["light"])};
         else if (rig_.id == "octopus") fail("", "E_REF_UNKNOWN", "The octopus needs a mood_palette.");
@@ -252,8 +260,13 @@ private:
     void read_anchors() {
         // With every joint at rest nothing is turned, so positions simply add up.
         std::vector<Vec2> joints;
+        const auto tip = [&](int index) {
+            const RigTentacle& tentacle = rig_.tentacles[static_cast<std::size_t>(index)];
+            const Vec2 body = joints[static_cast<std::size_t>(rig_.body)];
+            return Vec2{body.x + tentacle.root.x + tentacle.points[5].x, body.y + tentacle.root.y + tentacle.points[5].y};
+        };
         for (const RigPart& each : rig_.parts) {
-            const Vec2 base = each.parent < 0 ? Vec2{} : joints[static_cast<std::size_t>(each.parent)];
+            const Vec2 base = each.parent >= 0 ? joints[static_cast<std::size_t>(each.parent)] : each.tentacle >= 0 ? tip(each.tentacle) : Vec2{};
             joints.push_back({base.x + each.position.x, base.y + each.position.y});
         }
         if (rig_.walks()) rig_.ankle = -joints[static_cast<std::size_t>(rig_.legs[1].end)].y;
@@ -266,10 +279,8 @@ private:
             if (name.starts_with("tentacle_") && rig_.tentacles.size() == 8 && name.size() == 10 && name[9] >= '1' && name[9] <= '8') {
                 // Tentacles follow the parts in numbering. An anchor on one is at its tip.
                 const std::size_t index = static_cast<std::size_t>(name[9] - '1');
-                const RigTentacle& tentacle = rig_.tentacles[index];
-                const Vec2 body = joints[static_cast<std::size_t>(rig_.body)];
                 out.part = static_cast<int>(rig_.parts.size() + index);
-                out.rest = {body.x + tentacle.root.x + tentacle.points[5].x, body.y + tentacle.root.y + tentacle.points[5].y};
+                out.rest = tip(static_cast<int>(index));
             } else {
                 out.part = part(all[i]["part"], at);
                 if (out.part < 0) continue;

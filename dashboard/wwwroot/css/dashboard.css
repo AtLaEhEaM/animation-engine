@@ -37,7 +37,7 @@ main { padding: 20px 24px 32px; max-width: 1500px; margin: 0 auto; }
 .bad { color: var(--bad); }
 .good { color: var(--good); }
 
-button, .button { font: 600 14px/1.2 inherit; font-family: inherit; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 9px 14px; cursor: pointer; text-decoration: none; }
+button, .button { font-family: inherit; font-weight: 600; font-size: 14px; line-height: 1.2; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 9px 14px; cursor: pointer; text-decoration: none; }
 button:hover, .button:hover { border-color: var(--quiet); }
 button:disabled { opacity: .5; cursor: default; }
 button.main { background: var(--accent); border-color: var(--accent); color: var(--ink); }

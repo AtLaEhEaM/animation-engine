@@ -3,7 +3,7 @@
   "kind": "rig",
   "id": "octopus",
   "title": "The octopus",
-  "version": 2,
+  "version": 3,
   "height": 320,
   "ink": {"color": "#17131C", "outline": 5, "hatch": {"color": "#17131CA0", "spacing": 7, "width": 1.7}},
   "parts": [
@@ -36,76 +36,7 @@
       },
       "recolor": true,
       "outline": 0
-    },
-    {
-      "id": "moustache",
-      "parent": "body",
-      "position": [0, 0],
-      "pivot": [96.0, 11.0],
-      "z": 1,
-      "placeholder": {
-        "shape": "path",
-        "size": [198.0, 54.0],
-        "color": "#22242F",
-        "path": "M 99 15 C 81 0 51 4.5 37.5 24 C 28.5 37.5 12 34.5 15 21 C 0 37.5 13.5 54 33 51 C 58.5 48 82.5 40.5 99 27 C 115.5 40.5 139.5 48 165 51 C 184.5 54 198 37.5 183 21 C 186 34.5 169.5 37.5 160.5 24 C 147 4.5 117 0 99 15 Z"
-      },
-      "on_face": true,
-      "outline": 3
-    },
-    {
-      "id": "hat",
-      "parent": "body",
-      "position": [25.5, -189.5],
-      "pivot": [37.2, 89.2],
-      "z": 4,
-      "placeholder": {"shape": "path", "size": [92.0, 89.2], "color": "#22242F", "path": "M 0 73.4 L 5.8 0 Q 47.2 17.9 92 12.1 L 77.3 84.2 Q 37.2 89.2 0 73.4 Z"},
-      "follow": 7
-    },
-    {
-      "id": "hat_band",
-      "parent": "hat",
-      "position": [0, 0],
-      "pivot": [37.4, 35.4],
-      "z": 4,
-      "placeholder": {"shape": "path", "size": [81.7, 36.9], "color": "#D9574B", "path": "M 1.5 0 Q 39.9 17.6 81.7 11.3 L 77.3 31.9 Q 37.2 36.9 0 21 Z"},
-      "outline": 4
-    },
-    {
-      "id": "hat_brim",
-      "parent": "hat",
-      "position": [0, 0],
-      "pivot": [60.7, 20.7],
-      "z": 5,
-      "placeholder": {"shape": "path", "size": [124.8, 37.0], "color": "#22242F", "path": "M 2.8 12.5 Q 58.4 37 118.6 28.9 Q 124.8 17.6 114.6 14.7 Q 60.7 20.7 10.6 0 Q 0 0 2.8 12.5 Z"}
-    },
-    {
-      "id": "hat_shine",
-      "parent": "hat",
-      "position": [0, 0],
-      "pivot": [24.4, 72.9],
-      "z": 5,
-      "placeholder": {"shape": "path", "size": [11.3, 34.4], "color": "#5B6280", "path": "M 1.4 0 Q 8.4 4 11.3 4.4 L 9.4 34.4 Q 2.8 32.7 0 30.8 Z"},
-      "outline": 0
-    },
-    {
-      "id": "bow_left",
-      "parent": "body",
-      "position": [0, 92],
-      "pivot": [54.0, 21.0],
-      "z": 3,
-      "placeholder": {"shape": "path", "size": [54.0, 45.0], "color": "#D9574B", "path": "M 54 21 L 10 0 Q 0 23 10 45 Z"},
-      "shade": [5, 6]
-    },
-    {
-      "id": "bow_right",
-      "parent": "body",
-      "position": [0, 92],
-      "pivot": [0.0, 21.0],
-      "z": 3,
-      "placeholder": {"shape": "path", "size": [54.0, 45.0], "color": "#D9574B", "path": "M 0 21 L 44 0 Q 54 23 44 45 Z"},
-      "shade": [5, 6]
-    },
-    {"id": "bow_knot", "parent": "body", "position": [0, 92], "pivot": [11.5, 12.5], "z": 4, "placeholder": {"shape": "ellipse", "size": [23, 25], "color": "#D9574B"}}
+    }
   ],
   "tentacles": [
     {
@@ -209,8 +140,7 @@
     "line": "#17131C",
     "iris": "#17131C",
     "white": "#FBF7EA",
-    "outline": 4.5,
-    "monocle": {"radius": 37, "width": 6, "color": "#FFC93C", "chain": [30, 128], "drop": [34, 74]}
+    "outline": 4.5
   },
   "channels": {
     "root": [],

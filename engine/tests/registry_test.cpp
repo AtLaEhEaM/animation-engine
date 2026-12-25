@@ -5,6 +5,7 @@
 
 #include "compile/catalog.h"
 #include "core/codes.h"
+#include "core/files.h"
 #include "core/zip.h"
 #include "registry/operations.h"
 #include "support.h"
@@ -161,4 +162,48 @@ TEST_CASE("a zip archive is the same every time") {
     CHECK(*zip == *make_zip(entries));
     // The checksum of "123456789" is the published test value of CRC-32.
     CHECK((std::to_integer<int>((*zip)[14]) == 0x26 && std::to_integer<int>((*zip)[15]) == 0x39 && std::to_integer<int>((*zip)[16]) == 0xF4 && std::to_integer<int>((*zip)[17]) == 0xCB));
+}
+
+TEST_CASE("a new project gets the looks chosen in the dashboard") {
+    const fs::path home = fs::temp_directory_path() / "ae_cast_test";
+    fs::remove_all(home);
+    fs::create_directories(home / "settings");
+    fs::copy(kRoot / "templates", home / "templates", fs::copy_options::recursive);
+    Session with_cast = session();
+    with_cast.home = home;
+    with_cast.assets = kRoot / "assets";
+    const auto create = [&](const char* name, const Json& characters) {
+        const std::string cast = Json{{"schema_version", "1.0"}, {"kind", "cast"}, {"characters", characters}}.dump();
+        REQUIRE(write_file_atomic(home / "settings" / "cast.json", std::as_bytes(std::span(cast))));
+        return run_operation(with_cast, "project.create", {{"project", path_to_utf8(home / "jobs" / name)}}).envelope;
+    };
+    const auto looks = [&](const char* name) {
+        std::map<std::string, Json> out;
+        const Json project = read_json(home / "jobs" / name / "project.json");
+        for (const Json& object : project["objects"])
+            if (object["type"] == "character") out[object["character"].get<std::string>()] = object.value("look", Json());
+        return out;
+    };
+    const Json hat = {{"hat", "beanie"}};
+    const Json good = create("good", {{"balthazar", {{"look", hat}, {"voice", {{"id", "am_puck"}, {"speed", 1.0}}}}}});
+    INFO(good.dump());
+    REQUIRE(good["ok"] == true);
+    CHECK(looks("good").at("balthazar") == hat);
+    CHECK(looks("good").at("octopus").is_null());
+    CHECK(run_operation(with_cast, "project.validate", {{"project", path_to_utf8(home / "jobs/good")}}).envelope["ok"] == true);
+
+    const Json wrong = create("wrong", {{"balthazar", {{"look", {{"hat", "sombrero"}}}}}});
+    CHECK(wrong["errors"][0]["code"] == "E_REF_UNKNOWN");
+    CHECK(wrong["errors"][0]["file"] == "settings/cast.json");
+    CHECK_FALSE(fs::exists(home / "jobs/wrong"));
+    fs::remove_all(home);
+}
+
+TEST_CASE("the example look of every character works") {
+    for (const Json& character : manifest()["characters"]) {
+        Documents documents;
+        for (Json& object : documents.project["objects"])
+            if (object["id"] == character["id"]) object["look"] = character["wardrobe"]["example"];
+        CHECK(documents.problem() == "");
+    }
 }
