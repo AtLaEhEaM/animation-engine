@@ -59,8 +59,7 @@ namespace {
 // Whether `folder` is in the engine's own folder, but not in its "jobs".
 bool in_engine_folder(const fs::path& home, const fs::path& folder) {
     if (!is_inside(home, folder)) return false;
-    std::error_code error;
-    const fs::path inner = fs::weakly_canonical(folder, error).lexically_relative(fs::canonical(home, error));
+    const fs::path inner = real_path(folder).lexically_relative(real_path(home));
     return inner.empty() || *inner.begin() != "jobs";
 }
 

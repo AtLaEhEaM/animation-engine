@@ -244,10 +244,7 @@ Outcome run_info(const Session& session, const Json&) {
     out.data["engine"] = {{"version", engine_version()}, {"build_id", build_id()}, {"renderer", describe_backend()}, {"api_version", kApiVersion}};
     out.data["home"] = path_to_utf8(library->home());
     out.data["assets_folder"] = path_to_utf8(library->assets_folder());
-    if (session.workspace) {
-        std::error_code error;
-        out.data["workspace"] = path_to_utf8(fs::weakly_canonical(*session.workspace, error));
-    }
+    if (session.workspace) out.data["workspace"] = path_to_utf8(real_path(*session.workspace));
     out.data["allowed"] = Json::array();
     for (const Access access : session.allowed) out.data["allowed"].push_back(access_name(access));
     out.data["environments"] = Json::array();

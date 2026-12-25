@@ -92,8 +92,7 @@ Outcome run_project_create(const Session& session, const Json& params) {
     const auto folder = new_folder(session, name, out);
     if (!folder) return out;
 
-    std::error_code error;
-    const fs::path full = fs::weakly_canonical(*folder, error);
+    const fs::path full = real_path(*folder);
     const std::string id = params.contains("id") ? params["id"].get<std::string>() : id_from(path_to_utf8(full.filename()));
     const fs::path source = session.home / "templates" / "projects" / path_from_utf8(wanted);
     auto project = read_doc(source / "project.json", "project.json", out);
@@ -199,8 +198,7 @@ Outcome run_project_migrate(const Session& session, const Json& params) {
         if (!bytes || !write_file_atomic(*target / file, *bytes)) return fail(out, Exit::file_error, "E_IO", "Cannot copy \"" + path_to_utf8(file) + "\".");
     }
     out.project_id = files->project.value()["id"].get<std::string>();
-    std::error_code error;
-    out.data = {{"project", path_to_utf8(fs::weakly_canonical(*target, error))}, {"from", files->project.value()["schema_version"]}, {"to", files->project.value()["schema_version"]}, {"steps", Json::array()}, {"left_out", left_out}};
+    out.data = {{"project", path_to_utf8(real_path(*target))}, {"from", files->project.value()["schema_version"]}, {"to", files->project.value()["schema_version"]}, {"steps", Json::array()}, {"left_out", left_out}};
     return out;
 }
 
