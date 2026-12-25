@@ -1,0 +1,98 @@
+"""Mends mistakes that small models make again and again, however clearly they are told. Only what has one sensible
+meaning is changed; everything else goes to the engine, whose words go back to the model."""
+import copy, re
+
+
+def mend(visual, running=None):
+    """The picture without its usual mistakes. `running` is the picture that it goes on with."""
+    visual = copy.deepcopy(visual)
+    work = {"diagram.chart": chart, "diagram.table": table, "diagram.math": formula, "memory.stack_heap": stack_heap, "diagram.steps": steps}.get(visual["component"])
+    visual["beats"] = [beat for i, beat in enumerate(visual["beats"]) if not i or (beat["action"], beat.get("params")) != (visual["beats"][i - 1]["action"], visual["beats"][i - 1].get("params"))]
+    if work and (not running or work is stack_heap):
+        work(visual, running)
+    return visual
+
+
+def chart(visual, _):
+    """Names under the points that do not fit the number of points are left out."""
+    props = visual["props"]
+    axes, most = props.get("axes", {}), max(len(series["values"]) for series in props["series"])
+    if len([name for name in axes.get("categories", []) if str(name).strip()]) != most:
+        axes.pop("categories", None)
+
+
+def table(visual, _):
+    """Every row gets as many cells as there are columns. Rows that were counted with the header are counted without it."""
+    props = visual["props"]
+    count = len(props["columns"])
+    props["rows"] = [(row + [""] * count)[:count] for row in props["rows"]]
+    named = [beat["params"] for beat in visual["beats"] if "row" in beat.get("params", {})]
+    if any(params["row"] > len(props["rows"]) for params in named) and all(2 <= params["row"] <= len(props["rows"]) + 1 for params in named):
+        for params in named:
+            params["row"] -= 1
+
+
+def formula(visual, _):
+    """Environments such as aligned are not needed for one formula: its lines go one after another."""
+    latex = re.sub(r"\\(begin|end)\{[a-z]+\*?\}", "", visual["props"]["latex"]).replace("&", " ").replace("$", "")
+    lines = [" ".join(line.split()) for line in latex.split("\\\\")]
+    lines = [line for line in lines if line][:3]
+    while len(lines) > 1 and len(re.sub(r"\\[a-z]+|[{}_^ ]", "", "".join(lines))) > 40:  # All in one row, they would be too small to read.
+        lines.pop()
+    visual["props"]["latex"] = re.sub(r",(?=\s*=)", "", ", ".join(lines)) or visual["props"]["latex"]
+
+
+def steps(visual, _):
+    """Models go on counting after the last step."""
+    visual["beats"] = [beat for beat in visual["beats"] if beat.get("params", {}).get("step", 1) <= len(visual["props"]["items"])] or visual["beats"]
+
+
+def stack_heap(visual, running):
+    """IDs are used once. What an action brings in is not there before, and a second thing of the same name, as in
+    recursion, gets a name of its own, which the actions after it mean from then on."""
+    props, brings = visual["props"], {"push_frame", "add_variable", "allocate"}
+    taken, now = set(), {}
+
+    def new(id):
+        name, number = id, 1
+        while name in taken:
+            number += 1
+            name = f"{id}_{number}"
+        taken.add(name)
+        now[id] = name
+        return name
+
+    if running:
+        frames, blocks = running["props"].get("stack_frames", []), running["props"].get("blocks", [])
+        for each in [*frames, *(v for f in frames for v in f.get("variables", [])), *blocks, *(b["params"] for b in running["beats"] if b["action"] in brings)]:
+            taken.add(each["id"])
+            now[re.sub(r"_\d+$", "", each["id"])] = now[each["id"]] = each["id"]
+    else:
+        later = {(beat["action"], beat["params"].get("frame"), beat["params"]["id"]) for beat in visual["beats"] if beat["action"] in brings}
+        props["stack_frames"] = [frame for frame in props.get("stack_frames", []) if ("push_frame", None, frame["id"]) not in later]
+        for frame in props["stack_frames"]:
+            frame["variables"] = [v for v in frame.get("variables", []) if ("add_variable", frame["id"], v["id"]) not in later]
+        props["blocks"] = [block for block in props.get("blocks", []) if ("allocate", None, block["id"]) not in later]
+        for block in props["blocks"]:
+            block["id"] = new(block["id"])
+        pointers = []
+        for frame in props["stack_frames"]:
+            frame.setdefault("label", frame["id"])
+            frame["id"] = new(frame["id"])
+            for variable in frame["variables"]:
+                variable.setdefault("label", variable["id"])
+                variable["id"] = new(variable["id"])
+                pointers.append(variable)
+        for variable in pointers:
+            if "points_to" in variable:
+                variable["points_to"] = now.get(variable["points_to"], variable["points_to"])
+                if variable["points_to"] not in taken:
+                    del variable["points_to"]
+    for beat in visual["beats"]:
+        params = beat.get("params", {})
+        for key in ("frame", "pointer", "from", "to") if beat["action"] in brings else ("id", "frame", "pointer", "from", "to"):
+            if key in params:
+                params[key] = now.get(params[key], params[key])
+        if beat["action"] in brings:
+            params.setdefault("label", params["id"])
+            params["id"] = new(params["id"])

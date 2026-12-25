@@ -1,6 +1,6 @@
 # The production pipeline
 
-A topic goes in, a finished video of 40 to 60 seconds comes out. Everything runs on your own computer. The rules are in [SPEC.md, section 13](../SPEC.md#13-orchestrator).
+A topic goes in, a finished video of 40 to 75 seconds comes out. Everything runs on your own computer. The rules are in [SPEC.md, section 13](../SPEC.md#13-orchestrator).
 
 ## Set it up
 
@@ -21,6 +21,7 @@ To change settings, copy `config.example.json` to `config.json`. The most useful
 | `llm.context_tokens` | How much the model reads at once. Lower it if memory is short, but not below 12000. |
 | `tts.voices`, `tts.speeds` | Kokoro's stock voices for the two characters |
 | `research.provider` | `wikipedia`, or `none` to stay offline |
+| `research.contact` | A web address or an email that Wikipedia sees. It refuses programs that name none |
 | `approvals` | Where a job waits for you: `script`, `storyboard`, `preview`, `final` |
 
 ## The language model

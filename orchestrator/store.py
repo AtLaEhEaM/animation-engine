@@ -79,6 +79,15 @@ class Store:
             out["stages"].append(shaped)
         return out
 
+    def remove_job(self, id):
+        """Forgets a job and everything about it."""
+        with self.lock:
+            self.db.execute("BEGIN")
+            for table in ("stages", "attempts", "events", "approvals"):
+                self.db.execute(f"DELETE FROM {table} WHERE job = ?", (id,))
+            self.db.execute("DELETE FROM jobs WHERE id = ?", (id,))
+            self.db.execute("COMMIT")
+
     def set_job(self, id, **fields):
         self.run(f"UPDATE jobs SET {', '.join(f'{name} = ?' for name in fields)}, updated_at = ? WHERE id = ?", *fields.values(), utc_now(), id)
 

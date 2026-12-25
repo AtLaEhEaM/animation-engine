@@ -18,6 +18,10 @@
         <textarea id="details" rows="4" placeholder="Use a phone book as the example"></textarea>
     </div>
     <div>
+        <label for="notes">Notes <span class="quiet">(optional, up to 6000 letters)</span></label>
+        <textarea id="notes" rows="8" maxlength="6000" placeholder="Paste the facts that this video should use"></textarea>
+    </div>
+    <div>
         <label for="audience">For whom?</label>
         <input id="audience" placeholder="beginner programmers">
     </div>
@@ -35,5 +39,5 @@
     </fieldset>
     <label class="tick"><input type="checkbox" id="urgent"> Make it before the others in the queue</label>
     <div class="row"><button class="main" id="send">Make the video</button></div>
-    <p class="quiet">What the language model does not know it may invent. For a special subject, put a page of facts as a .md or .txt file into the folder "notes" first, with the subject in its name.</p>
+    <p class="quiet">What the language model does not know it may invent. For a special subject, paste the facts under Notes. For facts that several videos need, put a .md or .txt file into the folder "notes", with the subject in its name.</p>
 </form>

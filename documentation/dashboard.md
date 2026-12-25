@@ -15,11 +15,13 @@ From the source instead, build the engine as the [README](../README.md) says and
 
 ## Make a video
 
-1. **New video**: type what it should explain. Everything else is optional. Choose vertical for Shorts, Reels and TikTok.
+1. **New video**: type what it should explain. Paste facts under **Notes** if it should use yours. Everything else is optional. Choose vertical for Shorts, Reels and TikTok.
 2. Its page shows each step as it happens. Where you asked for it, it stops and asks you. With "No", say what should be different.
 3. When it is finished, press play. **Publish** takes it to the Publish page.
 
 Below the player is the script. The ▶ button at a part jumps there, and "Make a new picture" draws only that part anew. To compare two versions, choose the second one beside "next to". "Do again" at a step repeats it and what depends on it.
+
+**Delete** removes a video and all its files from this computer, after asking. A video that is being made has to be cancelled first. What was published stays online.
 
 A failed video says why. "Try again" goes on from there; finished steps are kept. What the steps do is in [the pipeline guide](pipeline.md).
 

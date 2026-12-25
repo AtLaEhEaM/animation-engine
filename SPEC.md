@@ -595,10 +595,10 @@ Python package `orchestrator`, FastAPI on `127.0.0.1:8090`. One process owns the
 |---|---|---|
 | `topic` | `brief/brief.json` | Defaults applied |
 | `research` | `brief/fact_sheet.json` | Schema valid, every concept has a source |
-| `script` | `script/script.json` | Schema valid, 100 to 140 words (105 to 130 are asked for), known expressions and moods |
+| `script` | `script/script.json` | Schema valid, 100 to 160 words (110 to 150 are asked for), known expressions and moods |
 | `script_review` | `script/script_review.json` | Verdict is `approved`, otherwise back to `script` |
 | `segmentation` | `script/story_chunks.json` | Every line used once, in order; 5 to 8 chunks |
-| `voice` | `audio/*.wav`, `*.alignment.json` | Total speech fits into 40 to 60 s; if not, back to `script`, never sped up |
+| `voice` | `audio/*.wav`, `*.alignment.json` | Total speech fits into 40 to 75 s; if not, back to `script`, never sped up |
 | `visual_planning` | `storyboard/storyboard.json` | All names exist in the manifest |
 | `timeline` | `timeline/`, `project.json` | `project validate` passes |
 | `scene_construction` | Resolved timeline | Engine compiles it and all assets load |
@@ -627,7 +627,7 @@ Each result goes in a report (`qa_report.schema.json`) with the measured value, 
 | Group | Check | How | Passes when |
 |---|---|---|---|
 | Technical | File, size, frame rate, streams | FFprobe | Matches the profile |
-| Technical | Duration | FFprobe | 40 to 60 s |
+| Technical | Duration | FFprobe | 40 to 75 s |
 | Technical | Black or frozen picture | Frame hashes and mean brightness | No unplanned black frame; no identical frames for over 1.5 s |
 | Technical | Audio level | Engine mix report | -14 ± 1 LUFS, true peak at most -1 dBTP |
 | Animation | Camera bounds, safe area, text size, characters over content | Engine warnings, sampled every 200 ms | None |
@@ -655,6 +655,7 @@ All routes start with `/api/v1` and return the envelope in `result.schema.json`.
 |---|---|
 | `POST /jobs`, `GET /jobs`, `GET /jobs/{id}` | Submit, list, inspect |
 | `POST /jobs/{id}/pause`, `/resume`, `/cancel` | Control |
+| `POST /jobs/{id}/delete` | Removes a job and its files for good. Refused while it is being made or a file is open |
 | `POST /jobs/{id}/stages/{stage}/retry` | Retry from a stage |
 | `POST /jobs/{id}/chunks/{chunk}/regenerate` | Redo one chunk |
 | `POST /jobs/{id}/rerender` | Render an existing project again |
@@ -764,5 +765,5 @@ Two changes to the blueprint's order: a minimal CLI arrives in Phase 1, because 
 | Question | Needed by | Until then |
 |---|---|---|
 | Which image model makes the artwork | Before final art; Phases 1 to 5 use placeholders | `provider: "none"` |
-| How well and how fast Qwen4 35B A3B works on the PC | Phase 9 | It is the default, not yet tried in a whole video |
+| Which language model suits the PC (8 GB graphics card) | Phase 9 | Qwen4 35B A3B is the default. In the first run it took about 9 minutes for the script and the pictures of one video |
 | Final voices for the two characters | Phase 9 | Chosen in the dashboard from eight Kokoro stock voices each. The defaults are `am_puck` for Balthazar and `bm_george` for Octavius |

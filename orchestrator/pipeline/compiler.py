@@ -5,7 +5,7 @@ Times that belong to a spoken word stay references to that word. Cuts are absolu
 import re
 
 from ..agents.illustrator import clean_word, key_word
-from .pace import GRID, plan
+from .pace import GRID, LONGEST, SHORTEST, plan
 
 HOLDING = {"highlight", "highlight_cell", "highlight_range", "highlight_point", "highlight_term", "compare", "dereference", "pulse"}  # They last as long as their clip.
 TAKES = {"type_lines": 1200, "reveal_lines": 700, "replace_lines": 700, "draw": 1300, "walk_path": 1800, "highlight_path": 1600, "reveal_all": 1200, "reveal": 900, "type_command": 700, "print_output": 400, "pop": 220, "highlight_lines": 300, "set_value": 450}
@@ -27,11 +27,13 @@ STAGES = {"wide": Surface([960, 465], (1560, 740), [960, 950]), "vertical": Surf
 
 
 def longest(texts):
-    return max([len(str(t)) for t in texts] or [1])
+    """Never 0, because sizes are divided by it and all texts may be empty."""
+    return max([1, *(len(str(t)) for t in texts)])
 
 
-def sized(component, props, room, scale=1.0):
-    """The props with sizes that use the room well. Text is as large as fits, because videos are watched on phones."""
+def sized(component, props, room, scale=1.0, later=()):
+    """The props with sizes that use the room well. Text is as large as fits, because videos are watched on phones.
+    `later` has the texts that actions write into the picture."""
     width, height = room[0] * scale, room[1] * scale
     out = dict(props)
     fit = lambda *sizes: round(max(26, min(sizes)))
@@ -63,10 +65,10 @@ def sized(component, props, room, scale=1.0):
     elif component == "memory.blocks":
         columns = min(len(props["cells"]), 8 if width > height else 4, props.get("columns", 8))
         cell = min(190, width / columns)
-        out.update(columns=columns, cell_width=round(cell), cell_height=round(min(130, cell * 0.7)), font_size=fit(56, cell * 0.8 / longest(props["cells"]) / 0.6))
+        out.update(columns=columns, cell_width=round(cell), cell_height=round(min(130, cell * 0.7)), font_size=fit(56, cell * 0.8 / longest([*props["cells"], *later]) / 0.6))
     elif component == "data.array":
         cell = min(210, width / (len(props["values"]) + 0.5) - 14)
-        out.update(cell_size=round(cell), font_size=fit(84, cell * 0.8 / longest(props["values"]) / 0.6))
+        out.update(cell_size=round(cell), font_size=fit(84, cell * 0.8 / longest([*props["values"], *later]) / 0.6))
     return out
 
 
@@ -224,7 +226,7 @@ class Compiler:
                 titles.append((each["from"], each["until"]))
             for name, surface, place in places:
                 component = each["visual"]["component"]
-                props = sized(component, each["visual"]["props"], surface.room, self.scales.get(name, 1.0))
+                props = sized(component, each["visual"]["props"], surface.room, self.scales.get(name, 1.0), [beat["params"]["value"] for _, _, beat in each["beats"] if "value" in beat.get("params", {})])
                 self.objects.append({"id": name, "type": "component", "component": component, **place, "transform": {"position": surface.middle}, "props": props})
                 self.origin[name] = id
                 self.play(name, each["beats"])
@@ -259,11 +261,13 @@ class Compiler:
         lines = each["visual"]["props"]["lines"]
         x, y = self.surface.middle
         size = min(230 if len(lines) > 1 else 300, self.surface.room[0] / longest(line["text"] for line in lines) / 0.64)
+        size *= min(self.scales.get(f"{id}_{i}", 1.0) for i in range(1, len(lines) + 1))
         beats = {}
         for _, _, beat in each["beats"]:
             beats.setdefault(beat.get("params", {}).get("line", 1), beat)
         for i, line in enumerate(lines, 1):
             name = f"{id}_{i}"
+            self.origin[name] = id
             self.objects.append({"id": name, "type": "text", "text": line["text"], "style": "title", "size": round(size), "stages": [stage], "layer": "characters_back", "color": COLORS[line.get("color", "white")],
                                  "transform": {"position": [x, round(y + (i - (len(lines) + 1) / 2) * size * 1.15)]}})
             if i not in beats:
@@ -272,7 +276,8 @@ class Compiler:
             begin = min(max(0, self.time(at)), self.end - 400)
             self.clip(f"{name}_hide", type="set", target=name, property="opacity", start_ms=0, value=0)
             self.clip(f"{name}_show", type="set", target=name, property="opacity", **self.when(at, begin - self.time(at)), value=1)
-            self.clip(f"{name}_grow", type="tween", target=name, property="scale", **self.when(at, begin - self.time(at)), duration_ms=220, **{"from": [1.7, 1.7]}, to=[1, 1], easing="ease_out")
+            pop = 1.7 if len(line["text"]) * 0.64 * size * 1.7 <= self.surface.room[0] else 0.6  # A long word grows, because it would start outside the picture.
+            self.clip(f"{name}_grow", type="tween", target=name, property="scale", **self.when(at, begin - self.time(at)), duration_ms=220, **{"from": [pop, pop]}, to=[1, 1], easing="ease_out")
 
     def screen_title(self, spans):
         """The monitor shows the title while the picture is only big words, which would be too much of the same."""
@@ -335,7 +340,7 @@ class Compiler:
                 "canvas": {"width": 1920 if wide else 1080, "height": 1080 if wide else 1920, "fps": {"num": 30, "den": 1}, "background": "#10151C"},
                 "stages": self.stages, "assets": [{"id": asset, "version": self.assets[asset]} for asset in used], "objects": self.objects,
                 "audio_mix": {"sample_rate": 48000, "loudness_lufs": -14, "true_peak_db": -1, "duck_db": -7, "duck_attack_ms": 80, "duck_release_ms": 250, "event_sounds": {"footstep": "sfx.footstep_soft"}},
-                "timeline": "timeline/timeline.json", "export": {"profile": "final", "min_duration_ms": 40000, "max_duration_ms": 60000, "subtitles": True}}
+                "timeline": "timeline/timeline.json", "export": {"profile": "final", "min_duration_ms": SHORTEST, "max_duration_ms": LONGEST, "subtitles": True}}
 
     def timeline(self):
         return {"schema_version": "1.0", "kind": "timeline", "project_id": self.id, "duration_ms": self.end,

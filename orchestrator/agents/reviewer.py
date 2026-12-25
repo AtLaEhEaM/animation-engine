@@ -1,6 +1,7 @@
 """Reads the script against the facts. The number of words and the length are measured by code, not judged."""
 from . import bullets, many, obj, text
 from .researcher import as_text
+from ..pipeline.pace import LONGEST
 from .writer import LEAST, MOST, as_script
 
 JUDGED = {
@@ -16,7 +17,7 @@ WORDS_PER_SECOND = 2.35  # Of the stock voices, with the pauses between lines.
 
 
 def review(ask, sheet, script):
-    prompt = f"""Check the script of a 50-second lesson before it is recorded.
+    prompt = f"""Check the script of a lesson of about a minute before it is recorded.
 
 The facts:
 {as_text(sheet)}
@@ -36,7 +37,7 @@ Then list the changes that are needed for what did not pass, at most 4, each wit
     checks = [{"id": name, "passed": found["passed"], "notes": found["notes"]} for name, found in answer["checks"].items()]
     words, seconds = script["word_count"], script["word_count"] / WORDS_PER_SECOND
     checks.append({"id": "word_count", "passed": LEAST <= words <= MOST, "notes": f"{words} words"})
-    checks.append({"id": "duration", "passed": 38 <= seconds <= 62, "notes": f"about {seconds:.0f} seconds when spoken"})
+    checks.append({"id": "duration", "passed": 38 <= seconds <= LONGEST / 1000, "notes": f"about {seconds:.0f} seconds when spoken"})
     failed = {check["id"] for check in checks if not check["passed"]}
     changes = answer["required_changes"] if failed else []
     if failed and not changes:

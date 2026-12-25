@@ -2,7 +2,7 @@
 BEAT = 500  # The music has 120 beats a minute.
 GRID = BEAT // 2
 LEAD_IN, TAIL = 250, 1000
-SHORTEST, LONGEST = 40000, 60000
+SHORTEST, LONGEST = 40000, 75000  # A script of 160 words takes about 70 seconds.
 
 
 def plan(lengths, longest=LONGEST):

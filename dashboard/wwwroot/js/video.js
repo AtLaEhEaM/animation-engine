@@ -1,4 +1,4 @@
-import { $, ask, button, CHECKPOINTS, clock, duration, file, follow, make, progress, show, size, STAGES, state } from "./studio.js";
+import { $, ask, button, CHECKPOINTS, clock, duration, file, follow, make, progress, remove, show, size, STAGES, state } from "./studio.js";
 
 const id = location.pathname.split("/").at(-1);
 let job, files = [], script, story, plan, times = {};
@@ -47,6 +47,11 @@ function draw() {
         if (!["completed", "cancelled"].includes(job.state)) out.push(button("Cancel", act("cancel")));
         if (job.state === "completed") out.push(make("a", { className: "button main", href: `/publish?job=${id}`, textContent: "Publish" }));
         out.push(button("Open folder", async () => { await ask(`/jobs/${id}/open`, {}); }));
+        if (job.state !== "running") out.push(button("Delete", async () => {
+            // Windows does not delete a file that a player still holds.
+            const close = () => { for (const player of [$("player"), $("second")]) player.removeAttribute("src"), player.load(); };
+            if (await remove(job, close)) location.href = "/videos";
+        }));
         return out;
     });
     drawQuestion();

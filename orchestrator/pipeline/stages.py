@@ -81,12 +81,14 @@ def timing(script, alignments):
 def topic(ctx):
     given = ctx.brief
     write_json(ctx.out / "brief/brief.json", {"topic": given["topic"].strip(), "details": given.get("details", []), "audience": given.get("audience", "beginner programmers"),
-                                              "target_duration_ms": given["target_duration_ms"], "format": given.get("format", "wide")})
+                                              "target_duration_ms": given["target_duration_ms"], "format": given.get("format", "wide"), **({"notes": given["notes"]} if given.get("notes") else {})})
 
 
 def research(ctx):
     brief = read_json(ctx.job / "brief/brief.json")
     documents, trouble = ctx.research.documents(brief["topic"])
+    if brief.get("notes"):  # They come first, and at most two documents fit into a small model.
+        documents = [{"title": "Notes for this video", "location": "brief/brief.json", "text": brief["notes"]}, *documents][:2]
     for each in trouble:
         ctx.warn(each)
     if not documents:
@@ -114,8 +116,8 @@ def script(ctx):
     if not drafts:
         raise StageError("The writer did not come up with a script that can be used.")
     best = min(drafts, key=lambda d: d[:2])[2]
-    if not 75 <= best["word_count"] <= 175:
-        raise StageError(f"The best script has {best['word_count']} words, which cannot take 40 to 60 seconds.")
+    if not 75 <= best["word_count"] <= 190:
+        raise StageError(f"The best script has {best['word_count']} words, which cannot take {pace.SHORTEST // 1000} to {pace.LONGEST // 1000} seconds.")
     write_json(ctx.out / "script/script.json", require(best, "script"))
     (ctx.out / "script/script.md").write_text(f"# {best['title']}\n\n" + "\n\n".join(f"**{line['speaker'].upper()}** ({line['annotation']}): \"{line['text']}\"" for line in best["lines"]) + "\n", encoding="utf-8")
 
@@ -188,7 +190,10 @@ def visual_planning(ctx):
     def attempt(chunk, visual):
         """Whether the engine accepts the video with this picture in it."""
         visuals[chunk["id"]] = visual
-        build(ctx.engine, folder, project_id(ctx), said, board(), alignments, assets, terms, ctx.check)
+        try:
+            build(ctx.engine, folder, project_id(ctx), said, board(), alignments, assets, terms, ctx.check)
+        except (EngineError, ArithmeticError, LookupError, TypeError, ValueError) as error:  # One picture must not end the job.
+            raise PictureError({chunk["id"]: [f"It cannot be drawn: {error}"]}, {}) from error
 
     for number, chunk in enumerate(story["chunks"], 1):
         ctx.progress(number - 1, len(story["chunks"]), "chunks")
@@ -228,6 +233,15 @@ def visual_planning(ctx):
                 mistakes = mine[:5]
                 if turn + 1 == ctx.attempts:
                     found = salvage(chunk, visual, error, attempt)
+        if not found and component["id"] != "diagram.steps" and "diagram.steps" in kinds and asked["times"] < REPAIRS:
+            # A list is the simplest picture that still explains something.
+            try:
+                found = illustrator.picture(ctx.ask, kinds["diagram.steps"], {**chunk, "visual_concept": f"The two to four main points of what is said, as a short list. Each point appears when it is said. ({chunk['visual_concept']})"}, spoken, None, [], sheet)
+                attempt(chunk, found)
+                ctx.log(f"{chunk['id']} shows a list instead.")
+            except (PictureError, ProviderError) as error:
+                ctx.log(f"The list for {chunk['id']} does not work either: {error}")
+                found = salvage(chunk, found, error, attempt) if found and isinstance(error, PictureError) else None
         if not found:
             found = illustrator.big_words(chunk, spoken, terms)
             attempt(chunk, found)

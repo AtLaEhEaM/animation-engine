@@ -1,4 +1,4 @@
-import { $, ask, button, file, follow, followModel, make, progress, running, show, size, STAGES, state } from "./studio.js";
+import { $, ask, button, file, follow, followModel, make, progress, remove, running, show, size, STAGES, state } from "./studio.js";
 
 const GROUPS = [["Waiting for you", ["awaiting_approval"]], ["In the works", ["running", "queued"]], ["Stopped", ["failed", "paused", "cancelled"]], ["Finished", ["completed"]]];
 
@@ -16,6 +16,7 @@ function row(job) {
     if (job.state === "paused") actions.append(button("Go on", act("resume"), true));
     if (job.state === "failed") actions.append(button("Try again", act("resume"), true));
     if (job.state === "completed") actions.append(make("a", { className: "button", href: `/publish?job=${job.id}`, textContent: "Publish" }));
+    if (job.state !== "running") actions.append(button("Delete", async () => { if (await remove(job)) await refresh(); }));
     return make("article", { className: "panel job" }, make("div", { className: "thumbnail" }, picture), what, actions);
 }
 
@@ -28,7 +29,7 @@ function draw() {
             if (title === "In the works") mine.sort((a, b) => (b.state === "running") - (a.state === "running") || b.priority - a.priority || a.created_at.localeCompare(b.created_at));
             return mine.length ? make("section", {}, make("h2", { textContent: title }), make("div", { className: "list" }, mine.map(row))) : null;
         })
-        : make("div", { className: "panel empty" }, make("p", { textContent: "No videos yet. Give it a topic, and it writes, speaks and draws a video of 40 to 60 seconds." }), make("a", { className: "button main", href: "/new", textContent: "Make the first one" })));
+        : make("div", { className: "panel empty" }, make("p", { textContent: "No videos yet. Give it a topic, and it writes, speaks and draws a video of 40 to 75 seconds." }), make("a", { className: "button main", href: "/new", textContent: "Make the first one" })));
 }
 
 const share = part => `${size(part.used)} of ${size(part.total)}`;

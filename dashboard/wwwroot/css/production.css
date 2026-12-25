@@ -113,3 +113,10 @@ summary { cursor: pointer; color: var(--quiet); }
     .bar { flex-wrap: wrap; gap: 0 20px; }
     .bar nav { flex-wrap: wrap; }
 }
+
+/* Asking before something is deleted */
+dialog { border: 1px solid var(--line); border-radius: 8px; padding: 20px; background: var(--panel); color: var(--text); width: min(480px, calc(100vw - 32px)); }
+dialog::backdrop { background: rgb(0 0 0 / .6); }
+dialog h2 { margin-top: 0; }
+dialog p { margin: 8px 0 16px; }
+button.danger { border-color: var(--bad); color: var(--bad); }

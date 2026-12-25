@@ -115,6 +115,22 @@ def use(page, shot):
     shot("settings")
     page.get_by_role("link", name="New video", exact=True).click()
     expect(page.get_by_label("the picture plan")).to_be_checked()
+    # Deleting asks first, and then the files are gone.
+    page.get_by_role("link", name="Videos").click()
+    page.get_by_role("link", name="Binary search").click()
+    expect(page.locator("#about")).to_contain_text("Finished")
+    id = page.url.rsplit("/", 1)[1]
+    folder = Path(sys.argv[1]).resolve() / "jobs" / id
+    page.get_by_role("button", name="Delete", exact=True).click()
+    page.get_by_role("button", name="Keep it").click()
+    expect(page.locator("dialog")).to_have_count(0)
+    assert folder.is_dir()
+    page.get_by_role("button", name="Delete", exact=True).click()
+    shot("delete")
+    page.get_by_role("button", name="Delete for good").click()
+    page.wait_for_url(re.compile(r"/videos$"))
+    expect(page.get_by_role("link", name="Binary search")).to_have_count(0)
+    assert not folder.exists()
     assert not wrong, wrong
 
 

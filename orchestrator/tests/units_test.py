@@ -4,6 +4,7 @@ Usage: python units_test.py
 """
 import base64, copy, io, json, os, subprocess, sys, tempfile, time, wave
 from pathlib import Path
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path[0] = str(ROOT)
@@ -15,11 +16,11 @@ except ImportError as error:
     sys.exit(0)
 
 from orchestrator import config, control
-from orchestrator.agents import illustrator, obj, researcher, reviewer, text, writer
+from orchestrator.agents import illustrator, mend, obj, researcher, reviewer, text, writer
 from orchestrator.api import server, studio
 from orchestrator.assets import Library
 from orchestrator.documents import digest, file_digest, problems, read_json, slug, write_json
-from orchestrator.pipeline import pace
+from orchestrator.pipeline import pace, stages
 from orchestrator.pipeline.runner import Record
 from orchestrator.providers import ProviderError, images, llm, local_model, research, tts
 
@@ -245,8 +246,48 @@ def test_research(folder):
     found, trouble = research.Research({"provider": "wikipedia", "notes": "none"}, folder, httpx.MockTransport(wikipedia)).documents("stacks")
     assert not trouble and found == [{"title": "Stack", "location": "https://en.wikipedia.org/wiki/Stack", "text": "A stack is last in, first out."}]
     assert all("@" not in r.headers["user-agent"] for r in asked)
+    refuse = httpx.MockTransport(lambda r: httpx.Response(200, json={"query": {"pages": []}}) if "; https://example.org)" in r.headers["user-agent"] else httpx.Response(403))
+    settings = {"provider": "wikipedia", "notes": "none"}
+    assert "research.contact" in research.Research(settings, folder, refuse).documents("stacks")[1][0]
+    assert research.Research({**settings, "contact": "https://example.org"}, folder, refuse).documents("stacks") == ([], [])
     found, trouble = research.Research({"provider": "wikipedia", "notes": "none"}, folder, httpx.MockTransport(lambda r: httpx.Response(500))).documents("stacks")
     assert not found and "could not be read" in trouble[0]
+
+
+def test_notes_of_a_video(folder):
+    desk = control.Desk(settings(folder))
+    refuses(control.Refused, lambda: desk.submit("Stacks", notes="x" * 6001))
+    assert "notes" not in desk.submit("Stacks", notes="  ")["brief"]
+    given, read = desk.submit("Stacks", notes=" A stack grows down. ")["brief"], []
+    others = [{"title": t, "location": t, "text": t} for t in ("a", "b")]
+    ctx = SimpleNamespace(brief=given, job=folder, out=folder, warn=read.append, log=lambda text, data: read.append(data["documents"]), llm=SimpleNamespace(name="fake"),
+                          research=SimpleNamespace(documents=lambda topic: (others, [])), ask=lambda role, prompt, *rest: read.append(prompt) or json.loads(json.dumps(ANSWERS).replace("model_knowledge", "source_1"))["researcher"][0])
+    (folder / "brief").mkdir()
+    stages.topic(ctx)
+    stages.research(ctx)
+    assert read[0] == ["brief/brief.json", "a"] and "A stack grows down." in read[1]
+
+
+def test_mending(folder):
+    """What Qwen3 8B answered in the first real runs."""
+    def fixed(component, props, *beats):
+        return mend.mend({"id": "v", "component": component, "props": props, "beats": [{"action": action, "params": params} for action, params in beats]})
+
+    frames = [{"id": f"factorial_{n}", "label": f"factorial({n})", "variables": [{"id": "n", "type": "int", "value": n}]} for n in (5, 4, 3)]
+    found = fixed("memory.stack_heap", {"stack_frames": frames}, ("highlight", {"id": "factorial_5"}), ("push_frame", {"id": "factorial_4"}), ("add_variable", {"frame": "factorial_4", "id": "n", "value": 4}), ("push_frame", {"id": "factorial_3"}),
+                  ("add_variable", {"frame": "factorial_3", "id": "n", "value": 3}), ("highlight", {"id": "n"}))
+    assert [f["id"] for f in found["props"]["stack_frames"]] == ["factorial_5"] and found["props"]["stack_frames"][0]["variables"][0]["id"] == "n"
+    assert [b["params"]["id"] for b in found["beats"]] == ["factorial_5", "factorial_4", "n_2", "factorial_3", "n_3", "n_3"] and found["beats"][2]["params"]["label"] == "n"
+    assert "categories" not in fixed("diagram.chart", {"kind": "line", "series": [{"name": "a", "values": [5, 4, 3]}], "axes": {"categories": [""], "x_label": "Step"}}, ("draw", {}))["props"]["axes"]
+    found = fixed("diagram.table", {"columns": ["a", "b"], "rows": [["1"], ["2", "3"]]}, ("reveal_row", {"row": 2}), ("reveal_row", {"row": 3}))
+    assert found["props"]["rows"] == [["1", ""], ["2", "3"]] and [b["params"]["row"] for b in found["beats"]] == [1, 2]
+    found = fixed("diagram.math", {"latex": r"\begin{aligned} 5! &= 5 \times 4! \\ &= 120 \end{aligned}"}, ("reveal", {}), ("reveal", {}))
+    assert found["props"]["latex"] == r"5! = 5 \times 4! = 120" and len(found["beats"]) == 1, found
+    found = fixed("diagram.math", {"latex": r"factorial(3) &= 3 \times factorial(2) \\ factorial(2) &= 2 \times factorial(1) \\ factorial(1) &= 1"}, ("reveal", {}))
+    assert found["props"]["latex"] == r"factorial(3) = 3 \times factorial(2)", found
+    said = {"/3": 3, "value: 3": 3, ":5": 5, "/": "?", "7": 7, "a/3": "a/3", "/home": "/home"}
+    assert [illustrator.tidy("memory.stack_heap", {"value": each})["value"] for each in said] == list(said.values())
+    assert len(fixed("diagram.steps", {"items": ["a", "b"]}, *(("reveal_step", {"step": n}) for n in (1, 2, 3, 4)))["beats"]) == 2
 
 
 def test_words(folder):
@@ -258,10 +299,18 @@ def test_words(folder):
     cast = {who: {"expressions": sorted({line["expression"] for turn in ANSWERS["scriptwriter"][0]["exchanges"] for line in [turn["balthazar"], *turn["octopus"]]}), "moods": ["red", "yellow", "purple", "green"] if who == "octopus" else [], "actions": writer.ACTIONS[who]} for who in ("balthazar", "octopus")}
     said = writer.script(ask, brief, sheet, cast, 1)
     assert not problems(said, "script") and not writer.faults(said) and "Mention phone books." in model.asked[-1][1]
-    assert writer.clean("Use *new* \u2014 it\u2019s O(1)!") == "Use new, it's O!"
+    assert writer.clean("Use *new* \u2014 it\u2019s O(1)!") == "Use new, it's O of 1!"
+    said_as = {"5 \u00d7 4 = 20": "5 times 4 equals 20", "n-1 or n * m": "n minus 1 or n times m", "C++ and level-3, 10-20": "C++ and level-3, 10-20", "**so** x + 1 == 2": "so x plus 1 equals 2", "a - no": "a, no",
+               "factorial(3) = 3 * factorial(2)": "factorial of 3 equals 3 times factorial of 2", "f(n - 1)": "f of n minus 1", "the call(s) (sighs) of main()": "the call of main"}
+    assert [writer.clean(line) for line in said_as] == list(said_as.values())
     long = copy.deepcopy(said)
     long["lines"][3]["text"] = "word " * 25
     assert "line_04" in " ".join(writer.faults(long))
+    long["lines"][3]["text"] = "And your pointer is the only map to it."
+    assert "line_04: copied" in " ".join(writer.faults(long))
+    full = {**said, "word_count": 160}
+    assert not writer.faults(full) and "160 words" in str(reviewer.review(ask, sheet, full)["checks"]) and reviewer.review(ask, sheet, full)["verdict"] == "approved"
+    assert "take out" in " ".join(writer.faults({**said, "word_count": 161})) and "add" in " ".join(writer.faults({**said, "word_count": 99}))
     good = reviewer.review(ask, sheet, said)
     assert good["verdict"] == "approved" and not problems(good, "script_review")
     parts = illustrator.split(said["lines"])
@@ -272,10 +321,18 @@ def test_words(folder):
 
 def test_pace(folder):
     (starts, end), _ = pace.plan([2500] * 18)
-    assert all(start % pace.GRID == 0 for start in starts) and end % pace.BEAT == 0 and 40000 <= end <= 60000
+    assert all(start % pace.GRID == 0 for start in starts) and end % pace.BEAT == 0 and 40000 <= end <= 75000
     assert all(b - a >= 2500 + 90 for a, b in zip(starts, starts[1:]))
+    assert 60000 < pace.plan([3300] * 20)[0][1] <= 75000, "160 words, 8 in a line"
     assert "Take out about" in pace.plan([4000] * 18)[1] and "Add about" in pace.plan([1000] * 10)[1]
     assert pace.plan([2040] * 17)[0], "a speech that is a little short gets longer breaths"
+
+
+def test_sizes(folder):
+    from orchestrator.pipeline.compiler import sized
+    assert sized("memory.blocks", {"cells": [""] * 6}, (940, 980))["font_size"] > 26, "empty cells have a size too"
+    assert sized("memory.blocks", {"cells": [""] * 6}, (940, 980), later=["thrashing"])["font_size"] < sized("memory.blocks", {"cells": [""] * 6}, (940, 980), later=["7"])["font_size"]
+    assert sized("data.array", {"values": ["", ""]}, (940, 980)) and sized("diagram.steps", {"items": [""]}, (940, 980))
 
 
 def test_frame_rate(folder):
@@ -320,6 +377,30 @@ def test_jobs(folder):
     one.free()
     assert not two.held()
     desk.store.close()
+
+
+def test_delete(folder):
+    desk = control.Desk(settings(folder))
+    gone, kept = (desk.submit(topic)["id"] for topic in ("Stacks", "Heaps"))
+    for id in (gone, kept):
+        (desk.config.jobs / id / "final").mkdir(parents=True)
+        (desk.config.jobs / id / "final/video.mp4").write_bytes(b"x")
+    desk.store.set_job(gone, state="running")
+    refuses(control.Refused, lambda: desk.delete(gone))
+    assert (desk.config.jobs / gone / "final/video.mp4").exists() and desk.job(gone)["state"] == "running"
+    desk.store.set_job(gone, state="completed")
+    renamed, control.replace = control.replace, lambda *_: (_ for _ in ()).throw(PermissionError("open in a player"))
+    try:
+        refuses(control.Refused, lambda: desk.delete(gone))
+    finally:
+        control.replace = renamed
+    assert (desk.config.jobs / gone / "final/video.mp4").exists() and desk.job(gone)["state"] == "completed", "a refusal changes nothing"
+    desk.delete(gone)
+    refuses(control.Missing, lambda: desk.job(gone))
+    refuses(control.Missing, lambda: desk.delete(gone))
+    refuses(control.Missing, lambda: desk.delete(".."))
+    assert [path.name for path in desk.config.jobs.iterdir()] == [kept] and (desk.config.jobs / kept / "final/video.mp4").exists()
+    assert not desk.store.events(0, gone) and desk.job(kept)["state"] == "queued" and "deleted" in desk.store.events(0)[-1]["message"]
 
 
 def test_web_interface(folder):

@@ -131,7 +131,7 @@ def job_tools(settings):
     comment = {"comment": text("What should be different.")}
     checkpoint = {"checkpoint": text("What the job waits for.", enum=list(CHECKPOINTS.values()))}
     tools = [
-        ("submit_job", "Puts a new video in the queue: a topic goes in, a finished video of 40 to 60 seconds comes out.", ["topic"],
+        ("submit_job", "Puts a new video in the queue: a topic goes in, a finished video of 40 to 75 seconds comes out.", ["topic"],
          {"topic": text("What the video explains."), "details": {"type": "array", "items": {"type": "string"}, "description": "Wishes for the script."}, "audience": text("For whom. By default beginner programmers."), "format": text("wide is 1920 x 1080, vertical is 1080 x 1920.", enum=["wide", "vertical"]),
           "approvals": {"type": "array", "items": {"type": "string", "enum": list(CHECKPOINTS.values())}, "description": "Where a person wants to look before it goes on."}}, lambda desk, **given: short(desk.submit(**given)), False),
         ("list_jobs", "The jobs, newest first.", [], {"state": text("Only jobs in this state.")}, lambda desk, state=None: {"jobs": [short(job) for job in desk.store.jobs(state, 50)]}, True),
