@@ -188,7 +188,8 @@ Outcome preview(const Session& session, const Json& params) {
                 {"frame_hash", frame_hash(image)},
                 {"renderer", describe_renderer(*renderer)},
                 {"placeholders", project.placeholders},
-                {"clips_not_drawn", project.clips_not_drawn}};
+                {"clips_not_drawn", project.clips_not_drawn},
+                {"objects", objects_on_picture(project, frame_time(frame, project.fps))}};
     out.outputs.push_back({{"kind", "frame"}, {"path", path_to_utf8(relative)}, {"bytes", png.size()}, {"sha256", sha256_hex(png)}});
     return out;
 }
@@ -445,8 +446,9 @@ const std::vector<Operation>& operations() {
         // ---- Pictures and videos ----
         {"scene.preview", {"scene", "preview"}, "preview_frame", Access::render, "Draws one moment of a project as a PNG. Look at a few moments of every shot before rendering a video.",
          {project_folder(), {"at_ms", "--at", {{"type", "integer"}, {"default", 0}, {"description", "The time in milliseconds."}}}, profile("final"), {"out", "--out", text("A .png path inside the project folder. By default previews/frame_<ms>.png.")}},
-         parsed(R"json({ "type": "object", "required": ["frame", "at_ms", "width", "height", "shot", "stage", "frame_hash", "renderer", "placeholders", "clips_not_drawn"], "properties": { "frame_hash": { "type": "string", "description": "Equal for equal pictures." },
-           "placeholders": { "type": "array", "description": "Objects drawn as labelled boxes, because this version cannot draw them." }, "clips_not_drawn": { "type": "array" } } })json"),
+         parsed(R"json({ "type": "object", "required": ["frame", "at_ms", "width", "height", "shot", "stage", "frame_hash", "renderer", "placeholders", "clips_not_drawn", "objects"], "properties": { "frame_hash": { "type": "string", "description": "Equal for equal pictures." },
+           "placeholders": { "type": "array", "description": "Objects drawn as labelled boxes, because this version cannot draw them." }, "clips_not_drawn": { "type": "array" },
+           "objects": { "type": "array", "description": "The visible objects from back to front, and the parts of components, with the box each takes up: [left, top, width, height] in pixels of the canvas, whatever the profile. Use it to line things up. Boxes of characters are rough.", "items": { "type": "object", "required": ["id", "box"], "properties": { "id": { "type": "string" }, "box": { "type": "array", "items": { "type": "integer" } }, "parts": { "type": "object" } } } } } })json"),
          {{"project", "my_video"}, {"at_ms", 1000}, {"profile", "preview"}}, preview},
         {"engine.gpu_check", {"gpu-check"}, "", Access::render, "Draws up to 60 frames of a project with the graphics card and the CPU, and compares looks, repeatability and speed.", {project_folder()},
          parsed(R"json({ "type": "object", "required": ["renderer", "frames", "width", "height", "repeatable", "looks_the_same", "lowest_psnr_db", "largest_difference", "workers", "ms_per_frame"], "properties": { "repeatable": { "type": "boolean" }, "looks_the_same": { "type": "boolean" } } })json"),

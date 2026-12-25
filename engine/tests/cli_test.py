@@ -53,6 +53,10 @@ with tempfile.TemporaryDirectory() as temporary:
     assert image.read_bytes()[:4] == b"\x89PNG" and shown["data"]["shot"] == "medium"
     assert hashlib.sha256(image.read_bytes()).hexdigest() == shown["outputs"][0]["sha256"]
     assert run("scene", "preview", project, "--at", 1500)["data"]["frame_hash"] == shown["data"]["frame_hash"]
+    # Where things are: four cells of 210 in a row around x = 960, the same in every profile.
+    placed = run("scene", "preview", ROOT / "examples/visuals_demo", "--at", 8100, "--profile", "draft", "--out", "previews/test.png")["data"]["objects"]
+    cells = next(each["parts"] for each in placed if each["id"] == "sorting")
+    assert [cells[f"cell_{i}"][0] + cells[f"cell_{i}"][2] // 2 for i in range(4)] == [645, 855, 1065, 1275], cells
     assert run("scene", "preview", project, "--profile", "draft", "--out", "small.png")["data"]["width"] == 640
 
     # Who draws. A machine without a graphics driver must say so and still draw.

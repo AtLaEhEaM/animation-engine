@@ -262,6 +262,7 @@ In the answer's `data`:
 | Field | Value | Meaning |
 | --- | --- | --- |
 | `frame_hash` | string | Equal for equal pictures. |
+| `objects` | list of object with `box` (list of integer), `id` (string), `parts`? (object) | The visible objects from back to front, and the parts of components, with the box each takes up: [left, top, width, height] in pixels of the canvas, whatever the profile. Use it to line things up. Boxes of characters are rough. |
 | `placeholders` | list of any value | Objects drawn as labelled boxes, because this version cannot draw them. |
 
 ## `engine.gpu_check`

@@ -101,7 +101,43 @@ private:
     std::set<std::string> outside_;
 };
 
+Json box_json(const Box& box) {
+    Json out = Json::array();
+    for (const double value : {box.left(), box.top(), box.size.x, box.size.y}) out.push_back(std::llround(value));
+    return out;
+}
+
+void list_objects(const Stage& stage, std::size_t index, const Affine& view, Ticks time, Json& out) {
+    const Node& node = stage.nodes[index];
+    const NodeState state = node.at(time);
+    if (!state.transform.visible || state.transform.opacity <= 0.0) return;
+    const NodeContent& content = state.changed ? *state.changed : node.content;
+    if (!std::holds_alternative<EnvironmentBox>(content)) {
+        const Affine at = view * stage.world_of(index, time);
+        Json entry = {{"id", node.id}, {"box", box_json(mapped(at, stage.box_of(index, "", time)))}};
+        if (const auto* data = std::get_if<ComponentData>(&content)) {
+            Sketch sketch(data->component->theme());
+            data->component->draw(time, stage.around(index, time), sketch);
+            entry["parts"] = Json::object();
+            for (const auto& [name, box] : sketch.parts)
+                if (!name.empty()) entry["parts"][name] = box_json(mapped(at, box));
+        }
+        out.push_back(std::move(entry));
+    }
+    for (const std::size_t child : node.children) list_objects(stage, child, view, time, out);
+}
+
 }  // namespace
+
+Json objects_on_picture(const CompiledProject& project, Ticks time) {
+    const Shot& shot = project.shot_at(time);
+    const Stage& stage = project.stages[shot.stage];
+    const Affine camera = view_of(project.camera_at(shot, time), project.width, project.height);
+    Json out = Json::array();
+    for (const Layer& layer : stage.layers)
+        for (const std::size_t node : layer.nodes) list_objects(stage, node, layer.screen_space ? Affine{} : camera, time, out);
+    return out;
+}
 
 void check_picture(const CompiledProject& project, const ValidProject& valid, Diagnostics& diagnostics) { PictureChecker(project, valid, diagnostics).run(); }
 

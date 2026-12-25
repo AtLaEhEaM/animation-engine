@@ -23,6 +23,8 @@ RECIPES = [
      "The component knows what is alive. A variable must exist before it can point to something, and following a pointer to a freed block is an error unless `allow_invalid` says that the mistake is the point. Taking start times from spoken words keeps picture and voice together."),
     ("sorting", "Show a sorting algorithm", "visuals_demo", ["sorting"], [], ["c14_compare", "c15_swap", "c16_insert"],
      "Cells are numbered from 0, and an index means the cell that is there at that moment: after a swap, the same index is another value."),
+    ("captions", "Show captions, with or without voices", "memory_leak", ["caption"], [], ["caption_text_01", "caption_text_02", "caption_text_03"],
+     "One text on the layer `overlay` is enough for all captions. It starts as a space, and a `set` clip on its `text` changes the words. With voices, start each clip from a spoken word, as here. Without voices, give `start_ms` instead of `start_ref`, and leave about a second for every three words. List every stage it is needed on. These captions are part of the picture; the files `video.srt` and `video.vtt` come from the dialogue."),
     ("vertical_video", "Make a vertical video", "vertical_demo", [], ["canvas", "shots"], [],
      "Set the canvas to 1080 x 1920. The environments have a layout for it with the same names of marks and monitors. `project create --template vertical` starts from one."),
     ("complete_video", "Make a complete video", "memory_leak", ["caption"], ["music", "sfx", "dialogue"], ["caption_text_01", "caption_text_02"],
@@ -113,7 +115,8 @@ def named(items):
 
 
 def action(item, level="##", show_example=True):
-    out = f"{level} `{item['name']}`\n\n{item['description']}\n\n"
+    title = f"`{item['name']}`" + (f" ({', '.join(item['applies_to'])})" if item.get("twice") else "")
+    out = f"{level} {title}\n\n{item['description']}\n\n"
     if item["channels"]:
         out += "Who: " + ", ".join(item["applies_to"]) + ". Channels: " + ", ".join(f"`{c}`" for c in item["channels"]) + ".\n\n"
     if item["events"]:
@@ -141,6 +144,9 @@ def reference(program):
     for c in manifest["characters"]:
         places = lambda key: ", ".join(f"`{name}`" for name in c[key])
         text += f"**{c['id']}** has the expressions {places('expressions')}" + (f", the moods {places('moods')}" if c["moods"] else "") + f", and the places {places('anchors')}, written `{c['id']}#{c['anchors'][0]}`.\n\n"
+    names = [item["name"] for item in manifest["actions"]]
+    for item in manifest["actions"]:
+        item["twice"] = names.count(item["name"]) > 1
     text += "".join(action(item) for item in sorted(manifest["actions"], key=lambda item: ("camera" in item["applies_to"], item["name"])))
     pages["actions"] = text
 

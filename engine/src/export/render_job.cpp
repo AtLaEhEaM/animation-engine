@@ -345,10 +345,13 @@ private:
             add_output(report, "audio", "audio/mix.wav");
             if (valid_.files.project.value()["export"]["subtitles"].get<bool>()) {
                 const auto cues = subtitle_cues(valid_);
-                write_text(folder_ / (name + ".srt"), to_srt(cues));
-                write_text(folder_ / (name + ".vtt"), to_vtt(cues));
-                add_output(report, "subtitle", name + ".srt");
-                add_output(report, "subtitle", name + ".vtt");
+                for (const char* kind : {".srt", ".vtt"}) fs::remove(folder_ / (name + kind), error);  // Of an earlier render.
+                if (!cues.empty()) {
+                    write_text(folder_ / (name + ".srt"), to_srt(cues));
+                    write_text(folder_ / (name + ".vtt"), to_vtt(cues));
+                    add_output(report, "subtitle", name + ".srt");
+                    add_output(report, "subtitle", name + ".vtt");
+                }
             }
         }
 

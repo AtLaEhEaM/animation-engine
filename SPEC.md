@@ -466,6 +466,7 @@ Every operation is registered once in C++ with its name, parameter schema, resul
 
 ### 10.2 CLI behaviour
 
+- `scene preview` also answers with `objects`: the box of each visible object and component part on the picture, in canvas pixels, for lining things up.
 - `scene preview` takes `--profile` (section 12) and `--out`, a PNG path inside the project; the default is `previews/frame_<ms>.png`. `--window` opens the preview window instead: arrow keys step in time, R reloads, Esc closes.
 - `--renderer` is `auto` (the GPU if there is a real one, otherwise the CPU with the warning `W_NO_GPU`), `gpu` (fail with `E_GPU` if there is none) or `cpu`. Results name the backend and the graphics card under `renderer`.
 - `--ffmpeg` names the FFmpeg program. It is an option of the program and never a parameter of an operation, so no API caller can choose what gets run.
@@ -559,7 +560,7 @@ Lower profiles render the same scene at a smaller scale. They do not change layo
 
 **Verification.** The output is written to a temporary name and renamed only after FFprobe confirms its size, frame rate, exact frame count, colour tags, both streams, and an audio length within 50 ms. A render that fails this has failed.
 
-**Subtitles.** SRT and VTT from the alignments, at most two lines of 42 characters. A sentence starts a new one. The words come from the line's `text`, which has the punctuation.
+**Subtitles.** SRT and VTT from the alignments, unless nobody speaks, at most two lines of 42 characters. A sentence starts a new one. The words come from the line's `text`, which has the punctuation.
 
 **Sounds and voices we ship.** The music and effects in `assets/audio` are computed by `tools/make_audio_assets.py`, without samples or recordings. Voices are Kokoro stock voices (Apache 2.0), made by `tools/make_voices.py`, which reads word and sound times from the model's own plan. Nobody's voice is cloned.
 

@@ -10,6 +10,8 @@ Build it as the [README](../README.md) says, or download `animator-windows-x64` 
 python tools\get_ffmpeg.py
 ```
 
+On Linux, install FFmpeg from the system instead and write `engine/bin/animator` and forward slashes below.
+
 ## Make a first video
 
 ```

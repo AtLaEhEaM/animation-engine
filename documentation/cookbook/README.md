@@ -10,5 +10,6 @@ Every recipe is taken from a project in `examples/` that the tests check and dra
 - [Show code](displaying_code.md)
 - [Build a memory diagram and animate a pointer](memory_diagram.md)
 - [Show a sorting algorithm](sorting.md)
+- [Show captions, with or without voices](captions.md)
 - [Make a vertical video](vertical_video.md)
 - [Make a complete video](complete_video.md)

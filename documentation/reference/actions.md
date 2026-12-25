@@ -45,7 +45,7 @@ Who: octopus. Channels: `body`, `tentacle_1`, `tentacle_2`, `tentacle_7`, `tenta
 }
 ```
 
-## `express`
+## `express` (balthazar)
 
 Changes the face and keeps it. The duration is that of the change; 250 ms looks natural.
 
@@ -70,7 +70,7 @@ Who: balthazar. Channels: `face`.
 }
 ```
 
-## `express`
+## `express` (octopus)
 
 Changes the face and keeps it. The duration is that of the change; 250 ms looks natural.
 
@@ -170,7 +170,7 @@ No parameters.
 {"action": "idle", "duration_ms": 1000, "id": "balthazar_idle", "start_ms": 0, "target": "balthazar", "type": "action"}
 ```
 
-## `jump`
+## `jump` (balthazar)
 
 Jumps on the spot.
 
@@ -186,7 +186,7 @@ Events: `landed`.
 {"action": "jump", "duration_ms": 1000, "id": "balthazar_jump", "params": {"height": 160}, "start_ms": 0, "target": "balthazar", "type": "action"}
 ```
 
-## `jump`
+## `jump` (octopus)
 
 Jumps on the spot.
 
@@ -217,7 +217,7 @@ Who: balthazar. Channels: `root`, `body`, `legs`.
 {"action": "lean", "duration_ms": 1000, "id": "balthazar_lean", "start_ms": 0, "target": "balthazar", "type": "action"}
 ```
 
-## `look_at`
+## `look_at` (balthazar)
 
 Turns the eyes, and Balthazar's head, to something.
 
@@ -241,7 +241,7 @@ Who: balthazar. Channels: `eyes`, `head`.
 }
 ```
 
-## `look_at`
+## `look_at` (octopus)
 
 Turns the eyes, and Balthazar's head, to something.
 
@@ -265,7 +265,7 @@ Who: octopus. Channels: `eyes`.
 }
 ```
 
-## `point`
+## `point` (balthazar)
 
 Points at something.
 
@@ -290,7 +290,7 @@ Who: balthazar. Channels: `arm`.
 }
 ```
 
-## `point`
+## `point` (octopus)
 
 Points at something.
 
@@ -299,7 +299,7 @@ Who: octopus. Channels: `tentacle`.
 | Name | Value | Default | Meaning |
 | --- | --- | --- | --- |
 | `at` | string | needed | An object such as "octopus", a place on it such as "octopus#head", or a part of a component such as "memory#block_a". |
-| `tentacle` | integer, 1 to 8 | `8` | Which tentacle: 1 to 4 hang on the left from the outside in, 5 to 8 on the right from the inside out. |
+| `tentacle` | integer, 1 to 8 | `8` | Which tentacle: 1 to 4 hang on the left from the outside in, 5 to 8 on the right from the inside out. That is while the octopus faces right. While it faces left, as is usual on the right side of the studio, the sides are swapped, so 8 is the outermost on the left. |
 
 ```json
 {
@@ -315,7 +315,7 @@ Who: octopus. Channels: `tentacle`.
 }
 ```
 
-## `react`
+## `react` (balthazar)
 
 A whole-body reaction. Add express for the face.
 
@@ -339,7 +339,7 @@ Who: balthazar. Channels: `body`, `head`, `arm_left`, `arm_right`.
 }
 ```
 
-## `react`
+## `react` (octopus)
 
 A whole-body reaction. Add express for the face.
 
@@ -461,7 +461,7 @@ Who: balthazar, octopus. Channels: `mouth`.
 {"action": "talk", "duration_ms": 1000, "id": "balthazar_talk", "params": {"line": "line_01"}, "start_ms": 0, "target": "balthazar", "type": "action"}
 ```
 
-## `think`
+## `think` (balthazar)
 
 Brings a hand or tentacle to the chin and looks away.
 
@@ -475,7 +475,7 @@ Who: balthazar. Channels: `arm`, `head`.
 {"action": "think", "duration_ms": 1000, "id": "balthazar_think", "start_ms": 0, "target": "balthazar", "type": "action"}
 ```
 
-## `think`
+## `think` (octopus)
 
 Brings a hand or tentacle to the chin and looks away.
 
@@ -483,7 +483,7 @@ Who: octopus. Channels: `tentacle`, `body`.
 
 | Name | Value | Default | Meaning |
 | --- | --- | --- | --- |
-| `tentacle` | integer, 1 to 8 | `8` | Which tentacle: 1 to 4 hang on the left from the outside in, 5 to 8 on the right from the inside out. |
+| `tentacle` | integer, 1 to 8 | `8` | Which tentacle: 1 to 4 hang on the left from the outside in, 5 to 8 on the right from the inside out. That is while the octopus faces right. While it faces left, as is usual on the right side of the studio, the sides are swapped, so 8 is the outermost on the left. |
 
 ```json
 {"action": "think", "duration_ms": 1000, "id": "octopus_think", "start_ms": 0, "target": "octopus", "type": "action"}
@@ -532,7 +532,7 @@ Events: `footstep`.
 }
 ```
 
-## `wave`
+## `wave` (balthazar)
 
 Waves.
 
@@ -546,7 +546,7 @@ Who: balthazar. Channels: `arm`.
 {"action": "wave", "duration_ms": 1000, "id": "balthazar_wave", "start_ms": 0, "target": "balthazar", "type": "action"}
 ```
 
-## `wave`
+## `wave` (octopus)
 
 Waves.
 
@@ -554,7 +554,7 @@ Who: octopus. Channels: `tentacle`.
 
 | Name | Value | Default | Meaning |
 | --- | --- | --- | --- |
-| `tentacle` | integer, 1 to 8 | `8` | Which tentacle: 1 to 4 hang on the left from the outside in, 5 to 8 on the right from the inside out. |
+| `tentacle` | integer, 1 to 8 | `8` | Which tentacle: 1 to 4 hang on the left from the outside in, 5 to 8 on the right from the inside out. That is while the octopus faces right. While it faces left, as is usual on the right side of the studio, the sides are swapped, so 8 is the outermost on the left. |
 
 ```json
 {"action": "wave", "duration_ms": 1000, "id": "octopus_wave", "start_ms": 0, "target": "octopus", "type": "action"}

@@ -12,6 +12,8 @@ Balthazar and the octopus are drawn from shapes in `templates/characters`. In th
 
 **Where to look.** `look_at` and `point` take an object, a part such as `memory#block_a`, a place on a character such as `octopus#head`, or a position. `look_at` also takes `camera`.
 
+**Things in hand.** Balthazar's mug is in his right hand whenever no action other than walking uses `arm_right`.
+
 Without an action a character still breathes, blinks and sways.
 
 Recipes: [walking](cookbook/character_walk.md), [talking](cookbook/character_talk.md).

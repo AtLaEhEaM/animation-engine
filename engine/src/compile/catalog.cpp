@@ -172,7 +172,7 @@ void describe(Param& param, const std::string& owner) {
         {"intensity", {"How strong the expression is."}},
         {"mood", {"red: frustration, warning. yellow: excitement, curiosity. purple: confidence, explaining. green: calm, approval."}},
         {"arm", {"Which arm."}},
-        {"tentacle", {"Which tentacle: 1 to 4 hang on the left from the outside in, 5 to 8 on the right from the inside out."}},
+        {"tentacle", {"Which tentacle: 1 to 4 hang on the left from the outside in, 5 to 8 on the right from the inside out. That is while the octopus faces right. While it faces left, as is usual on the right side of the studio, the sides are swapped, so 8 is the outermost on the left."}},
         {"kind", {"What the reaction shows."}},
         {"energy", {"How large the movements are."}},
         {"amplitude", {"How far it moves from the middle.", nullptr, "world units"}},

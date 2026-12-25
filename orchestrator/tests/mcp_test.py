@@ -51,6 +51,7 @@ async def main():
                 while "started" in made["data"] or made["data"].get("running"):  # A slow computer.
                     made, _ = await call("inspect_render", project="demo")
                 assert list((workspace / "demo/previews").glob("*.mp4"))
+                assert not list((workspace / "demo/previews").glob("*.srt")), "nobody speaks, so there is nothing to write down"
     print("ok")
 
 

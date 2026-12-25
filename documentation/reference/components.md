@@ -1449,7 +1449,7 @@ Fields of `props`:
 
 | Name | Value | Default | Meaning |
 | --- | --- | --- | --- |
-| `cell_size` | number, 20 to 600 | `140` |  |
+| `cell_size` | number, 20 to 600 | `140` | Width and height of a cell. Cells touch, so it is also the distance between their middles. The row is centred on the object's position, with the indices below it. |
 | `font_size` | number, 12 to 200 | `48` |  |
 | `labels` | list of string |  | Shown under the cells instead of the indices. |
 | `show_index` | boolean | `true` |  |

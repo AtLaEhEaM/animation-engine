@@ -4,7 +4,7 @@ This is a 2D animation engine. You write JSON that says what exists and what hap
 
 You never need to read or change the engine's source. Everything you can use is described by the engine itself.
 
-`animator` below means `engine/bin/animator` in this folder (`engine\bin\animator.exe` on Windows). Run commands from this folder and keep projects in `jobs/`. Every command prints one JSON document with `ok`, `data`, `errors` and `warnings`. Add `--human` before the subcommand for text.
+`animator` below means `engine/bin/animator` in this folder (`engine\bin\animator.exe` on Windows). Run commands from this folder and keep projects in `jobs/`. Every command prints one JSON document with `ok`, `data`, `errors` and `warnings`. Progress and logs go to standard error. Add `--human` before the subcommand for text.
 
 If you have the MCP tools `get_engine_info`, `create_project` and so on, use them instead of commands. The [operations page](documentation/reference/operations.md) shows which tool is which command. To set them up, see [getting started](documentation/getting_started.md#mcp).
 
@@ -67,6 +67,7 @@ Rules that are easy to miss:
 - A camera clip must end within its shot.
 - An object is on the stages it names. Content on a monitor has `"parent": "main_monitor#screen"` and its own coordinates, 1600 x 900.
 - Captions are a text on the layer `overlay`. Always give them `stroke` and `stroke_width`, or they vanish on bright things.
+- A place in `project.json` counts on every stage the object is on. For another place on another stage, move it with a `set` at the cut, or make a second object.
 - Characters stand in front of what is behind them. Look at a preview to see whether they cover it.
 
 To see when everything happens, in milliseconds:
@@ -83,7 +84,7 @@ The engine plays voice files and does not make them. Put lines into `audio.dialo
 python tools/make_voices.py jobs/my_video --model kokoro-v1.0.onnx --voices voices-v1.0.bin
 ```
 
-Without voices, a video can still have music, sounds and captions.
+Without voices, a video can still have music, sounds and [captions](documentation/cookbook/captions.md).
 
 ## 6. Validate
 
@@ -101,7 +102,7 @@ animator render preview jobs/my_video --chunk chunk_01
 animator render preview jobs/my_video
 ```
 
-`scene preview` writes a PNG to `previews/`. **Open it and look at it.** Do this for at least two moments of every shot: the engine finds broken projects, but only a picture shows an ugly one. Moving a character, a covered diagram and a word that is cut off are all quick to see. `render preview` makes a video of half the size.
+`scene preview` writes a PNG to `previews/`. **Open it and look at it.** Do this for at least two moments of every shot: the engine finds broken projects, but only a picture shows an ugly one. Moving a character, a covered diagram and a word that is cut off are all quick to see. The answer's `objects` lists where every object and every part of a component is on the picture, in pixels, which helps to line things up. `render preview` makes a video of half the size.
 
 ## 8. Final video
 
