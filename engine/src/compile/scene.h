@@ -90,14 +90,15 @@ struct Effect {
     std::uint64_t seed = 0;
     std::optional<std::size_t> target;  // Index of a node. Always there for the kinds that need one.
     std::string place;       // An anchor or part of that node, or empty.
-    int count = 24;
-    double pulses = 1.0;
-    double spread = 260.0;
-    double size = 16.0;
-    double radius = 260.0;
-    double strength = 0.6;
-    double zoom = 2.0;
-    double tolerance = 10.0;         // Degrees of hue.
+    // Only those that the kind has. Their defaults are in the catalogue.
+    int count = 0;
+    double pulses = 0.0;
+    double spread = 0.0;
+    double size = 0.0;
+    double radius = 0.0;
+    double strength = 0.0;
+    double zoom = 1.0;
+    double tolerance = 0.0;          // Degrees of hue.
     std::vector<Color> keep;
     std::optional<Vec2> position;    // On the picture. Without it, a magnifier lies over its target.
     Color color{0xFF5CC8FFu};

@@ -32,7 +32,7 @@ endif()
 
 find_package(Threads REQUIRED)
 
-add_library(ae_core STATIC src/core/clock.cpp src/core/diagnostics.cpp src/core/easing.cpp src/core/files.cpp src/core/font_metrics.cpp src/core/hash.cpp src/core/json_doc.cpp src/core/math.cpp src/core/schema.cpp)
+add_library(ae_core STATIC src/core/clock.cpp src/core/codes.cpp src/core/diagnostics.cpp src/core/easing.cpp src/core/files.cpp src/core/font_metrics.cpp src/core/hash.cpp src/core/json_doc.cpp src/core/math.cpp src/core/schema.cpp)
 target_include_directories(ae_core SYSTEM PRIVATE "${xxhash_SOURCE_DIR}")
 target_link_libraries(ae_core PUBLIC ae_options nlohmann_json::nlohmann_json)
 
