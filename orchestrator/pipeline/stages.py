@@ -246,13 +246,19 @@ def visual_planning(ctx):
                     found = salvage(chunk, visual, error, attempt)
         if not found and component["id"] != "diagram.steps" and "diagram.steps" in kinds and asked["times"] < REPAIRS:
             # A list is the simplest picture that still explains something.
-            try:
-                found = illustrator.picture(ctx.ask, kinds["diagram.steps"], {**chunk, "visual_concept": f"The two to four main points of what is said, as a short list. Each point appears when it is said. ({chunk['visual_concept']})"}, spoken, None, [], sheet)
-                attempt(chunk, found)
-                ctx.log(f"{chunk['id']} shows a list instead.")
-            except (PictureError, ProviderError) as error:
-                ctx.log(f"The list for {chunk['id']} does not work either: {error}")
-                found = salvage(chunk, found, error, attempt) if found and isinstance(error, PictureError) else None
+            plan, mistakes = {**chunk, "visual_concept": f"The two to four main points of what is said, as a short list, each a phrase of two to five words. Each point appears when it is said. ({chunk['visual_concept']})"}, []
+            for _ in range(2):
+                listed = None
+                try:
+                    listed = illustrator.picture(ctx.ask, kinds["diagram.steps"], plan, spoken, None, mistakes, sheet)
+                    attempt(chunk, listed)
+                    found = listed
+                except (PictureError, ProviderError) as error:
+                    ctx.log(f"The list for {chunk['id']} does not work either: {error}")
+                    found, mistakes = salvage(chunk, listed, error, attempt) if listed and isinstance(error, PictureError) else None, [str(error)]
+                if found:
+                    ctx.log(f"{chunk['id']} shows a list instead.")
+                    break
         if not found:
             found = illustrator.big_words(chunk, spoken, terms)
             attempt(chunk, found)

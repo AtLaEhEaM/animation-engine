@@ -6,7 +6,7 @@ import copy, re
 def mend(visual, running=None):
     """The picture without its usual mistakes. `running` is the picture that it goes on with."""
     visual = copy.deepcopy(visual)
-    work = {"diagram.chart": chart, "diagram.table": table, "diagram.math": formula, "memory.stack_heap": stack_heap, "diagram.steps": steps}.get(visual["component"])
+    work = {"diagram.chart": chart, "diagram.table": table, "diagram.math": formula, "memory.stack_heap": stack_heap, "diagram.steps": steps, "diagram.flowchart": net, "diagram.graph": net}.get(visual["component"])
     visual["beats"] = [beat for i, beat in enumerate(visual["beats"]) if not i or (beat["action"], beat.get("params")) != (visual["beats"][i - 1]["action"], visual["beats"][i - 1].get("params"))]
     if work and (not running or work is stack_heap):
         work(visual, running)
@@ -53,8 +53,22 @@ def formula(visual, _):
 
 
 def steps(visual, _):
-    """Models go on counting after the last step."""
-    visual["beats"] = [beat for beat in visual["beats"] if beat.get("params", {}).get("step", 1) <= len(visual["props"]["items"])] or visual["beats"]
+    """Models go on counting after the last step, and bring the points in out of order. More than five are too many to read."""
+    visual["props"]["items"] = visual["props"]["items"][:5]
+    visual["beats"] = [beat for beat in visual["beats"] if beat.get("params", {}).get("step", 1) <= len(visual["props"]["items"])] or visual["beats"][:1]
+    for action in ("reveal_step", "complete_step"):
+        named = [beat["params"] for beat in visual["beats"] if beat["action"] == action]
+        for params, step in zip(named, sorted(min(params["step"], len(visual["props"]["items"])) for params in named)):
+            params["step"] = step
+
+
+def net(visual, _):
+    """Edges are arrows already, so a label that is only an arrow says nothing."""
+    for edge in visual["props"].get("edges", []):
+        if "label" in edge:
+            edge["label"] = re.sub(r"\s*(?:[-=]+>|<[-=]+|[\u2190-\u21ff])\s*", " ", edge["label"]).strip()
+            if not edge["label"]:
+                del edge["label"]
 
 
 def stack_heap(visual, running):

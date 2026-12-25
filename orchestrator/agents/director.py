@@ -4,6 +4,8 @@ What the rules are after (project note on the reference Short): a cut every one 
 music; faces for feelings, pictures for facts, and back to the same few set-ups; the listener reacts; the camera
 never rests. The storyboard it writes is an ordinary file, so a person or a better model can change any of it.
 """
+import copy
+
 from ..pipeline.pace import GRID
 
 OTHER = {"balthazar": "octopus", "octopus": "balthazar"}
@@ -14,6 +16,7 @@ SOUNDS = {"allocate": "sfx.pop", "add_variable": "sfx.pop", "push_frame": "sfx.p
           "mark_leaked": "sfx.buzz", "free": "sfx.thud", "remove": "sfx.thud", "pop_frame": "sfx.thud", "disconnect_pointer": "sfx.thud", "pop": "sfx.thud", "print_output": "sfx.click", "type_command": "sfx.click", "type_lines": "sfx.click", "reveal_lines": "sfx.click", "compare": "sfx.click", "set_value": "sfx.click", "set_cell": "sfx.click"}
 CLOSE_PARTS = {"memory.stack_heap": "id", "diagram.flowchart": "node", "diagram.graph": "node"}  # The parameter that names a part worth a close look.
 SHOCKED = ("shocked", "panicked", "surprised")
+AWAY = 4000  # After so long without a face, in ms, the next line begins with one.
 SHORT, LONG = 750, 2500  # A shot should stay within these, in ms.
 
 
@@ -30,12 +33,13 @@ class Director:
         """`visuals` has the picture of each chunk, `words` the word times of each line, `starts` when each line begins."""
         self.lines = {line["id"]: line for line in script["lines"]}
         self.order = [line["id"] for line in script["lines"]]
-        self.script, self.story, self.visuals, self.words, self.starts, self.end = script, story, visuals, words, starts, end
+        self.script, self.story, self.visuals, self.words, self.starts, self.end = script, story, copy.deepcopy(visuals), words, starts, end
         self.look = look
         self.faces = self.shocks = 0  # Close-ups so far.
         self.seen = set()       # Pictures that have been shown.
         self.used = {"speed_lines": 0, "grey_world": 0}
         self.cuts = 0
+        self.away = None        # Since when only pictures were shown.
 
     def at(self, line, ms):
         """A place in the timeline as a reference to a line."""
@@ -73,6 +77,7 @@ class Director:
             if out and ms - out[-1]["ms"] < GRID * 2:
                 return False
             out.append({"ms": ms, "line": line, **shot})
+            self.away = None if "studio" == shot["stage"] else ms if self.away is None else self.away
             return True
 
         def face(ms, line, who):
@@ -89,6 +94,12 @@ class Director:
             speaker = self.lines[line]["speaker"]
             begin = self.starts[line] if number or place else 0
             stop = self.starts[ids[place + 1]] if place + 1 < len(ids) else until
+            if visual and self.length(line) >= 1600 and (speaker == "balthazar" or self.away is not None and begin - self.away > AWAY):
+                # The line belongs to the face first. What the picture does then waits until it is seen.
+                for beat in visual["beats"]:
+                    if self.starts[line] <= self.time(beat["at"]) < begin + SHORT + 150:
+                        beat["at"] = self.at(line, begin + SHORT + 150)
+                beats = [self.time(b["at"]) for b in visual["beats"]]
             own = [b for b in beats if self.starts[line] <= b < stop]
             if line == self.order[-1]:  # The video ends with both of them.
                 stop = max(begin + 1000, until - 1750)
@@ -107,7 +118,7 @@ class Director:
             else:
                 face(begin, line, speaker)
             if visual and own and (not out or out[-1]["stage"] != visual["id"]):
-                drawing(max(own[0] - 350, now + SHORT), line)
+                drawing(max(own[0] - 200, now + SHORT), line)
             on_picture = bool(out) and visual is not None and out[-1]["stage"] == visual["id"]
             # Long shots are broken up: a close look at what just changed, or the face of the one who listens.
             while stop - out[-1]["ms"] > LONG:

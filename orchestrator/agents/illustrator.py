@@ -6,7 +6,9 @@ without a change. Only its use is explained in USES, and sizes are left to the s
 import copy, json, re
 
 from ..documents import slug
+from ..providers import ProviderError
 from . import many, obj, one_of, text
+from .doubts import doubts, numbers
 from .mend import mend
 from .researcher import as_text
 from .reviewer import WORDS_PER_SECOND
@@ -83,6 +85,9 @@ For each part give:
 - goes_on: true if this part goes on with the same picture as the part before, for example because the example is taken one step further. The kind must then be the same. Two or three parts on one picture explain better than a new picture each time."""
     schema = obj(parts=many(obj(picture=text(300), kind=one_of(choices), goes_on={"type": "boolean"}), len(parts), len(parts)))
     answer = ask("animation director", prompt, schema, "You plan clear, simple pictures for technical videos.")
+    for part, plan in zip(parts, answer["parts"]):  # A chart needs something to compare.
+        if plan["kind"] == "diagram.chart" and len(numbers(" ".join(line["text"] for line in part) + " " + as_text(sheet))) < 2:
+            plan["kind"] = "diagram.steps"
     chunks = []
     for number, (part, plan) in enumerate(zip(parts, answer["parts"]), 1):
         goes_on = plan["goes_on"] and number > 1 and chunks[-1]["required_components"] == [plan["kind"]] and plan["kind"] != "text"
@@ -133,7 +138,7 @@ def described(component):
         return "; ".join(out) or "none"
     actions = [a for a in component["actions"] if a["name"] not in SKIPPED_ACTIONS]
     example = {k: v for k, v in component["example"]["props"].items() if k not in LAYOUT}
-    return "\n".join([f"{component['id']}: {component['description']}", f"props: {fields(component['props_schema'])}", f"Example of props: {json.dumps(example, ensure_ascii=False)}", "Actions:"]
+    return "\n".join([f"{component['id']}: {component['description']}", f"props: {fields(component['props_schema'])}", f"Example of props, about another topic, so take only its form and none of its words: {json.dumps(example, ensure_ascii=False)}", "Actions:"]
                      + [f"- {a['name']}: {a['description']} Example of params: {json.dumps(a['example'].get('params', {}), ensure_ascii=False)}" for a in actions])
 
 
@@ -186,6 +191,10 @@ Rules:
         fields.get("props", {}).get("properties", {}).get("rows", {})["minItems"] = 2
     fields["beats"] = many({"anyOf": [beat(a) for a in actions]}, 1, 6)
     answer = tidy(component["id"], ask("illustrator", prompt, obj(**fields), "You fill in exact data for technical diagrams. You never invent actions or parameters."))
+    if not running:
+        wrong = doubts(component["id"], answer["props"], component["example"]["props"], f"{said} {chunk['visual_concept']}", as_text(sheet) if sheet else "")
+        if wrong:
+            raise ProviderError(" ".join(wrong))
     by_id, beats, last = {line["id"]: line for line in lines}, [], (0, -1)
     order = [line["id"] for line in lines]
     for each in answer["beats"]:

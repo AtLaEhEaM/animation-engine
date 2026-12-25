@@ -59,6 +59,34 @@ def longest(texts):
     return max([1, *(len(str(t)) for t in texts)])
 
 
+def depth(props):
+    """How many rows a graph gets, and how many nodes the widest row has. As arrange() in engine/src/visuals/graph.cpp."""
+    ids = [node["id"] for node in props["nodes"]]
+    if props.get("layout", "layered") != "layered":
+        return 3, 3
+    ends = [(edge["from"], edge["to"]) for edge in props.get("edges", []) if edge["from"] in ids and edge["to"] in ids]
+    row, state, done, back = dict.fromkeys(ids, 0), {}, [], set()
+
+    def visit(node):
+        state[node] = "open"
+        for number, (a, b) in enumerate(ends):
+            if a == node and state.get(b) == "open":
+                back.add(number)
+            elif a == node and b not in state:
+                visit(b)
+        state[node] = "done"
+        done.append(node)
+
+    for node in ids:
+        if node not in state:
+            visit(node)
+    for node in reversed(done):
+        for number, (a, b) in enumerate(ends):
+            if a == node and number not in back:
+                row[b] = max(row[b], row[a] + 1)
+    return max(row.values()) + 1, max(list(row.values()).count(each) for each in row.values())
+
+
 def sized(component, props, room, scale=1.0, later=()):
     """The props with sizes that use the room well. Text is as large as fits, because videos are watched on phones.
     `later` has the texts that actions write into the picture."""
@@ -77,7 +105,8 @@ def sized(component, props, room, scale=1.0, later=()):
         out.update(width=round(width), height=round(height), font_size=fit(48, width / 26))
         out["direction"] = "right" if width > height and len(props.get("nodes", [])) <= 4 else "down"
     elif component == "diagram.graph":
-        size = min(170, width / 6, height / 4.2)
+        rows, across = depth(props)  # The circles must not touch.
+        size = min(170, width / 6, width * 0.95 / across * 0.8, height * 0.95 / rows * 0.68)
         out.update(width=round(width * 0.95), height=round(height * 0.95), node_size=round(size), font_size=fit(56, size / (max(3, longest(n.get("label", n["id"]) for n in props["nodes"])) * 0.62)))
     elif component == "diagram.table":
         columns = [longest(column) for column in zip(props["columns"], *[row + [""] * (len(props["columns"]) - len(row)) for row in props["rows"]])]
@@ -181,7 +210,7 @@ class Compiler:
             self.clip(f"{shot['id']}_wobble", type="action", target="camera", action="wobble", start_ms=ms, duration_ms=stop - ms, params={"amplitude": 20, "frequency": 1.6, "tilt": 1.2} if shocked else {"amplitude": 8})
             focus = shot.get("focus")
             if focus and f"{shot['id']}_focus" not in self.dropped:
-                self.clip(f"{shot['id']}_focus", type="action", target="camera", action="focus", start_ms=ms, duration_ms=min(400, stop - ms), params={"at": focus, "margin": 210})
+                self.clip(f"{shot['id']}_focus", type="action", target="camera", action="focus", start_ms=ms, duration_ms=min(400, stop - ms), params={"at": focus, "margin": 300})
             elif shocked:
                 self.clip(f"{shot['id']}_rush", type="action", target="camera", action="dramatic_zoom", start_ms=ms, duration_ms=min(450, stop - ms), params={"zoom": 1.3})
             else:

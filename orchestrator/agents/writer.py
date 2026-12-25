@@ -105,6 +105,20 @@ def as_script(document):
     return "\n".join(f"{line['id']} {line['speaker'].upper()} ({line['annotation']}): {line['text']}" for line in document["lines"])
 
 
+def repeated(lines, least=6):
+    """Pairs of lines that share a run of words. Models like to have Balthazar ask what he was just told."""
+    out, before = [], {}
+    for line in lines:
+        words = re.findall(r"[a-z0-9']+", line["text"].lower())
+        runs = {tuple(words[i:i + least]) for i in range(len(words) - least + 1)}
+        earlier = next((before[run] for run in runs if run in before), None)
+        if earlier:
+            out.append((earlier, line["id"]))
+        for run in runs:
+            before.setdefault(run, line["id"])
+    return out
+
+
 def faults(document):
     """What code can see. The writer has to mend these before anybody reviews the script."""
     out, lines, words = [], document["lines"], document["word_count"]
@@ -121,6 +135,7 @@ def faults(document):
         if key in seen:
             out.append(f"{line['id']} says the same as an earlier line. Every line must be new.")
         seen.add(key)
+    out += [f"{later} repeats the words of {earlier}. Say something new there." for earlier, later in repeated(lines)]
     copied = [line["id"] for line in lines if bare(line["text"]) in COPIES]
     if copied:
         out.append(f"{', '.join(copied)}: copied from the example, which is about something else. Write new lines about the topic of this video instead.")
