@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "rig/face.h"
+#include "visuals/component.h"
 
 namespace ae::catalog {
 namespace {
@@ -113,34 +114,27 @@ const Action* find_action(const Character& character, std::string_view id) {
 }
 
 const std::vector<Component>& components() {
-    static const std::vector<Component> all = {
-        {"code.window", {"reveal_lines", "type_lines", "highlight_lines", "clear_highlight", "scroll_to", "replace_lines"}},
-        {"code.terminal", {"type_command", "print_output", "clear"}},
-        {"diagram.box", {"appear", "disappear", "highlight", "pulse"}},
-        {"diagram.connector", {"draw", "retract", "flow", "highlight"}},
-        {"diagram.flowchart", {"reveal_node", "reveal_all", "walk_path"}},
-        {"diagram.table", {"reveal_row", "highlight_cell", "set_cell"}},
-        {"diagram.graph", {"reveal", "visit", "highlight_path"}},
-        {"diagram.chart", {"draw", "highlight_point"}},
-        {"diagram.steps", {"reveal_step", "complete_step"}},
-        {"diagram.math", {"reveal", "highlight_term"}},
-        {"memory.stack_heap",
-         {"push_frame", "pop_frame", "add_variable", "set_value", "allocate", "free", "connect_pointer", "disconnect_pointer",
-          "dereference", "highlight", "move_object", "mark_leaked"}},
-        {"memory.blocks", {"fill", "clear", "highlight_range"}},
-        {"data.array", {"compare", "swap", "set_value", "highlight", "insert", "remove"}},
-        {"cpp.class_diagram", {}},
-        {"cpp.call_stack", {}},
-        {"cpp.compile_pipeline", {}},
-        {"cpp.template_expansion", {}},
-        {"net.topology", {"send_packet", "request", "respond", "drop_packet"}},
-        {"ai.neural_network", {}},
-        {"ai.tokens", {}},
-        {"ai.attention", {}},
-        {"ai.embeddings", {}},
-        {"ai.pipeline", {}},
-        {"system.architecture",
-         {"route_request", "replicate", "shard", "enqueue", "dequeue", "fail_node", "recover_node"}}};
+    static const std::vector<Component> all = [] {
+        std::vector<Component> out;
+        for (const ComponentType& type : component_types()) {
+            Component each{type.id, {}, true};
+            for (const ComponentActionType& action : type.actions) each.actions.push_back(action.id);
+            out.push_back(std::move(each));
+        }
+        const Component later[] = {{"cpp.class_diagram", {}},
+                                   {"cpp.call_stack", {}},
+                                   {"cpp.compile_pipeline", {}},
+                                   {"cpp.template_expansion", {}},
+                                   {"net.topology", {"send_packet", "request", "respond", "drop_packet"}},
+                                   {"ai.neural_network", {}},
+                                   {"ai.tokens", {}},
+                                   {"ai.attention", {}},
+                                   {"ai.embeddings", {}},
+                                   {"ai.pipeline", {}},
+                                   {"system.architecture", {"route_request", "replicate", "shard", "enqueue", "dequeue", "fail_node", "recover_node"}}};
+        out.insert(out.end(), std::begin(later), std::end(later));
+        return out;
+    }();
     return all;
 }
 
@@ -154,8 +148,15 @@ const Component* find_component(std::string_view id) {
     return found == components().end() ? nullptr : &*found;
 }
 
-const std::vector<std::string>& camera_actions() {
-    static const std::vector<std::string> all = {"pan_to", "zoom_to", "focus", "follow", "shake", "dramatic_zoom", "reset"};
+const std::vector<Action>& camera_actions() {
+    static const std::vector<Action> all = {
+        {"pan_to", {at()}, {"center"}, {}},
+        {"zoom_to", {{{"zoom", number, 1.0, 8.0, {}}, true}}, {"zoom"}, {}},
+        {"focus", {at(), amount("margin", 0.0, 1000.0, 80.0)}, {"center", "zoom"}, {}},
+        {"follow", {{{"target", string, {}, {}, {}}, true, nullptr, Param::Names::place}, amount("smoothing_ms", 0.0, 3000.0, 400.0)}, {"center"}, {}},
+        {"shake", {amount("amplitude", 0.0, 200.0, 14.0), amount("frequency", 0.5, 30.0, 9.0)}, {}, {}},
+        {"dramatic_zoom", {amount("zoom", 1.0, 8.0, 1.5)}, {"zoom"}, {}},
+        {"reset", {}, {"center", "zoom", "rotation"}, {}}};
     return all;
 }
 

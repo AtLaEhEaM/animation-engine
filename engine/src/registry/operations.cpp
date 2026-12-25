@@ -11,6 +11,7 @@
 #include <thread>
 
 #include "build_id.h"
+#include "compile/layout_check.h"
 #include "core/hash.h"
 #include "render/compare.h"
 
@@ -116,6 +117,7 @@ std::optional<OpenedProject> open(const Session& session, const std::string& fol
         outcome.exit_code = exit_code_for(outcome.diagnostics);
         return std::nullopt;
     }
+    check_picture(*compiled, valid, outcome.diagnostics);
     return OpenedProject{std::move(library), std::move(valid), std::move(compiled), std::move(resources)};
 }
 
@@ -158,7 +160,8 @@ Outcome validate(const Session& session, const Json& params) {
                 {"shots", timeline["shots"].size()},
                 {"clips", timeline["clips"].size()},
                 // Said openly, so nobody takes "valid" to cover more than it does.
-                {"not_checked", {"parameters of component and camera actions", "component props", "properties and parts of components"}}};
+                {"not_checked", Json::array()}};
+    for (const std::string& id : opened->compiled->placeholders) out.data["not_checked"].push_back("\"" + id + "\", whose component this version of the engine only draws as a labelled box");
     return out;
 }
 

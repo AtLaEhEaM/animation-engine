@@ -11,6 +11,7 @@
 #include "compile/library.h"
 #include "compile/speech.h"
 #include "core/json_doc.h"
+#include "visuals/component.h"
 
 namespace ae {
 
@@ -47,7 +48,7 @@ inline constexpr double kRunStride = 230.0;
 inline constexpr double kTakeOff = 0.24;
 inline constexpr double kLanding = 0.72;
 
-// An action of a character, checked, with defaults filled in. What it does to plain properties, such as
+// An action of a character or the camera, checked, with defaults filled in. What it does to plain properties, such as
 // "position", is in ValidProject::clips as "<clip id>/<part>".
 struct ActionClip {
     std::string id;
@@ -86,8 +87,9 @@ struct ValidProject {
     std::map<std::string, std::int64_t> length_ms;
     std::vector<PrimitiveClip> clips;  // Sorted by start, then end.
     std::vector<Event> events;         // Sorted by time, then clip.
-    std::vector<ActionClip> actions;   // Of characters, sorted by start.
+    std::vector<ActionClip> actions;   // Of characters and the camera, sorted by start.
     std::map<std::string, Speech> speech;  // By dialogue line.
+    std::map<std::string, std::shared_ptr<const PlacedComponent>> components;  // By object, with their actions.
 };
 
 // Reads <folder>/project.json and the timeline it names, and runs pass one.

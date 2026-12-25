@@ -290,7 +290,9 @@ double Glide::shown(const std::string& key, Ticks time) const {
     bool before = false;
     for (std::size_t i = 0; i < steps_.size(); ++i) {
         const bool now = steps_[i].layout.contains(key);
-        if (now != before) out += (now ? 1.0 : -1.0) * (i == 0 ? 1.0 : eased(time, steps_[i].start, steps_[i].end));
+        // Things appear once the others have mostly made room, and are gone before the others close up.
+        const Ticks middle = steps_[i].start + (steps_[i].end - steps_[i].start) * 2 / 5;
+        if (now != before) out += i == 0 ? 1.0 : now ? eased(time, middle, steps_[i].end) : -eased(time, steps_[i].start, middle);
         before = now;
     }
     return std::clamp(out, 0.0, 1.0);

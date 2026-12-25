@@ -35,6 +35,7 @@ public:
 
 private:
     void draw(Canvas& canvas, std::int64_t frame, int width, int height) const;
+    void draw_shot(Canvas& canvas, const Shot& shot, Ticks time, double closer, int width, int height) const;
     BLRgba32 background() const { return BLRgba32(project_->background.argb | 0xFF000000u); }
 
     std::shared_ptr<const CompiledProject> project_;

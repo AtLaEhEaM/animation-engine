@@ -31,11 +31,12 @@ endif()
 
 find_package(Threads REQUIRED)
 
-add_library(ae_core STATIC src/core/diagnostics.cpp src/core/easing.cpp src/core/files.cpp src/core/hash.cpp src/core/json_doc.cpp src/core/math.cpp src/core/schema.cpp)
+add_library(ae_core STATIC src/core/diagnostics.cpp src/core/easing.cpp src/core/files.cpp src/core/font_metrics.cpp src/core/hash.cpp src/core/json_doc.cpp src/core/math.cpp src/core/schema.cpp)
 target_include_directories(ae_core SYSTEM PRIVATE "${xxhash_SOURCE_DIR}")
 target_link_libraries(ae_core PUBLIC ae_options nlohmann_json::nlohmann_json)
 
-add_library(ae_compile STATIC src/compile/animation.cpp src/compile/catalog.cpp src/compile/library.cpp src/compile/project.cpp src/compile/scene.cpp src/compile/speech.cpp src/compile/svg_path.cpp src/compile/tracks.cpp
+add_library(ae_compile STATIC src/compile/animation.cpp src/compile/camera.cpp src/compile/catalog.cpp src/compile/layout_check.cpp src/compile/library.cpp src/compile/project.cpp src/compile/scene.cpp src/compile/speech.cpp src/compile/svg_path.cpp src/compile/tracks.cpp
+  src/visuals/chart.cpp src/visuals/code.cpp src/visuals/component.cpp src/visuals/data.cpp src/visuals/diagram.cpp src/visuals/graph.cpp src/visuals/math.cpp src/visuals/memory.cpp src/visuals/sketch.cpp
   src/rig/face.cpp src/rig/plan.cpp src/rig/pose.cpp src/rig/rig.cpp
   "${generated}/embedded_schemas.cpp")
 target_link_libraries(ae_compile PUBLIC ae_core)

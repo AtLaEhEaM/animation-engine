@@ -252,13 +252,15 @@ private:
     }
 
     BLPoint center_of(const Stage& stage, std::size_t index, const std::string& place, const BLMatrix2D& world) const {
-        const bool character = std::holds_alternative<CharacterData>(stage.nodes[index].content);
-        const Affine center = character ? place_on(stage, index, place) : Affine{};
+        const NodeContent& content = stage.nodes[index].content;
+        const bool has_places = std::holds_alternative<CharacterData>(content) || std::holds_alternative<ComponentData>(content);
+        const Affine center = has_places ? place_on(stage, index, place) : Affine{};
         return matrix_of(stage, index, world).map_point(BLPoint(center.tx, center.ty));
     }
 
-    // An anchor or part of a character, as it is posed now, in the character's node.
+    // An anchor or part of a character, as it is posed now, or a part of a component, in the space of its node.
     Affine place_on(const Stage& stage, std::size_t index, const std::string& place) const {
+        if (std::holds_alternative<ComponentData>(stage.nodes[index].content)) return ae::place(stage.box_of(index, place, time_).center, 0.0);
         const NodeState state = stage.nodes[index].at(time_);
         const auto& data = std::get<CharacterData>(state.changed ? *state.changed : stage.nodes[index].content);
         return pose_character(stage, index, data, time_).place(*data.rig, place);
@@ -298,9 +300,25 @@ private:
             canvas.pop_clip();
             return;
         }
-        for (auto child = node.children.begin(); child != first_in_front; ++child) draw_node(canvas, stage, stage.nodes[*child], matrix);
-        draw_content(canvas, content, matrix);
-        for (auto child = first_in_front; child != node.children.end(); ++child) draw_node(canvas, stage, stage.nodes[*child], matrix);
+        const auto index = static_cast<std::size_t>(&node - stage.nodes.data());
+        const auto child = [&](std::size_t each) {
+            const std::string& attached = stage.nodes[each].attached;
+            draw_node(canvas, stage, stage.nodes[each], attached.empty() ? matrix : within(matrix, place_on(stage, index, attached)));
+        };
+        std::for_each(node.children.begin(), first_in_front, child);
+        if (const auto* data = std::get_if<ComponentData>(&content)) draw_component(canvas, *data->component, stage.around(index, time_), matrix);
+        else draw_content(canvas, content, matrix);
+        std::for_each(first_in_front, node.children.end(), child);
+    }
+
+    void draw_component(Canvas& canvas, const PlacedComponent& component, const Surroundings& surroundings, const BLMatrix2D& matrix) const {
+        Sketch sketch(component.theme());
+        component.draw(time_, surroundings, sketch);
+        for (const VisualItem& item : sketch.items) {
+            const BLMatrix2D at = within(matrix, item.at);
+            if (const auto* shape = std::get_if<ShapeData>(&item.what)) draw_shape(canvas, *shape, at);
+            else draw_text(canvas, std::get<TextData>(item.what), at);
+        }
     }
 
     void draw_content(Canvas& canvas, const NodeContent& content, const BLMatrix2D& matrix) const {
@@ -310,7 +328,8 @@ private:
                             [&](const SpriteData& sprite) { draw_sprite(canvas, sprite, matrix); },
                             [&](const EnvironmentBox& box) { draw_box(canvas, box, matrix); },
                             [&](const Placeholder& stand_in) { draw_placeholder(canvas, stand_in, matrix); },
-                            [](const CharacterData&) {}},
+                            [](const CharacterData&) {},
+                            [](const ComponentData&) {}},
                    content);
     }
 
@@ -335,7 +354,8 @@ private:
         for (const TextLine& line : layout.lines) {
             const std::size_t bytes = bytes_of_characters(line.text, left);
             const double spare = layout.width - line.width;
-            const double x = -layout.width / 2.0 + (text.align == TextData::Align::left ? 0.0 : text.align == TextData::Align::right ? spare : spare / 2.0);
+            const double side = text.align == TextData::Align::left ? 0.0 : text.align == TextData::Align::right ? 1.0 : 0.5;
+            const double x = spare * side - layout.width * (text.at_edge ? side : 0.5);
             if (bytes > 0) canvas.text(matrix, BLPoint(x, y), font, std::string_view(line.text).substr(0, bytes), BLRgba32(text.color.argb));
             y += text.line_height;
         }
@@ -414,23 +434,57 @@ private:
 
 }  // namespace
 
-void Renderer::draw(Canvas& canvas, std::int64_t frame, int width, int height) const {
-    const Ticks time = frame_time(frame, project_->fps);
-    const Shot& shot = project_->shot_at(time);
+void Renderer::draw_shot(Canvas& canvas, const Shot& shot, Ticks time, double closer, int width, int height) const {
     const Stage& stage = project_->stages[shot.stage];
-
-    const double sx = width / project_->width;
-    const double sy = height / project_->height;
-    const BLMatrix2D screen(sx, 0.0, 0.0, sy, 0.0, 0.0);
-    const double zoom = shot.camera.zoom;
-    BLMatrix2D world(zoom, 0.0, 0.0, zoom, project_->width / 2.0 - shot.camera.center.x * zoom, project_->height / 2.0 - shot.camera.center.y * zoom);
-    world.post_transform(screen);
+    const BLMatrix2D screen(width / project_->width, 0.0, 0.0, height / project_->height, 0.0, 0.0);
+    const BLMatrix2D world = within(screen, view_of(project_->camera_at(shot, time, closer), project_->width, project_->height));
 
     const Painter painter(*resources_, width, height, time);
     for (const Layer& layer : stage.layers) {
         for (const std::size_t node : layer.nodes) painter.draw_node(canvas, stage, stage.nodes[node], layer.screen_space ? screen : world);
         if (layer.id != "fx") continue;
         for (const Effect& effect : stage.effects) painter.draw_effect(canvas, stage, effect, world);
+    }
+}
+
+void Renderer::draw(Canvas& canvas, std::int64_t frame, int width, int height) const {
+    const Ticks time = frame_time(frame, project_->fps);
+    const Shot& shot = project_->shot_at(time);
+    using enum Shot::Transition;
+    if (shot.transition == cut || time >= shot.transition_end) return draw_shot(canvas, shot, time, 1.0, width, height);
+
+    // Both shots are drawn. The one that ends goes on moving. Before the first shot there is only the background.
+    const Shot* before = &shot == project_->shots.data() ? nullptr : &shot - 1;
+    const double progress = static_cast<double>(time - shot.start) / static_cast<double>(shot.transition_end - shot.start);
+    const double eased = ease({Easing::Kind::ease_in_out}, progress);
+    const BLRect all(0.0, 0.0, width, height);
+    const BLMatrix2D pixels = BLMatrix2D::make_identity();
+    const auto old_shot = [&](double closer) {
+        if (before) draw_shot(canvas, *before, time, closer, width, height);
+    };
+    const auto new_shot = [&](double closer) {
+        canvas.fill(pixels, all, background());
+        draw_shot(canvas, shot, time, closer, width, height);
+    };
+    if (shot.transition == fade_black) {
+        if (progress < 0.5) old_shot(1.0);
+        else draw_shot(canvas, shot, time, 1.0, width, height);
+        canvas.fill(pixels, all, with_alpha(Color{0xFF000000u}, smooth(1.0 - std::fabs(2.0 * progress - 1.0))));
+    } else if (shot.transition == wipe_left || shot.transition == wipe_right) {
+        // Whole pixels, so that the two pictures meet without a seam. The edge moves the way the name says.
+        const double shown = std::floor(eased * width + 0.5);
+        old_shot(1.0);
+        if (shown < 1.0) return;
+        canvas.push_clip(pixels, shot.transition == wipe_left ? BLRect(width - shown, 0.0, shown, height) : BLRect(0.0, 0.0, shown, height));
+        new_shot(1.0);
+        canvas.pop_clip();
+    } else {
+        // Going through: the old picture comes closer until it is passed, and the new one settles behind it.
+        const bool through = shot.transition == zoom_through;
+        old_shot(through ? 1.0 + 0.9 * progress * progress : 1.0);
+        canvas.begin_layer();
+        new_shot(through ? 0.91 + 0.09 * ease({Easing::Kind::ease_out}, progress) : 1.0);
+        canvas.end_layer(through ? smooth((progress - 0.25) / 0.6) : smooth(progress));
     }
 }
 

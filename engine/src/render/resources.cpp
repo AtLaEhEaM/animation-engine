@@ -103,6 +103,29 @@ std::shared_ptr<const Resources> Resources::load(const CompiledProject& project,
         for (const std::uint32_t code_point : missing)
             diagnostics.add(doc.at(at, "E_GLYPH_MISSING", "The font of this text has no glyph for " + code_point_name(code_point) + "."));
     };
+    for (const auto& [id, component] : valid.components) {
+        std::map<std::string, std::string> shown;  // By font.
+        for (const Ticks moment : component->moments()) {
+            Sketch sketch(component->theme());
+            component->draw(moment, [](const std::string&) { return Box{}; }, sketch);
+            for (const VisualItem& item : sketch.items)
+                if (const auto* text = std::get_if<TextData>(&item.what)) shown[text->font] += text->text;
+        }
+        std::set<std::uint32_t> missing;
+        for (const auto& [font, text] : shown) {
+            const auto face = out->fonts_.find(font);
+            if (face == out->fonts_.end()) continue;
+            BLBitSet coverage;
+            face->second.get_character_coverage(&coverage);
+            for (const std::uint32_t code_point : code_points(text))
+                if (!coverage.has_bit(code_point)) missing.insert(code_point);
+        }
+        const Json& all = valid.files.project.value()["objects"];
+        std::size_t index = 0;
+        while (index < all.size() && all[index]["id"] != id) ++index;
+        for (const std::uint32_t code_point : missing)
+            diagnostics.add(valid.files.project.at("/objects/" + std::to_string(index), "E_GLYPH_MISSING", "This component shows " + code_point_name(code_point) + ", for which its font has no glyph."));
+    }
     const Json& objects = valid.files.project.value()["objects"];
     for (std::size_t i = 0; i < objects.size(); ++i)
         if (objects[i]["type"] == "text")
