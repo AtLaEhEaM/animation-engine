@@ -5,6 +5,7 @@
 #include <set>
 
 #include "compile/catalog.h"
+#include "rig/character.h"
 
 namespace ae {
 namespace {
@@ -23,6 +24,7 @@ public:
             fail("/id", "E_REF_UNKNOWN", "The engine has no character called \"" + rig_.id + "\".");
             return nullptr;
         }
+        read_ink();
         read_parts();
         read_chains();
         read_tentacles();
@@ -45,6 +47,18 @@ private:
         return found;
     }
 
+    void read_ink() {
+        if (!json_.contains("ink")) return;
+        const Json& ink = json_["ink"];
+        rig_.ink.color = color(ink["color"]);
+        rig_.ink.outline = ink["outline"].get<double>();
+        if (!ink.contains("hatch")) return;
+        const Json& hatch = ink["hatch"];
+        rig_.ink.hatch = color(hatch["color"]);
+        rig_.ink.spacing = hatch["spacing"].get<double>();
+        rig_.ink.width = hatch["width"].get<double>();
+    }
+
     void read_parts() {
         const Json& parts = json_["parts"];
         for (std::size_t i = 0; i < parts.size(); ++i) {
@@ -59,12 +73,15 @@ private:
             out.z = static_cast<int>(std::clamp(from["z"].get<double>(), -1.0e6, 1.0e6));
             out.recolor = from.value("recolor", false);
             out.follow = from.value("follow", 0.0);
+            out.on_face = from.value("on_face", false);
+            if (from.contains("while_free")) out.while_free = channel::from_name(from["while_free"].get<std::string>());
             if (from.contains("rotation_limits")) {
                 out.lowest = from["rotation_limits"][0].get<double>();
                 out.highest = from["rotation_limits"][1].get<double>();
                 if (out.lowest > out.highest) fail(at + "/rotation_limits", "E_VALUE_RANGE", "The lower limit comes first.");
             }
             if (from.contains("placeholder")) read_art(from, at, out);
+            if (from.value("continues", false)) read_cover(at, out);
             rig_.parts.push_back(std::move(out));
         }
     }
@@ -90,7 +107,33 @@ private:
             out.art_offset.x += shape.size.x / 2.0;
             out.art_offset.y += shape.size.y / 2.0;
         }
+        if (const double width = from.value("outline", rig_.ink.outline); width > 0.0) {
+            shape.stroke = rig_.ink.color;
+            shape.stroke_width = width;
+        }
+        if (from.contains("shade") && rig_.ink.spacing > 0.0) out.hatch = hatching(shape, vec2(from["shade"]), rig_.ink);
         out.art = std::move(shape);
+        out.shade = from.contains("shade") ? vec2(from["shade"]) : Vec2{};
+    }
+
+    // The end of the parent, from a little above the joint down to it. It hides the line around this part's
+    // own round end, so the two look like one limb however they bend.
+    void read_cover(const std::string& at, RigPart& out) {
+        const RigPart* parent = out.parent < 0 ? nullptr : &rig_.parts[static_cast<std::size_t>(out.parent)];
+        if (!parent || !parent->art || parent->art->kind != ShapeData::Kind::rect || !out.art)
+            return fail(at + "/continues", "E_VALUE_RANGE", "Only a part with a shape can continue, and its parent must be a capsule or a rect.");
+        const double line = parent->art->stroke_width;
+        const double radius = std::max(parent->art->size.x, out.art->size.x) / 2.0;
+        ShapeData piece;
+        piece.kind = ShapeData::Kind::rect;
+        piece.size = {parent->art->size.x - line, radius + line};
+        piece.fill = parent->art->fill;
+        const Vec2 middle{parent->art_offset.x, out.position.y - piece.size.y / 2.0};
+        out.cover.push_back({std::move(piece), place(middle, 0.0)});
+        if (parent->hatch) {
+            const double bottom = out.position.y - parent->art_offset.y;
+            out.cover.push_back({hatching(*parent->art, parent->shade, rig_.ink, {bottom - radius - line, bottom}), place(parent->art_offset, 0.0)});
+        }
     }
 
     void read_chains() {
@@ -177,6 +220,13 @@ private:
                      color(face["skin"]),
                      color(face["line"]),
                      color(face["iris"])};
+        rig_.face.white = face.contains("white") ? color(face["white"]) : Color{0xFFFFFFFFu};
+        rig_.face.outline = face.value("outline", 0.0);
+        rig_.face.blink_apart = face.value("blink_apart", 0.0);
+        if (face.contains("monocle")) {
+            const Json& glass = face["monocle"];
+            rig_.face.glass = Eyeglass{glass["radius"].get<double>(), glass["width"].get<double>(), color(glass["color"]), vec2(glass["chain"]), vec2(glass["drop"])};
+        }
         const Json& all = json_["expressions"];
         for (std::size_t i = 0; i < all.size(); ++i) {
             const std::string at = "/expressions/" + std::to_string(i);
@@ -241,7 +291,7 @@ private:
     bool ok_ = true;
 };
 
-double channel(Color color, int shift) { return static_cast<double>((color.argb >> shift) & 0xFFu); }
+double tone(Color color, int shift) { return static_cast<double>((color.argb >> shift) & 0xFFu); }
 
 }  // namespace
 
@@ -268,19 +318,19 @@ MoodColors mood_colors(const Rig& rig, Color base) {
     constexpr int shifts[3] = {16, 8, 0};
     for (const auto& [unused, mood] : rig.moods) {
         double distance = 0.0;
-        for (const int shift : shifts) distance += (channel(base, shift) - channel(mood.base, shift)) * (channel(base, shift) - channel(mood.base, shift));
+        for (const int shift : shifts) distance += (tone(base, shift) - tone(mood.base, shift)) * (tone(base, shift) - tone(mood.base, shift));
         if (distance == 0.0) return {mood.shade, base, mood.light};
         const double weight = 1.0 / distance;
         total += weight;
         for (int i = 0; i < 3; ++i) {
-            shade[i] += weight * (channel(mood.shade, shifts[i]) - channel(mood.base, shifts[i]));
-            light[i] += weight * (channel(mood.light, shifts[i]) - channel(mood.base, shifts[i]));
+            shade[i] += weight * (tone(mood.shade, shifts[i]) - tone(mood.base, shifts[i]));
+            light[i] += weight * (tone(mood.light, shifts[i]) - tone(mood.base, shifts[i]));
         }
     }
     if (!(total > 0.0)) return {base, base, base};
     const auto moved = [&](const double (&step)[3]) {
         std::uint32_t out = base.argb & 0xFF000000u;
-        for (int i = 0; i < 3; ++i) out |= static_cast<std::uint32_t>(std::clamp(channel(base, shifts[i]) + step[i] / total, 0.0, 255.0) + 0.5) << shifts[i];
+        for (int i = 0; i < 3; ++i) out |= static_cast<std::uint32_t>(std::clamp(tone(base, shifts[i]) + step[i] / total, 0.0, 255.0) + 0.5) << shifts[i];
         return Color{out};
     };
     return {moved(shade), base, moved(light)};

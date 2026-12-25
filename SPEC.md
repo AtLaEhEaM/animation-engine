@@ -1,6 +1,6 @@
 # Animation Engine: technical specification
 
-Version 1.4, 25 December 2026 (Phase 0, updated by Phases 1 to 4 and the GPU renderer). This turns the project blueprint into decisions that a coding agent can implement. Where the two differ, section 2 says so and this document wins. "Must" marks a requirement that a test has to cover.
+Version 1.5, 25 December 2026 (Phase 0, updated by Phases 1 to 4 and the GPU renderer). This turns the project blueprint into decisions that a coding agent can implement. Where the two differ, section 2 says so and this document wins. "Must" marks a requirement that a test has to cover.
 
 Files that belong to this specification:
 
@@ -9,7 +9,7 @@ Files that belong to this specification:
 | `schemas/*.schema.json` | 19 JSON Schemas. They are the authority on file shapes; this text explains meaning. |
 | `templates/scenes/*.json` | The studio, the concept stage and the floating object stage, with coordinates. `*.portrait.json` are their layouts for vertical videos. |
 | `examples/sprite_movement/` | Five seconds of tweens, keyframes, sets and a preset |
-| `templates/characters/*.json` | The rigs of Balthazar and the octopus, with their placeholder shapes |
+| `templates/characters/*.json` | The rigs of Balthazar and the octopus, with the shapes they are drawn from |
 | `examples/character_demo/` | Fourteen seconds in which both characters act and talk, with silent stand-in audio |
 | `examples/pointer_demo/` | A valid 12-second project using placeholder art and silent stand-in audio |
 | `examples/visuals_demo/` | Thirty seconds with the lesson components and every camera action and transition, cut to a beat, without sound |
@@ -236,7 +236,17 @@ An action emits events at known times, such as `footstep`, `landed` or `line_rev
 
 Schema: `rig.schema.json`. A rig is a tree of parts plus channels, expressions and anchors. Every rig has the anchors `head`, `face`, `center`, `feet` and `hand_left`/`hand_right` or `tentacle_tip_1..8`. An object or effect attached to an anchor follows it as the character moves.
 
-The parts are drawn from the rig's placeholder shapes. Artwork named by a part's `asset` is **not drawn yet**, because none exists.
+The characters are drawn from the shapes in their rigs, with no image files. Balthazar is tired: eye bags, stubble, an old cardigan, a pencil behind his ear and a mug that says 404. The octopus, Lord Octavius, has a top hat, a monocle, a moustache and a bow tie. Artwork named by a part's `asset` is **not drawn yet**, because none exists.
+
+A rig's `ink` gives the comic look:
+
+- Every part and tentacle gets an outline. A part's own `outline` replaces the width, and 0 leaves it out.
+- `shade` on a part hatches the side it points to. The lines are computed from the shape, never clipped, and are fixed to the part.
+- `continues` joins a limb to the capsule before it, with no line across the elbow or knee.
+- `on_face` moves a part sideways with the eyes and the mouth as the head turns.
+- `while_free` names a channel. The part is there only while no action other than walking uses that channel, so the mug is gone while its hand points.
+
+Nothing may cover the mouth in any of its shapes, the moustache included.
 
 ### 7.1 Channels and layers
 
@@ -292,7 +302,8 @@ Expressions, defined in each rig. Balthazar: `neutral`, `confused`, `worried`, `
 
 Separate animatable properties: `face.expression`, `face.intensity` (0..1), `eyes.shape`, `eyes.direction` (vec2, -1..1), `eyes.open` (0..1.5), `mouth.shape`, `mouth.open`. An expression sets defaults for these, and changing it cross-fades over the clip's duration (default 250 ms).
 
-- **Blinking** is automatic. Time is cut into 4-second slots, each with one 140 ms blink at a position chosen by `noise`. About one slot in six gets a second blink.
+- **Blinking** is automatic. Time is cut into 4-second slots, each with one 140 ms blink at a position chosen by `noise`. About one slot in six gets a second blink. With `blink_apart` in the rig the right eye follows the left one by that many milliseconds, as Balthazar's does.
+- **The monocle** falls from the octopus's eye while `eyes.open` is above 1.2, as when he is `shocked`, and hangs on its chain.
 - **Eye shapes**: `round`, `wide`, `narrow`, `half`, `happy`, `angry`, `sad`, `doubtful`.
 - **Mouth shapes** for speech: `closed`, `small`, `open`, `wide`, `round`, `teeth_lip`, `tongue`, `rest`. Expressions also use `smile`, `grin`, `frown`, `smirk`, `gasp`, `grimace` and `wavy`. `talk` uses phoneme times if the alignment has them. Otherwise it splits each word into letter groups and spreads them over the word. Openness follows the loudness of the audio, measured in 20 ms windows and stored at compile time. The mouth is at `rest` in pauses over 120 ms. For a silent file, such as stand-in audio, openness is fixed for each shape.
 

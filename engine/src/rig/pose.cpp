@@ -479,7 +479,7 @@ private:
             }
             case RigAction::Reaction::confused: {
                 const Vec2 head = rig_.parts[static_cast<std::size_t>(rig_.head)].position;
-                Arm scratch = hand_at(1, {head.x - 62.0 + 5.0 * wave(t / 0.35), head.y - 92.0}, -1.0);
+                Arm scratch = hand_at(1, {head.x - 74.0 + 5.0 * wave(t / 0.35), head.y - 92.0}, -1.0);
                 scratch.hand = 160.0;
                 c.lean = -3.0 * e;
                 c.tilt = 11.0 * e;
@@ -679,6 +679,8 @@ private:
             grow("finger_right", now_.arm[1].finger);
             grow("stool", now_.stool);
         }
+        for (std::size_t i = 0; i < count; ++i)
+            if (rig_.parts[i].while_free) out.scales[i] = 1.0 - busy(rig_.parts[i].while_free);
         for (const PartTrack& direct : plan_.parts) apply_direct(direct, turned[static_cast<std::size_t>(direct.part)]);
 
         for (std::size_t i = 0; i < count; ++i) {
@@ -693,6 +695,18 @@ private:
             if ((static_cast<int>(i) == rig_.pelvis || static_cast<int>(i) == rig_.body) && angle != 0.0) local = local * place({}, angle);
             out.parts.push_back(part.parent < 0 ? local : out.parts[static_cast<std::size_t>(part.parent)] * local);
         }
+    }
+
+    // How far any action other than walking has taken over one of the channels.
+    double busy(channel::Mask mask) const {
+        using enum RigAction::Kind;
+        double out = 0.0;
+        for (const RigAction& action : plan_.actions) {
+            if (action.start > time_) break;
+            const bool walking = action.kind == walk || action.kind == run || action.kind == walk_to || action.kind == run_to;
+            if (!walking && ((action.claimed | action.spare) & mask)) out = std::max(out, weight(action, time_));
+        }
+        return out;
     }
 
     // A direct clip takes the joint over while it runs and gives it back afterwards. A "set" keeps it.
@@ -764,11 +778,11 @@ private:
         return out;
     }
 
-    double blink() const {
-        if (!plan_.idle) return 1.0;
-        const std::int64_t slot = time_ / ticks_from_ms(4000);
+    double blink(Ticks time) const {
+        if (!plan_.idle || time < 0) return 1.0;
+        const std::int64_t slot = time / ticks_from_ms(4000);
         const auto index = static_cast<std::uint64_t>(slot);
-        const double into = static_cast<double>(time_ - slot * ticks_from_ms(4000)) / static_cast<double>(kTicksPerMs);
+        const double into = static_cast<double>(time - slot * ticks_from_ms(4000)) / static_cast<double>(kTicksPerMs);
         const auto closed = [&](double start) {
             const double p = (into - start) / 140.0;
             return p > 0.0 && p < 1.0 ? std::min(1.0, 1.25 * math::sin(math::kPi * p)) : 0.0;
@@ -802,7 +816,9 @@ private:
         if (data_.eye_open) out.eye_open = *data_.eye_open;
         if (data_.mouth_shape) out.mouth = mouth_shape(*data_.mouth_shape);
         if (data_.mouth_open) out.mouth.open = *data_.mouth_open;
-        out.eye_open *= blink();
+        out.startled = smooth((out.eye_open - 1.2) / 0.2);
+        if (rig_.face.blink_apart > 0.0) out.right_open = out.eye_open * blink(time_ - ticks_from_ms(static_cast<std::int64_t>(rig_.face.blink_apart)));
+        out.eye_open *= blink(time_);
         return out;
     }
 
@@ -831,7 +847,7 @@ Color recolored(Color grey, const MoodColors& mood) {
     return {out};
 }
 
-void draw_tentacle(const RigTentacle& tentacle, const std::vector<Vec2>& points, bool left, const MoodColors& mood, std::vector<PlacedShape>& out) {
+void draw_tentacle(const RigTentacle& tentacle, const std::vector<Vec2>& points, bool left, const MoodColors& mood, const Ink& ink, std::vector<PlacedShape>& out) {
     constexpr int samples = 24;
     const std::vector<Vec2> line = smooth_curve(points, samples);
     std::vector<Vec2> sides[2];
@@ -862,9 +878,29 @@ void draw_tentacle(const RigTentacle& tentacle, const std::vector<Vec2>& points,
     limb.kind = ShapeData::Kind::polyline;
     limb.points = std::move(outline);
     limb.fill = recolored(Color{tentacle.z < -1 ? 0xFF454545u : 0xFF747474u}, mood);
+    if (ink.outline > 0.0) {
+        limb.points.push_back(limb.points.front());
+        limb.stroke = ink.color;
+        limb.stroke_width = ink.outline;
+    }
     out.push_back({std::move(limb), {}});
-    // Suckers on the side that curls inwards.
+    // Suckers on the side that curls inwards, and hatching on the other. Its lines belong to places along the
+    // limb, so they bend with it.
     const double inside = left ? 1.0 : -1.0;
+    if (ink.spacing > 0.0) {
+        ShapeData hatch;
+        hatch.kind = ShapeData::Kind::path;
+        hatch.stroke = ink.hatch;
+        hatch.stroke_width = ink.width;
+        const auto edge = [&](std::size_t i, double share) { return Vec2{line[i].x + normals[i].x * inside * width(i) * share, line[i].y + normals[i].y * inside * width(i) * share}; };
+        for (std::size_t i = 1; i + 2 < line.size(); ++i) {
+            const Vec2 a = edge(i, 0.95);
+            const Vec2 b = edge(i + 1, 0.42);
+            hatch.path.push_back({'M', {a.x, a.y}});
+            hatch.path.push_back({'L', {b.x, b.y}});
+        }
+        out.push_back({std::move(hatch), {}});
+    }
     for (std::size_t i = 7; i < line.size(); i += 3) {
         ShapeData sucker;
         sucker.kind = ShapeData::Kind::ellipse;
@@ -978,15 +1014,19 @@ std::vector<PlacedShape> draw_character(const CharacterData& data, const Charact
         }
         if (item.order < tentacles) {
             const auto index = static_cast<std::size_t>(item.order);
-            draw_tentacle(rig.tentacles[index], pose.tentacles[index], index < 4, mood, out);
+            draw_tentacle(rig.tentacles[index], pose.tentacles[index], index < 4, mood, rig.ink, out);
             continue;
         }
         const auto index = static_cast<std::size_t>(item.order - tentacles);
         const RigPart& part = rig.parts[index];
         if (part.art && pose.scales[index] > 0.02) {
-            PlacedShape shape{*part.art, pose.parts[index] * place(part.art_offset, 0.0)};
+            const Affine joint = part.on_face ? pose.parts[index] * place({rig.face.shift(pose.turn), 0.0}, 0.0) : pose.parts[index];
+            PlacedShape shape{*part.art, joint * place(part.art_offset, 0.0)};
             if (part.recolor && colored) shape.shape.fill = recolored(*shape.shape.fill, mood);
+            const Affine where = shape.at;
             out.push_back(std::move(shape));
+            if (part.hatch) out.push_back({*part.hatch, where});
+            for (const PlacedShape& piece : part.cover) out.push_back({piece.shape, pose.parts[static_cast<std::size_t>(part.parent)] * piece.at});
         }
         if (static_cast<int>(index) == face.part) {
             face_due = true;
