@@ -27,11 +27,13 @@ STAGES = {"wide": Surface([960, 465], (1560, 740), [960, 950]), "vertical": Surf
 
 
 def longest(texts):
-    return max([len(str(t)) for t in texts] or [1])
+    """Never 0, because sizes are divided by it and all texts may be empty."""
+    return max([1, *(len(str(t)) for t in texts)])
 
 
-def sized(component, props, room, scale=1.0):
-    """The props with sizes that use the room well. Text is as large as fits, because videos are watched on phones."""
+def sized(component, props, room, scale=1.0, later=()):
+    """The props with sizes that use the room well. Text is as large as fits, because videos are watched on phones.
+    `later` has the texts that actions write into the picture."""
     width, height = room[0] * scale, room[1] * scale
     out = dict(props)
     fit = lambda *sizes: round(max(26, min(sizes)))
@@ -63,10 +65,10 @@ def sized(component, props, room, scale=1.0):
     elif component == "memory.blocks":
         columns = min(len(props["cells"]), 8 if width > height else 4, props.get("columns", 8))
         cell = min(190, width / columns)
-        out.update(columns=columns, cell_width=round(cell), cell_height=round(min(130, cell * 0.7)), font_size=fit(56, cell * 0.8 / longest(props["cells"]) / 0.6))
+        out.update(columns=columns, cell_width=round(cell), cell_height=round(min(130, cell * 0.7)), font_size=fit(56, cell * 0.8 / longest([*props["cells"], *later]) / 0.6))
     elif component == "data.array":
         cell = min(210, width / (len(props["values"]) + 0.5) - 14)
-        out.update(cell_size=round(cell), font_size=fit(84, cell * 0.8 / longest(props["values"]) / 0.6))
+        out.update(cell_size=round(cell), font_size=fit(84, cell * 0.8 / longest([*props["values"], *later]) / 0.6))
     return out
 
 
@@ -224,7 +226,7 @@ class Compiler:
                 titles.append((each["from"], each["until"]))
             for name, surface, place in places:
                 component = each["visual"]["component"]
-                props = sized(component, each["visual"]["props"], surface.room, self.scales.get(name, 1.0))
+                props = sized(component, each["visual"]["props"], surface.room, self.scales.get(name, 1.0), [beat["params"]["value"] for _, _, beat in each["beats"] if "value" in beat.get("params", {})])
                 self.objects.append({"id": name, "type": "component", "component": component, **place, "transform": {"position": surface.middle}, "props": props})
                 self.origin[name] = id
                 self.play(name, each["beats"])

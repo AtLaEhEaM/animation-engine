@@ -245,6 +245,10 @@ def test_research(folder):
     found, trouble = research.Research({"provider": "wikipedia", "notes": "none"}, folder, httpx.MockTransport(wikipedia)).documents("stacks")
     assert not trouble and found == [{"title": "Stack", "location": "https://en.wikipedia.org/wiki/Stack", "text": "A stack is last in, first out."}]
     assert all("@" not in r.headers["user-agent"] for r in asked)
+    refuse = httpx.MockTransport(lambda r: httpx.Response(200, json={"query": {"pages": []}}) if "; https://example.org)" in r.headers["user-agent"] else httpx.Response(403))
+    settings = {"provider": "wikipedia", "notes": "none"}
+    assert "research.contact" in research.Research(settings, folder, refuse).documents("stacks")[1][0]
+    assert research.Research({**settings, "contact": "https://example.org"}, folder, refuse).documents("stacks") == ([], [])
     found, trouble = research.Research({"provider": "wikipedia", "notes": "none"}, folder, httpx.MockTransport(lambda r: httpx.Response(500))).documents("stacks")
     assert not found and "could not be read" in trouble[0]
 
@@ -280,6 +284,13 @@ def test_pace(folder):
     assert 60000 < pace.plan([3300] * 20)[0][1] <= 75000, "160 words, 8 in a line"
     assert "Take out about" in pace.plan([4000] * 18)[1] and "Add about" in pace.plan([1000] * 10)[1]
     assert pace.plan([2040] * 17)[0], "a speech that is a little short gets longer breaths"
+
+
+def test_sizes(folder):
+    from orchestrator.pipeline.compiler import sized
+    assert sized("memory.blocks", {"cells": [""] * 6}, (940, 980))["font_size"] > 26, "empty cells have a size too"
+    assert sized("memory.blocks", {"cells": [""] * 6}, (940, 980), later=["thrashing"])["font_size"] < sized("memory.blocks", {"cells": [""] * 6}, (940, 980), later=["7"])["font_size"]
+    assert sized("data.array", {"values": ["", ""]}, (940, 980)) and sized("diagram.steps", {"items": [""]}, (940, 980))
 
 
 def test_frame_rate(folder):

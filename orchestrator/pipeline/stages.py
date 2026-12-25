@@ -188,7 +188,10 @@ def visual_planning(ctx):
     def attempt(chunk, visual):
         """Whether the engine accepts the video with this picture in it."""
         visuals[chunk["id"]] = visual
-        build(ctx.engine, folder, project_id(ctx), said, board(), alignments, assets, terms, ctx.check)
+        try:
+            build(ctx.engine, folder, project_id(ctx), said, board(), alignments, assets, terms, ctx.check)
+        except (EngineError, ArithmeticError, LookupError, TypeError, ValueError) as error:  # One picture must not end the job.
+            raise PictureError({chunk["id"]: [f"It cannot be drawn: {error}"]}, {}) from error
 
     for number, chunk in enumerate(story["chunks"], 1):
         ctx.progress(number - 1, len(story["chunks"]), "chunks")

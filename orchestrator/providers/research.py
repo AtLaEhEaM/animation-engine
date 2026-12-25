@@ -5,7 +5,7 @@ from pathlib import Path
 import httpx
 
 COMMON = set("a an and are as at be by do does for from how in into is it its of on or that the their this to vs what when where which why with work works you your explain about between".split())
-AGENT = "animation-engine/1.0 (local video tool)"
+AGENT = "animation-engine/1.0 (local video tool{})"
 
 
 def words_of(text):
@@ -25,9 +25,10 @@ def from_notes(folder, topic, most=2, length=6000):
     return [each[2] for each in sorted(found, key=lambda f: f[:2])[:most]]
 
 
-def from_wikipedia(topic, most=2, length=6000, transport=None):
-    """The openings of the articles that match the topic best. Nothing about the user is sent, only the topic."""
-    with httpx.Client(base_url="https://en.wikipedia.org", headers={"User-Agent": AGENT}, timeout=20, follow_redirects=True, transport=transport) as http:
+def from_wikipedia(topic, most=2, length=6000, transport=None, contact=""):
+    """The openings of the articles that match the topic best. Only the topic is sent, and the contact
+    from the settings: Wikipedia refuses programs that name none."""
+    with httpx.Client(base_url="https://en.wikipedia.org", headers={"User-Agent": AGENT.format(f"; {contact}" if contact else "")}, timeout=20, follow_redirects=True, transport=transport) as http:
         query = {"action": "query", "format": "json", "formatversion": 2, "generator": "search", "gsrsearch": topic, "gsrlimit": most + 1, "prop": "info|pageprops", "inprop": "url"}
         first = http.get("/w/api.php", params=query)
         first.raise_for_status()
@@ -45,14 +46,15 @@ def from_wikipedia(topic, most=2, length=6000, transport=None):
 class Research:
     def __init__(self, settings, home, transport=None):
         self.provider, self.notes, self.transport = settings.get("provider", "none"), Path(home) / settings.get("notes", "notes"), transport
+        self.contact = settings.get("contact", "")
 
     def documents(self, topic):
         """Documents and a list of what did not work. No documents is not an error."""
         found, trouble = from_notes(self.notes, topic), []
         if self.provider == "wikipedia" and len(found) < 2:
             try:
-                found += from_wikipedia(topic, 2 - len(found), transport=self.transport)
+                found += from_wikipedia(topic, 2 - len(found), transport=self.transport, contact=self.contact)
             except (httpx.HTTPError, KeyError, ValueError) as error:
                 why = f"it answered {error.response.status_code}" if isinstance(error, httpx.HTTPStatusError) else type(error).__name__
-                trouble.append(f"Wikipedia could not be read ({why}).")
+                trouble.append(f"Wikipedia could not be read ({why})." + ("" if self.contact else " It wants a contact, such as a web address or an email: set research.contact in config.json."))
         return found, trouble

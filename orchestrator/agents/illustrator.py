@@ -170,7 +170,7 @@ What the picture should show: {chunk['visual_concept']}
 The kind of picture is {described(component)}
 {so_far}
 Rules:
-- Show exactly what is said, with the same names and values. Keep it small: at most 6 items, labels of one to three words, code of at most 6 lines with at most 38 characters each.
+- Show exactly what is said, with the same names and values. Keep it small: at most 6 items (memory and arrays: at most 8 cells, each with a number or one short word), labels of one to three words, code of at most 6 lines with at most 38 characters each.
 - Give 2 to 5 beats, in the order in which they are said. Each is one action at the moment when a word is spoken: line is the line, word is a word copied from that line.
 - Everything in props is there from the start, unless an action brings it in later. Do not bring in something that is already there, and do not use anything before it is there.
 - Count correctly: check every number and index against the props."""
