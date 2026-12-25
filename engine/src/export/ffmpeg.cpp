@@ -67,7 +67,8 @@ std::vector<std::string> encoder_arguments(const std::string& encoder, const Pro
     if (std::string(profile.name) == "final") add({"-profile:v", "high"});
     // H.264 stores two bits per colour for each four pixels. Hardware encoders want the same data as nv12.
     const std::string format = encoder == "libx264" ? "yuv420p" : "nv12";
-    out.insert(out.end(), {"-vf", "scale=in_range=pc:out_range=tv:out_color_matrix=bt709:flags=bicubic+accurate_rnd+full_chroma_int,format=" + format});
+    out.insert(out.end(), {"-vf", "scale=in_range=pc:out_range=tv:out_color_matrix=bt709:flags=bicubic+accurate_rnd+full_chroma_int,format=" + format +
+                               ",setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709"});  // FFmpeg 8 takes them from the pictures.
     add({"-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"});
     return out;
 }
