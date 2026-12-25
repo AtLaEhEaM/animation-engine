@@ -9,3 +9,10 @@ __pycache__/
 /examples/*/final/
 /examples/*/audio/mix.wav
 /tools/ffmpeg/
+/settings/
+/config.json
+/dashboard/bin/
+/dashboard/obj/
+/tests/dashboard/bin/
+/tests/dashboard/obj/
+/dashboard/app/

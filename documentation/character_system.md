@@ -12,7 +12,11 @@ Balthazar and the octopus are drawn from shapes in `templates/characters`. In th
 
 **Where to look.** `look_at` and `point` take an object, a part such as `memory#block_a`, a place on a character such as `octopus#head`, or a position. `look_at` also takes `camera`.
 
-**Things in hand.** Balthazar's mug is in his right hand whenever no action other than walking uses `arm_right`.
+**Clothes and accessories.** A character object's `look` says what it wears, such as `{"hat": "crown", "arms": {"tentacle_2": "mug"}}`. Slots that are not named are empty, `{}` is the bare character, and without `look` it wears its standard outfit. Every item is in `templates/wardrobes`, and `animator capabilities` lists them. The [dashboard](dashboard.md) is the easy way to choose.
+
+A new item needs only an entry in the wardrobe file, with its shapes as parts of the rig. It then also appears in the dashboard.
+
+**Things in hand.** Balthazar's mug or duck is in his right hand whenever no action other than walking uses `arm_right`.
 
 Without an action a character still breathes, blinks and sways.
 

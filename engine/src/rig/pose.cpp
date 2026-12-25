@@ -122,7 +122,7 @@ public:
         out.figure = place({}, 0.0, {facing_at(plan_, time_), 1.0}) * place(root, 0.0);
         const std::array<Vec2, 6> lag = lags();
         place_parts(out, lag);
-        place_tentacles(out, lag);
+        if (out.tentacles.empty()) place_tentacles(out, lag);
         out.face = face();
         out.look = data_.look.value_or(now_.look);
         out.turn = now_.turn;
@@ -692,9 +692,24 @@ private:
             if (static_cast<int>(i) == rig_.pelvis) local = pelvis_matrix();
             else if (static_cast<int>(i) == rig_.body) local = pelvis_matrix().inverse() * body_matrix();
             else local = place(part.position, angle, {std::max(grown, 0.01), std::max(grown, 0.01)});
+            if (part.tentacle >= 0 && part.parent < 0) {
+                if (out.tentacles.empty()) place_tentacles(out, lag);
+                local = tip_matrix(out, static_cast<std::size_t>(part.tentacle)) * local;
+            }
             if ((static_cast<int>(i) == rig_.pelvis || static_cast<int>(i) == rig_.body) && angle != 0.0) local = local * place({}, angle);
             out.parts.push_back(part.parent < 0 ? local : out.parts[static_cast<std::size_t>(part.parent)] * local);
         }
+    }
+
+    // Where something held by a tentacle is. It stays upright and only tilts a little as the tip turns.
+    Affine tip_matrix(const CharacterPose& pose, std::size_t index) const {
+        const auto way = [](const std::vector<Vec2>& points) {
+            const Vec2 end = points[5] - points[3];
+            return math::atan2(end.y, end.x);
+        };
+        const std::vector<Vec2>& points = pose.tentacles[index];
+        const double tilt = 28.0 * math::sin(way(points) - way(rig_.tentacles[index].points));
+        return place(points[5], tilt, {index < 4 ? -1.0 : 1.0, 1.0});
     }
 
     // How far any action other than walking has taken over one of the channels.
@@ -847,7 +862,8 @@ Color recolored(Color grey, const MoodColors& mood) {
     return {out};
 }
 
-void draw_tentacle(const RigTentacle& tentacle, const std::vector<Vec2>& points, bool left, const MoodColors& mood, const Ink& ink, std::vector<PlacedShape>& out) {
+// `from` above 0 draws only the end, once more over something that it holds.
+void draw_tentacle(const RigTentacle& tentacle, const std::vector<Vec2>& points, bool left, const MoodColors& mood, const Ink& ink, std::vector<PlacedShape>& out, std::size_t from = 0) {
     constexpr int samples = 24;
     const std::vector<Vec2> line = smooth_curve(points, samples);
     std::vector<Vec2> sides[2];
@@ -858,6 +874,7 @@ void draw_tentacle(const RigTentacle& tentacle, const std::vector<Vec2>& points,
         const double size = std::max(length(along), 1.0e-6);
         const Vec2 normal{-along.y / size, along.x / size};
         normals.push_back(normal);
+        if (i < from) continue;
         sides[0].push_back({line[i].x + normal.x * width(i), line[i].y + normal.y * width(i)});
         sides[1].push_back({line[i].x - normal.x * width(i), line[i].y - normal.y * width(i)});
     }
@@ -872,14 +889,15 @@ void draw_tentacle(const RigTentacle& tentacle, const std::vector<Vec2>& points,
     };
     cap(line.size() - 1, 1.0);
     outline.insert(outline.end(), sides[1].rbegin(), sides[1].rend());
-    cap(0, -1.0);
+    if (from == 0) cap(0, -1.0);
 
     ShapeData limb;
     limb.kind = ShapeData::Kind::polyline;
     limb.points = std::move(outline);
     limb.fill = recolored(Color{tentacle.z < -1 ? 0xFF454545u : 0xFF747474u}, mood);
     if (ink.outline > 0.0) {
-        limb.points.push_back(limb.points.front());
+        // The end alone has no line across, so that it goes on from the rest.
+        if (from == 0) limb.points.push_back(limb.points.front());
         limb.stroke = ink.color;
         limb.stroke_width = ink.outline;
     }
@@ -893,7 +911,7 @@ void draw_tentacle(const RigTentacle& tentacle, const std::vector<Vec2>& points,
         hatch.stroke = ink.hatch;
         hatch.stroke_width = ink.width;
         const auto edge = [&](std::size_t i, double share) { return Vec2{line[i].x + normals[i].x * inside * width(i) * share, line[i].y + normals[i].y * inside * width(i) * share}; };
-        for (std::size_t i = 1; i + 2 < line.size(); ++i) {
+        for (std::size_t i = std::max<std::size_t>(from, 1); i + 2 < line.size(); ++i) {
             const Vec2 a = edge(i, 0.95);
             const Vec2 b = edge(i + 1, 0.42);
             hatch.path.push_back({'M', {a.x, a.y}});
@@ -902,6 +920,7 @@ void draw_tentacle(const RigTentacle& tentacle, const std::vector<Vec2>& points,
         out.push_back({std::move(hatch), {}});
     }
     for (std::size_t i = 7; i < line.size(); i += 3) {
+        if (i < from) continue;
         ShapeData sucker;
         sucker.kind = ShapeData::Kind::ellipse;
         const double size = width(i) * 0.62;
@@ -990,12 +1009,21 @@ std::vector<PlacedShape> draw_character(const CharacterData& data, const Charact
     struct Item {
         int z;
         int order;  // Tentacles, then parts, and the face right after the part it is on.
+        bool grip = false;  // The end of a tentacle, around what it holds.
     };
     const int tentacles = static_cast<int>(rig.tentacles.size());
     const int parts = static_cast<int>(rig.parts.size());
     std::vector<Item> items;
     for (int i = 0; i < tentacles; ++i) items.push_back({rig.tentacles[static_cast<std::size_t>(i)].z, i});
-    for (int i = 0; i < parts; ++i) items.push_back({rig.parts[static_cast<std::size_t>(i)].z, tentacles + i});
+    for (int i = 0; i < parts; ++i)
+        if (rig.parts[static_cast<std::size_t>(i)].tentacle < 0) items.push_back({rig.parts[static_cast<std::size_t>(i)].z, tentacles + i});
+    // What tentacles hold is in front of all of them, but never in front of the face.
+    for (int i = 0; i < tentacles; ++i) {
+        const std::size_t before = items.size();
+        for (int k = 0; k < parts; ++k)
+            if (rig.parts[static_cast<std::size_t>(k)].tentacle == i) items.push_back({-1, tentacles + k});
+        if (items.size() > before) items.push_back({-1, i, true});
+    }
     std::stable_sort(items.begin(), items.end(), [](const Item& a, const Item& b) { return a.z < b.z; });
 
     const RigAnchor& face = rig.anchors.at("face");
@@ -1014,7 +1042,7 @@ std::vector<PlacedShape> draw_character(const CharacterData& data, const Charact
         }
         if (item.order < tentacles) {
             const auto index = static_cast<std::size_t>(item.order);
-            draw_tentacle(rig.tentacles[index], pose.tentacles[index], index < 4, mood, rig.ink, out);
+            draw_tentacle(rig.tentacles[index], pose.tentacles[index], index < 4, mood, rig.ink, out, item.grip ? 17 : 0);
             continue;
         }
         const auto index = static_cast<std::size_t>(item.order - tentacles);

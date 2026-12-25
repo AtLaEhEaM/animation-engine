@@ -90,6 +90,18 @@ Json described_character(const catalog::Character& character, const Library& lib
     for (const auto& [name, unused] : rig.moods) out["moods"].push_back(name);
     for (const auto& [name, unused] : rig.anchors) out["anchors"].push_back(name);
     for (const RigPart& part : rig.parts) out["parts"].push_back(part.id);
+    const Json& wardrobe = library.wardrobes().at(character.id);
+    Json slots = Json::array();
+    Json example = Json::object();
+    for (const Json& slot : wardrobe["slots"]) {
+        Json items = Json::array();
+        for (const Json& item : slot["items"]) items.push_back({{"id", item["id"]}, {"title", item["title"]}});
+        const Json& last = items.back()["id"];
+        if (slot["id"] == "arms") example["arms"] = {{"tentacle_1", last}, {"tentacle_6", items.front()["id"]}};
+        else example[slot["id"].get<std::string>()] = last;
+        slots.push_back({{"id", slot["id"]}, {"title", slot["title"]}, {"items", std::move(items)}});
+    }
+    out["wardrobe"] = {{"slots", std::move(slots)}, {"default", wardrobe["default"]}, {"example", std::move(example)}};
     return out;
 }
 
