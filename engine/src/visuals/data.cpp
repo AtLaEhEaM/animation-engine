@@ -271,7 +271,7 @@ ComponentType data_array_type() {
       "properties": {
         "labels": { "type": "array", "maxItems": 40, "items": { "type": "string", "maxLength": 40 }, "description": "Shown under the cells instead of the indices." },
         "show_index": { "type": "boolean", "default": true },
-        "cell_size": { "type": "number", "minimum": 20, "maximum": 600, "default": 140 },
+        "cell_size": { "type": "number", "minimum": 20, "maximum": 600, "default": 140, "description": "Width and height of a cell. Cells touch, so it is also the distance between their middles. The row is centred on the object's position, with the indices below it." },
         "font_size": { "type": "number", "minimum": 12, "maximum": 200, "default": 48 }
       } })json");
     out.props["properties"]["values"] = {{"type", "array"}, {"minItems", 1}, {"maxItems", 40}, {"items", Json::parse(kValueSchema)}};

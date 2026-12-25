@@ -1,0 +1,41 @@
+{
+  "schema_version": "1.0",
+  "kind": "project",
+  "id": "blank",
+  "title": "Blank",
+  "description": "An empty concept stage, five seconds long, to fill from nothing.",
+  "seed": 7,
+  "canvas": {
+    "width": 1920,
+    "height": 1080,
+    "fps": {
+      "num": 30,
+      "den": 1
+    },
+    "background": "#10151C"
+  },
+  "stages": [
+    {
+      "id": "concept",
+      "environment": "concept_stage"
+    }
+  ],
+  "assets": [],
+  "objects": [],
+  "audio_mix": {
+    "sample_rate": 48000,
+    "loudness_lufs": -14,
+    "true_peak_db": -1,
+    "duck_db": -12,
+    "duck_attack_ms": 120,
+    "duck_release_ms": 400,
+    "event_sounds": {}
+  },
+  "timeline": "timeline/timeline.json",
+  "export": {
+    "profile": "final",
+    "min_duration_ms": 1000,
+    "max_duration_ms": 60000,
+    "subtitles": true
+  }
+}

@@ -1,0 +1,252 @@
+{
+  "schema_version": "1.0",
+  "kind": "timeline",
+  "project_id": "lesson",
+  "duration_ms": 10000,
+  "chunks": [
+    {
+      "id": "chunk_01",
+      "start_ms": 0,
+      "end_ms": 5000,
+      "title": "Question"
+    },
+    {
+      "id": "chunk_02",
+      "start_ms": 5000,
+      "end_ms": 10000,
+      "title": "Explanation"
+    }
+  ],
+  "shots": [
+    {
+      "id": "shot_01",
+      "stage": "studio",
+      "preset": "studio_wide",
+      "start_ms": 0
+    },
+    {
+      "id": "shot_02",
+      "stage": "studio",
+      "preset": "character_closeup",
+      "subject": "octopus",
+      "start_ms": 3400
+    },
+    {
+      "id": "shot_03",
+      "stage": "concept",
+      "preset": "concept_stage",
+      "start_ms": 5000,
+      "transition_in": {
+        "type": "dissolve",
+        "duration_ms": 400
+      }
+    }
+  ],
+  "clips": [
+    {
+      "id": "topic_hidden",
+      "type": "set",
+      "target": "topic",
+      "property": "reveal",
+      "start_ms": 0,
+      "value": 0
+    },
+    {
+      "id": "b_run_in",
+      "type": "action",
+      "target": "balthazar",
+      "action": "run_to",
+      "start_ms": 0,
+      "duration_ms": 1000,
+      "params": {
+        "mark": "left_default"
+      }
+    },
+    {
+      "id": "topic_type",
+      "type": "tween",
+      "target": "topic",
+      "property": "reveal",
+      "start_ref": {
+        "ref": "b_run_in",
+        "edge": "end"
+      },
+      "duration_ms": 900,
+      "from": 0,
+      "to": 1,
+      "easing": "linear"
+    },
+    {
+      "id": "b_point",
+      "type": "action",
+      "target": "balthazar",
+      "action": "point",
+      "start_ref": {
+        "ref": "topic_type",
+        "edge": "start"
+      },
+      "duration_ms": 1200,
+      "params": {
+        "at": "main_monitor",
+        "arm": "right"
+      }
+    },
+    {
+      "id": "b_confused",
+      "type": "action",
+      "target": "balthazar",
+      "action": "express",
+      "start_ref": {
+        "ref": "topic_type",
+        "edge": "end"
+      },
+      "duration_ms": 250,
+      "params": {
+        "expression": "confused"
+      }
+    },
+    {
+      "id": "o_float",
+      "type": "action",
+      "target": "octopus",
+      "action": "float",
+      "start_ms": 0,
+      "duration_ms": 5000,
+      "params": {
+        "amplitude": 22
+      }
+    },
+    {
+      "id": "o_yellow",
+      "type": "action",
+      "target": "octopus",
+      "action": "set_mood",
+      "start_ref": {
+        "ref": "topic_type",
+        "edge": "end",
+        "offset_ms": 200
+      },
+      "duration_ms": 400,
+      "params": {
+        "mood": "yellow"
+      }
+    },
+    {
+      "id": "o_excited",
+      "type": "action",
+      "target": "octopus",
+      "action": "express",
+      "start_ref": {
+        "ref": "topic_type",
+        "edge": "end",
+        "offset_ms": 200
+      },
+      "duration_ms": 250,
+      "params": {
+        "expression": "excited"
+      }
+    },
+    {
+      "id": "o_wave",
+      "type": "action",
+      "target": "octopus",
+      "action": "wave",
+      "start_ref": {
+        "ref": "topic_type",
+        "edge": "end",
+        "offset_ms": 300
+      },
+      "duration_ms": 1400,
+      "params": {
+        "tentacle": 8
+      }
+    },
+    {
+      "id": "m_variable",
+      "type": "action",
+      "target": "memory",
+      "action": "add_variable",
+      "start_ms": 5600,
+      "duration_ms": 500,
+      "params": {
+        "frame": "main",
+        "id": "p",
+        "type": "int*",
+        "label": "p"
+      }
+    },
+    {
+      "id": "m_allocate",
+      "type": "action",
+      "target": "memory",
+      "action": "allocate",
+      "start_ref": {
+        "ref": "m_variable",
+        "edge": "end",
+        "offset_ms": 300
+      },
+      "duration_ms": 700,
+      "params": {
+        "id": "block_a",
+        "label": "int",
+        "value": 42,
+        "address": "0x5A10"
+      }
+    },
+    {
+      "id": "m_connect",
+      "type": "action",
+      "target": "memory",
+      "action": "connect_pointer",
+      "start_ref": {
+        "ref": "m_allocate",
+        "edge": "end",
+        "offset_ms": 200
+      },
+      "duration_ms": 700,
+      "params": {
+        "from": "p",
+        "to": "block_a"
+      }
+    },
+    {
+      "id": "m_follow",
+      "type": "action",
+      "target": "memory",
+      "action": "dereference",
+      "start_ref": {
+        "ref": "m_connect",
+        "edge": "end",
+        "offset_ms": 300
+      },
+      "duration_ms": 1000,
+      "params": {
+        "pointer": "p"
+      }
+    }
+  ],
+  "audio": {
+    "dialogue": [],
+    "sfx": [
+      {
+        "id": "pop_block",
+        "asset": "sfx.pop",
+        "start_ref": {
+          "ref": "m_allocate",
+          "edge": "start"
+        },
+        "gain_db": -6
+      }
+    ],
+    "music": [
+      {
+        "id": "groove",
+        "asset": "music.groove_120",
+        "start_ms": 0,
+        "duration_ms": 10000,
+        "gain_db": -8,
+        "loop": true
+      }
+    ]
+  }
+}

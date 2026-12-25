@@ -20,6 +20,10 @@ struct Property {
     std::vector<std::string> choices;  // For ValueType::choice.
     std::size_t point_count = 0;       // For ValueType::points; 0 means any.
     bool discrete = false;             // Jumps between values unless a clip asks for something else.
+    // For the capability manifest.
+    std::string description = {};
+    Json fallback = nullptr;  // The value without any clip, if it is always the same.
+    std::string unit = {};
 };
 
 struct Param {
@@ -41,6 +45,10 @@ struct Action {
     // Moved only while no other action claims them.
     std::vector<std::string> spare_channels;
     std::int64_t blend_ms = 150;  // In and out, unless the clip says otherwise.
+    // For the capability manifest.
+    std::string description = {};
+    Json example = Json::object();  // Parameters.
+    std::vector<std::string> events = {};
 };
 
 struct Character {
@@ -66,15 +74,32 @@ const std::vector<Action>& camera_actions();
 struct Effect {
     std::string id;
     bool needs_target;
-    std::vector<Property> params;  // All optional.
+    std::vector<Param> params;  // All optional.
+    std::string description;
+    Json example;  // Parameters.
 };
 const std::vector<Effect>& effects();
+// The parameters of an effect clip that has been checked, with defaults filled in.
+Json effect_params(const Json& clip);
+
+struct Named {
+    std::string id;
+    std::string description;
+};
+// The words of timeline.schema.json and common.schema.json, explained.
+const std::vector<Named>& easings();
+const std::vector<Named>& interpolations();
+const std::vector<Named>& transitions();
 
 // Animatable properties of an object type ("sprite", "shape", ..., or "camera"). `character` matters
 // only for type "character".
 std::vector<Property> properties(std::string_view type, std::string_view character);
 // The properties one object of a project has. A shape has only those that its kind uses.
 std::vector<Property> properties_of(const Json& object);
+
+// A JSON Schema of the values a property takes, and of the parameters of an action or effect.
+Json schema_of(const Property& property);
+Json schema_of(const std::vector<Param>& params);
 
 // Empty if `value` fits the property, otherwise a sentence saying what is wrong. `out_of_range` is set
 // when the type is right but the size is not.

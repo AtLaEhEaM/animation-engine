@@ -70,13 +70,21 @@ fs::path executable_path() {
 #endif
 }
 
+fs::path real_path(const fs::path& path) {
+    std::error_code error;
+    // Made absolute first, because weakly_canonical leaves a relative path alone if nothing of it exists.
+    const fs::path full = fs::absolute(path, error);
+    if (error) return {};
+    fs::path out = fs::weakly_canonical(full, error);
+    return error ? fs::path() : out;
+}
+
 bool is_inside(const fs::path& root, const fs::path& path) {
     std::error_code error;
     const fs::path real_root = fs::canonical(root, error);
     if (error) return false;
-    const fs::path real_path = fs::weakly_canonical(path, error);
-    if (error) return false;
-    const auto [root_end, unused] = std::mismatch(real_root.begin(), real_root.end(), real_path.begin(), real_path.end());
+    const fs::path real = real_path(path);
+    const auto [root_end, unused] = std::mismatch(real_root.begin(), real_root.end(), real.begin(), real.end());
     return root_end == real_root.end();
 }
 

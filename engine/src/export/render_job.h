@@ -25,6 +25,7 @@ struct RenderRequest {
     std::string graphics;         // The graphics card and its driver, or empty.
     Json renderer;                // Who draws, for the cache key and the report.
     std::function<void(const Json&)> log;  // Called now and then with progress.
+    std::function<void(const std::string& render_id)> started;  // Called once, when the render can be inspected and cancelled.
 };
 
 struct RenderReport {
@@ -43,6 +44,8 @@ struct RenderState {
     bool running = false;
 };
 std::optional<RenderState> inspect_render(const fs::path& project, const std::string& render_id);
+// The IDs of all renders of a project, oldest first.
+std::vector<std::string> list_renders(const fs::path& project);
 // Asks a running render to stop. False if there is no such render or it has ended.
 bool cancel_render(const fs::path& project, const std::string& render_id);
 

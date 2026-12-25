@@ -158,13 +158,6 @@ private:
             const auto name = clip["effect"].get<std::string>();
             using enum Effect::Kind;
             out.kind = name == "particles_pop" ? particles_pop : name == "glow_pulse" ? glow_pulse : name == "spotlight" ? spotlight : name == "grey_world" ? grey_world : name == "speed_lines" ? speed_lines : name == "magnifier" ? magnifier : vignette;
-            if (out.kind == grey_world) out.strength = 1.0;
-            if (out.kind == speed_lines) {
-                out.count = 60;
-                out.radius = 420.0;
-                out.size = 18.0;
-                out.color = parse_color("#FFFFFF");
-            }
             if (out.kind != vignette && clip.contains("target") && clip["target"] != "camera") {
                 const auto [target, place] = split_ref(clip["target"].get<std::string>());
                 out.place = place;
@@ -175,7 +168,7 @@ private:
             out.start = ticks_from_ms(valid_.start_ms.at(out.id));
             out.end = out.start + ticks_from_ms(valid_.length_ms.at(out.id));
             out.seed = static_cast<std::uint64_t>((clip.contains("seed") ? clip["seed"] : project_["seed"]).get<double>());
-            const Json params = clip.value("params", Json::object());
+            const Json params = catalog::effect_params(clip);
             out.count = params.contains("count") ? small_int(params["count"]) : out.count;
             out.pulses = params.value("pulses", out.pulses);
             out.spread = params.value("spread", out.spread);

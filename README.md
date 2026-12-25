@@ -3,13 +3,15 @@
 A deterministic 2D animation engine for videos made by AI agents. A project is a folder of JSON and media;
 the engine turns it into exactly the same frames every time. [SPEC.md](SPEC.md) describes the whole system.
 
-**Status: Phase 5 of 9.** The engine loads and checks projects and draws any moment of them: the studio,
+**Status: Phase 6 of 9.** The engine loads and checks projects and draws any moment of them: the studio,
 shapes, sprites, text, layers and parents, moved by tweens, keyframes, sets and presets, and Balthazar and the
 octopus, who walk, float, talk, gesture and react. They are drawn from shapes in their rigs, in a comic style
 with ink lines and hatching. Code, terminals, diagrams, tables, charts, formulas, arrays and memory are drawn by
 fifteen technical components, and the camera moves within shots and between them. Videos are 1920 x 1080 or
 vertical, 1080 x 1920. Voices, music and effects are mixed, and
-the result is an MP4 file with subtitles.
+the result is an MP4 file with subtitles. AI agents can use all of it through the command line, JSON-RPC or MCP.
+
+**Agents that make videos start with [AGENTS.md](AGENTS.md)**, people with [getting started](documentation/getting_started.md).
 
 ## Build on Windows
 
@@ -29,6 +31,7 @@ On Linux with GCC 13 and Ninja, use the preset `linux`.
 
 ```
 engine\bin\animator info
+engine\bin\animator project create jobs\my_video --template lesson
 engine\bin\animator project validate examples\studio_frame --human
 engine\bin\animator scene preview examples\studio_frame --at 0
 engine\bin\animator timeline resolve examples\sprite_movement
@@ -43,6 +46,13 @@ engine\bin\animator render final examples\memory_leak
 Output is one JSON document, or readable text with `--human`. A preview is written to `previews/` in the
 project folder. In the window, the arrow keys step through time (with Shift, by a second), R reloads the
 files after an edit, and Esc closes it.
+
+## Agents
+
+`animator capabilities` describes everything a project can use, with schemas and examples. `animator serve` answers JSON-RPC
+requests on standard input. `orchestrator/mcp/server.py` offers the same operations as MCP tools; [getting started](documentation/getting_started.md#mcp)
+shows how to add it to an AI program. The reference in `documentation/reference` and the cookbook are generated: after a change to the engine's
+interface or the examples, run `python tools/gen_docs.py engine/bin/animator`.
 
 ## Videos
 
@@ -73,11 +83,13 @@ and how long a frame takes. Run it once on a new computer or after a driver upda
 
 | Folder | Contents |
 |---|---|
-| `engine/src` | `core`, `compile` and `rig`, `render` and `audio`, `export`, `registry`, `cli`. Each may use only those before it. |
+| `engine/src` | `core`, `compile` and `rig`, `render` and `audio`, `export`, `registry`, `rpc`, `cli`. Each may use only those before it. |
 | `engine/tests`, `tests` | Unit, conformance, fuzz, golden image and command line tests |
-| `schemas`, `templates`, `assets` | File formats, environments, character rigs and theme, fonts and placeholder sprites |
+| `orchestrator` | Python: the MCP server. Jobs come in Phase 7. |
+| `documentation` | Guides, generated reference and cookbook |
+| `schemas`, `templates`, `assets` | File formats, project templates, environments, character rigs and theme, fonts and placeholder sprites |
 | `examples` | `studio_frame` (every Phase 1 object type), `sprite_movement` (every Phase 2 clip type), `character_demo` (both characters acting and talking), `visuals_demo` (every technical component for lessons, camera action and transition), `vertical_demo` (a vertical video in fast cuts) , `pointer_demo` (a short lesson with all of it together) and `memory_leak` (a finished 52-second video with sound) |
-| `tools` | `check_specs.py`, `bless_golden.py`, `build_shaders.py` (after a change to `gpu_shaders.hlsl`), `make_placeholder_assets.py`, `make_audio_assets.py` (music and effects), `make_voices.py`, `get_ffmpeg.py`, `measure_encoders.py` |
+| `tools` | `check_specs.py`, `gen_docs.py`, `check_docs.py`, `bless_golden.py`, `build_shaders.py` (after a change to `gpu_shaders.hlsl`), `make_placeholder_assets.py`, `make_audio_assets.py` (music and effects), `make_voices.py`, `get_ffmpeg.py`, `measure_encoders.py` |
 
 If you change how something looks on purpose, run `python tools/bless_golden.py image <engine_tests>` and look
 at the images it writes to `tests/golden/diff` before committing.

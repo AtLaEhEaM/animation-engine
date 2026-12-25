@@ -122,6 +122,7 @@ void in_order(std::int64_t count, int workers, const Make& make, const Take& tak
     std::exception_ptr error;
     std::vector<std::thread> pool;
     const auto work = [&] {
+        const GraphicsThread uses_graphics;
         for (;;) {
             std::int64_t turn = 0;
             {
@@ -259,6 +260,7 @@ public:
           status_(folder_, new_render_id(folder_, request.profile), request, project_.id) {}
 
     RenderReport run() {
+        if (request_.started) request_.started(path_to_utf8(status_.folder().filename()));
         try {
             return make();
         } catch (const ExportError& error) {
@@ -344,10 +346,13 @@ private:
             add_output(report, "audio", "audio/mix.wav");
             if (valid_.files.project.value()["export"]["subtitles"].get<bool>()) {
                 const auto cues = subtitle_cues(valid_);
-                write_text(folder_ / (name + ".srt"), to_srt(cues));
-                write_text(folder_ / (name + ".vtt"), to_vtt(cues));
-                add_output(report, "subtitle", name + ".srt");
-                add_output(report, "subtitle", name + ".vtt");
+                for (const char* kind : {".srt", ".vtt"}) fs::remove(folder_ / (name + kind), error);  // Of an earlier render.
+                if (!cues.empty()) {
+                    write_text(folder_ / (name + ".srt"), to_srt(cues));
+                    write_text(folder_ / (name + ".vtt"), to_vtt(cues));
+                    add_output(report, "subtitle", name + ".srt");
+                    add_output(report, "subtitle", name + ".vtt");
+                }
             }
         }
 
@@ -538,9 +543,8 @@ RenderReport render_video(const Renderer& renderer, const ValidProject& valid, c
 
 std::optional<RenderState> inspect_render(const fs::path& project, const std::string& render_id) {
     std::string id = render_id;
-    std::error_code error;
     if (id.empty())
-        for (const auto& entry : fs::directory_iterator(renders_folder(project), error)) id = std::max(id, path_to_utf8(entry.path().filename()));  // They start with the time.
+        if (const auto all = list_renders(project); !all.empty()) id = all.back();
     if (!is_render_id(id)) return std::nullopt;
     const auto bytes = read_file(renders_folder(project) / id / "status.json");
     if (!bytes) return std::nullopt;
@@ -548,6 +552,14 @@ std::optional<RenderState> inspect_render(const fs::path& project, const std::st
     if (!out.status.is_object()) return std::nullopt;
     const std::string state = out.status.value("state", "");
     out.running = state != "completed" && state != "failed" && state != "cancelled" && process_is_running(out.status.value("pid", 0));
+    return out;
+}
+
+std::vector<std::string> list_renders(const fs::path& project) {
+    std::vector<std::string> out;
+    std::error_code error;
+    for (const auto& entry : fs::directory_iterator(renders_folder(project), error)) out.push_back(path_to_utf8(entry.path().filename()));
+    std::sort(out.begin(), out.end());  // They start with the time.
     return out;
 }
 

@@ -1,0 +1,124 @@
+{
+  "schema_version": "1.0",
+  "kind": "project",
+  "id": "vertical",
+  "title": "Vertical",
+  "description": "The same as lesson, as a vertical video of 1080 x 1920.",
+  "seed": 7,
+  "canvas": {
+    "width": 1080,
+    "height": 1920,
+    "fps": {
+      "num": 30,
+      "den": 1
+    },
+    "background": "#10151C"
+  },
+  "stages": [
+    {
+      "id": "studio",
+      "environment": "technical_studio"
+    },
+    {
+      "id": "concept",
+      "environment": "concept_stage"
+    }
+  ],
+  "assets": [
+    {
+      "id": "sfx.footstep_soft",
+      "version": 1
+    },
+    {
+      "id": "sfx.pop",
+      "version": 1
+    },
+    {
+      "id": "music.groove_120",
+      "version": 1
+    }
+  ],
+  "objects": [
+    {
+      "id": "balthazar",
+      "type": "character",
+      "character": "balthazar",
+      "stages": [
+        "studio"
+      ],
+      "transform": {
+        "mark": "left_offscreen"
+      },
+      "facing": "right",
+      "expression": "neutral"
+    },
+    {
+      "id": "octopus",
+      "type": "character",
+      "character": "octopus",
+      "stages": [
+        "studio"
+      ],
+      "transform": {
+        "mark": "right_default"
+      },
+      "facing": "left",
+      "expression": "neutral",
+      "mood": "purple"
+    },
+    {
+      "id": "topic",
+      "type": "text",
+      "parent": "main_monitor#screen",
+      "transform": {
+        "position": [
+          800,
+          450
+        ]
+      },
+      "text": "Your topic here",
+      "style": "title",
+      "size": 150
+    },
+    {
+      "id": "memory",
+      "type": "component",
+      "component": "memory.stack_heap",
+      "stages": [
+        "concept"
+      ],
+      "layer": "characters_back",
+      "transform": {
+        "mark": "center"
+      },
+      "props": {
+        "stack_frames": [
+          {
+            "id": "main",
+            "label": "main()"
+          }
+        ],
+        "width": 880,
+        "height": 620
+      }
+    }
+  ],
+  "audio_mix": {
+    "sample_rate": 48000,
+    "loudness_lufs": -14,
+    "true_peak_db": -1,
+    "duck_db": -12,
+    "duck_attack_ms": 120,
+    "duck_release_ms": 400,
+    "event_sounds": {
+      "footstep": "sfx.footstep_soft"
+    }
+  },
+  "timeline": "timeline/timeline.json",
+  "export": {
+    "profile": "final",
+    "min_duration_ms": 1000,
+    "max_duration_ms": 60000,
+    "subtitles": true
+  }
+}

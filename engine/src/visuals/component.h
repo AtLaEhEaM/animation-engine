@@ -56,6 +56,7 @@ struct ComponentActionType {
     std::string description;
     Json params;   // A JSON Schema.
     Json example;  // Parameters that work on the component's example, after the examples listed before it.
+    std::vector<std::string> events = {};
 };
 
 struct ComponentType {

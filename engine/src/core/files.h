@@ -24,6 +24,8 @@ bool write_file_atomic(const fs::path& path, std::span<const std::byte> bytes);
 // The running program itself.
 fs::path executable_path();
 
+// The full path with links followed, also if the end of it does not exist yet. Empty if that fails.
+fs::path real_path(const fs::path& path);
 // True if `path`, after following links, is `root` or inside it.
 bool is_inside(const fs::path& root, const fs::path& path);
 // True if any part of the path is a name Windows reserves for devices, such as NUL or com1.txt.

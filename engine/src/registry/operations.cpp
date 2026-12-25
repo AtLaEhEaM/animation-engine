@@ -9,39 +9,15 @@
 #include <random>
 #include <thread>
 
-#include "build_id.h"
 #include "compile/layout_check.h"
 #include "core/clock.h"
 #include "core/hash.h"
 #include "export/render_job.h"
+#include "registry/common.h"
 #include "render/compare.h"
 
 namespace ae {
 namespace {
-
-constexpr const char* kApiVersion = "1.0";
-
-const char* access_name(Access access) {
-    switch (access) {
-        case Access::read: return "read";
-        case Access::write_project: return "write_project";
-        case Access::render: return "render";
-    }
-    return "";
-}
-
-Outcome& fail(Outcome& outcome, int exit_code, const std::string& code, const std::string& message) {
-    outcome.exit_code = exit_code;
-    outcome.diagnostics.add(code, message);
-    return outcome;
-}
-
-int exit_code_for(const Diagnostics& diagnostics) {
-    const auto all = [&](std::string_view code) {
-        return std::all_of(diagnostics.errors().begin(), diagnostics.errors().end(), [&](const Diagnostic& d) { return d.code == code; });
-    };
-    return all("E_IO") ? Exit::file_error : all("E_PATH_FORBIDDEN") ? Exit::not_permitted : Exit::invalid;
-}
 
 // One graphics card for the whole program, open while anything uses it.
 std::shared_ptr<GpuDevice> graphics(bool allow_software, std::string& why_not) {
@@ -59,17 +35,6 @@ Json describe(const GpuDevice& gpu) {
     return {{"backend", "gpu"}, {"device", gpu.name()}, {"interface", gpu.interface_name()}, {"driver_version", gpu.driver()}, {"software", gpu.software()}};
 }
 
-std::string blend2d_name() {
-    BLRuntimeBuildInfo build{};
-    BLRuntime::query_build_info(&build);
-    return "Blend2D " + std::to_string(build.major_version) + "." + std::to_string(build.minor_version) + "." + std::to_string(build.patch_version);
-}
-
-struct CheckedProject {
-    Library library;
-    ValidProject valid;
-};
-
 struct OpenedProject {
     Library library;
     ValidProject valid;
@@ -77,32 +42,9 @@ struct OpenedProject {
     std::shared_ptr<const Resources> resources;
 };
 
-// Loads and validates a project.
-std::optional<CheckedProject> check(const Session& session, const std::string& folder_name, Outcome& outcome) {
-    const fs::path folder = path_from_utf8(folder_name);
-    std::error_code error;
-    if (!fs::is_directory(folder, error)) {
-        fail(outcome, Exit::not_found, "E_IO", "There is no folder called \"" + folder_name + "\".");
-        return std::nullopt;
-    }
-    if (session.workspace && !is_inside(*session.workspace, folder)) {
-        fail(outcome, Exit::not_permitted, "E_PATH_FORBIDDEN", "\"" + folder_name + "\" is outside the workspace.");
-        return std::nullopt;
-    }
-    auto library = Library::load(session.home, session.assets, outcome.diagnostics);
-    std::optional<ValidProject> valid;
-    if (library) valid = validate_project(folder, *library, outcome.diagnostics);
-    if (!valid) {
-        outcome.exit_code = exit_code_for(outcome.diagnostics);
-        return std::nullopt;
-    }
-    outcome.project_id = valid->files.project.value()["id"].get<std::string>();
-    return CheckedProject{std::move(*library), std::move(*valid)};
-}
-
-// The same, then compiles the project and loads its fonts and images.
+// Loads and checks a project, compiles it and loads its fonts and images.
 std::optional<OpenedProject> open(const Session& session, const std::string& folder_name, Outcome& outcome) {
-    auto checked = check(session, folder_name, outcome);
+    auto checked = check_project(session, folder_name, outcome);
     if (!checked) return std::nullopt;
     auto& [library, valid] = *checked;
     auto compiled = compile_project(valid, library);
@@ -131,32 +73,6 @@ std::optional<Renderer> choose_renderer(const Session& session, const OpenedProj
     return Renderer(opened.compiled, opened.resources, std::move(gpu));
 }
 
-Outcome info(const Session& session, const Json&) {
-    Outcome out;
-    const auto library = Library::load(session.home, session.assets, out.diagnostics);
-    if (!library) {
-        out.exit_code = exit_code_for(out.diagnostics);
-        return out;
-    }
-    std::string why_not;
-    const auto gpu = graphics(false, why_not);
-    out.data["engine"] = {{"version", AE_VERSION},
-                          {"build_id", AE_BUILD_ID},
-                          {"renderer", gpu ? describe(*gpu) : Json{{"backend", "cpu"}, {"library", blend2d_name()}, {"why_not_gpu", why_not}}},
-                          {"api_version", kApiVersion}};
-    out.data["home"] = path_to_utf8(library->home());
-    out.data["assets_folder"] = path_to_utf8(library->assets_folder());
-    out.data["environments"] = Json::array();
-    for (const auto& [id, unused] : library->environments()) out.data["environments"].push_back(id);
-    out.data["schemas"] = Json::array();
-    for (const auto& [kind, unused] : library->schemas().all()) out.data["schemas"].push_back(kind);
-    out.data["asset_count"] = library->assets().size();
-    out.data["operations"] = Json::array();
-    for (const Operation& operation : operations())
-        out.data["operations"].push_back({{"name", operation.name}, {"cli", operation.cli}, {"access", access_name(operation.access)}, {"description", operation.description}});
-    return out;
-}
-
 Outcome validate(const Session& session, const Json& params) {
     Outcome out;
     const auto opened = open(session, params["project"].get<std::string>(), out);
@@ -178,7 +94,7 @@ Outcome validate(const Session& session, const Json& params) {
 // Every time in the timeline as plain milliseconds, with references followed and presets taken apart.
 Outcome resolve(const Session& session, const Json& params) {
     Outcome out;
-    const auto checked = check(session, params["project"].get<std::string>(), out);
+    const auto checked = check_project(session, params["project"].get<std::string>(), out);
     if (!checked) return out;
     const ValidProject& valid = checked->valid;
     const Json& project = valid.files.project.value();
@@ -240,8 +156,6 @@ Outcome preview(const Session& session, const Json& params) {
     Outcome out;
     const auto profile_name = params["profile"].get<std::string>();
     const Profile* profile = find_profile(profile_name);
-    if (!profile) return fail(out, Exit::bad_usage, "E_PARAMS", "The profile must be draft, preview or final.");
-
     const auto folder_name = params["project"].get<std::string>();
     const auto renderer = open_project(session, folder_name, out);
     if (!renderer) return out;
@@ -274,7 +188,8 @@ Outcome preview(const Session& session, const Json& params) {
                 {"frame_hash", frame_hash(image)},
                 {"renderer", describe_renderer(*renderer)},
                 {"placeholders", project.placeholders},
-                {"clips_not_drawn", project.clips_not_drawn}};
+                {"clips_not_drawn", project.clips_not_drawn},
+                {"objects", objects_on_picture(project, frame_time(frame, project.fps))}};
     out.outputs.push_back({{"kind", "frame"}, {"path", path_to_utf8(relative)}, {"bytes", png.size()}, {"sha256", sha256_hex(png)}});
     return out;
 }
@@ -307,6 +222,7 @@ Outcome gpu_check(const Session& session, const Json& params) {
         std::vector<std::thread> pool;
         for (unsigned i = 0; i < threads; ++i)
             pool.emplace_back([&] {
+                const GraphicsThread uses_graphics;
                 try {
                     for (std::size_t turn; (turn = next++) < frames.size();) images[turn] = renderer.render(frames[turn], width, height);
                 } catch (...) {
@@ -351,27 +267,24 @@ Outcome gpu_check(const Session& session, const Json& params) {
     return out;
 }
 
-// Makes a video. `params` may name a profile, one chunk to show alone, or one to draw again.
-Outcome render(const Session& session, const Json& params, const std::string& profile) {
+// Makes a video: of the whole project, of `only_chunk` alone, or drawing `redo_chunk` again.
+Outcome render(const Session& session, const Json& params, const std::string& profile, const std::string& only_chunk, const std::string& redo_chunk) {
     Outcome out;
     RenderRequest request;
     request.profile = profile;
-    request.chunk = params.value("only_chunk", "");
-    request.redo = params.value("redo_chunk", "");
-    request.encoder = params.value("encoder", "auto");
-    request.ffmpeg = params.value("ffmpeg", "");
-    request.workers = params.value("workers", 0);
+    request.chunk = only_chunk;
+    request.redo = redo_chunk;
+    request.encoder = params["encoder"].get<std::string>();
+    request.ffmpeg = session.ffmpeg;
+    request.workers = static_cast<int>(params["workers"].get<double>());
     request.log = session.log;
-    if (!find_profile(profile)) return fail(out, Exit::bad_usage, "E_PARAMS", "The profile must be draft, preview or final.");
-    const std::vector<std::string> encoders = {"auto", "h264_nvenc", "h264_amf", "h264_qsv", "libx264"};
-    if (std::find(encoders.begin(), encoders.end(), request.encoder) == encoders.end()) return fail(out, Exit::bad_usage, "E_PARAMS", "The encoder must be auto, h264_nvenc, h264_amf, h264_qsv or libx264.");
-    if (request.workers < 0 || request.workers > 64) return fail(out, Exit::bad_usage, "E_PARAMS", "The number of workers must be from 1 to 64, or 0 to let the engine choose.");
 
     auto opened = open(session, params["project"].get<std::string>(), out);
     if (!opened) return out;
     const auto renderer = choose_renderer(session, *opened, out);
     if (!renderer) return out;
     request.renderer = describe_renderer(*renderer);
+    if (session.render_started) request.started = [&](const std::string& id) { session.render_started(id, out.project_id); };
     std::string why_not;
     // The card also matters when the CPU draws, because it may still encode.
     if (const auto card = renderer->gpu() ? nullptr : graphics(false, why_not); card || renderer->gpu()) {
@@ -391,24 +304,13 @@ Outcome render(const Session& session, const Json& params, const std::string& pr
     return out;
 }
 
-Outcome render_preview(const Session& session, const Json& params) { return render(session, params, params.value("profile", "preview")); }
-Outcome render_final(const Session& session, const Json& params) { return render(session, params, "final"); }
-Outcome render_chunk(const Session& session, const Json& params) { return render(session, params, params.value("profile", "final")); }
-
-// The folder of a project whose renders are asked about. The project itself need not be valid.
-std::optional<fs::path> render_folder(const Session& session, const Json& params, Outcome& out) {
-    const auto name = params["project"].get<std::string>();
-    const fs::path folder = path_from_utf8(name);
-    std::error_code error;
-    if (!fs::is_directory(folder, error)) fail(out, Exit::not_found, "E_IO", "There is no folder called \"" + name + "\".");
-    else if (session.workspace && !is_inside(*session.workspace, folder)) fail(out, Exit::not_permitted, "E_PATH_FORBIDDEN", "\"" + name + "\" is outside the workspace.");
-    else return folder;
-    return std::nullopt;
-}
+Outcome render_preview(const Session& session, const Json& params) { return render(session, params, params["profile"].get<std::string>(), params.value("chunk", ""), ""); }
+Outcome render_final(const Session& session, const Json& params) { return render(session, params, "final", "", ""); }
+Outcome render_chunk(const Session& session, const Json& params) { return render(session, params, params["profile"].get<std::string>(), "", params["chunk"].get<std::string>()); }
 
 Outcome render_inspect(const Session& session, const Json& params) {
     Outcome out;
-    const auto folder = render_folder(session, params, out);
+    const auto folder = existing_folder(session, params["project"].get<std::string>(), out);
     if (!folder) return out;
     auto state = inspect_render(*folder, params.value("render", ""));
     if (!state) return fail(out, Exit::not_found, "E_REF_UNKNOWN", "There is no such render in this project.");
@@ -419,7 +321,7 @@ Outcome render_inspect(const Session& session, const Json& params) {
 
 Outcome render_cancel(const Session& session, const Json& params) {
     Outcome out;
-    const auto folder = render_folder(session, params, out);
+    const auto folder = existing_folder(session, params["project"].get<std::string>(), out);
     if (!folder) return out;
     if (!cancel_render(*folder, params.value("render", ""))) return fail(out, Exit::not_found, "E_REF_UNKNOWN", "There is no such render that still runs.");
     out.data = {{"cancelling", true}};
@@ -456,18 +358,113 @@ Result wrap(const std::string& name, Outcome outcome, std::chrono::system_clock:
 
 }  // namespace
 
+namespace {
+
+Json parsed(const char* text) { return Json::parse(text); }
+Json text(const std::string& description) { return {{"type", "string"}, {"minLength", 1}, {"description", description}}; }
+Json choice(const std::string& description, std::vector<std::string> values, const Json& fallback = nullptr) {
+    Json out = {{"type", "string"}, {"enum", std::move(values)}, {"description", description}};
+    if (!fallback.is_null()) out["default"] = fallback;
+    return out;
+}
+
+Parameter project_folder() { return {"project", "dir", text("The project folder."), true}; }
+Parameter object_id(const char* what) {
+    return {"id", "--id", {{"type", "string"}, {"pattern", "^[a-z][a-z0-9_]{0,63}$"}, {"description", what}}};
+}
+Parameter profile(const char* fallback) { return {"profile", "--profile", choice("Size and quality: a third of the size, half, or full.", {"draft", "preview", "final"}, fallback)}; }
+std::vector<Parameter> for_rendering(std::vector<Parameter> first) {
+    first.push_back({"encoder", "--encoder", choice("Who encodes the final profile. auto takes the first that works on this computer, graphics card first.", {"auto", "h264_nvenc", "h264_amf", "h264_qsv", "libx264"}, "auto")});
+    first.push_back({"workers", "--workers", {{"type", "integer"}, {"minimum", 0}, {"maximum", 64}, {"default", 0}, {"description", "Threads that prepare frames. 0 lets the engine choose."}}});
+    return first;
+}
+
+// The data of every operation that makes a video.
+const char* const kRendered = R"json({ "type": "object",
+  "required": ["profile", "width", "height", "fps", "frames", "frames_reused", "video_encoder", "ffmpeg", "renderer", "workers", "streams", "seconds", "audio", "chunks"],
+  "description": "Through the API, the first answer has only \"started\": true and the render_id. This follows in the notification render.finished.",
+  "properties": {
+    "profile": { "type": "string" }, "width": { "type": "integer" }, "height": { "type": "integer" }, "fps": { "type": "object" },
+    "frames": { "type": "integer" }, "frames_reused": { "type": "integer", "description": "Frames of chunks that looked the same as in an earlier render." },
+    "video_encoder": { "type": "string" }, "ffmpeg": { "type": "string" }, "renderer": { "type": "object" }, "workers": { "type": "integer" },
+    "streams": { "type": "object", "description": "What FFprobe found in the finished file." }, "seconds": { "type": "object" },
+    "audio": { "type": "object", "required": ["silent"], "properties": { "silent": { "type": "boolean" }, "loudness_lufs": { "type": "number" }, "true_peak_db": { "type": "number" }, "gain_db": { "type": "number" }, "limiter_db": { "type": "number" } } },
+    "chunks": { "type": "array", "items": { "type": "object", "required": ["id", "state", "first_frame", "frame_count", "frames_hash"] } } } })json";
+
+}  // namespace
+
 const std::vector<Operation>& operations() {
     static const std::vector<Operation> all = {
-        {"engine.info", "animator info", Access::read, "Shows the engine's version, folders, environments and operations.", info},
-        {"project.validate", "animator project validate <dir>", Access::read, "Checks a project and reports every problem found, with file, line and a suggestion.", validate},
-        {"timeline.resolve", "animator timeline resolve <dir>", Access::read, "Lists the final time of every shot, clip, audio item and event in milliseconds.", resolve},
-        {"scene.preview", "animator scene preview <dir> --at <ms>", Access::render, "Draws one moment of a project as a PNG.", preview},
-        {"engine.gpu_check", "animator gpu-check <dir>", Access::render, "Draws up to 60 frames of a project with the GPU and the CPU, and compares looks, repeatability and speed.", gpu_check},
-        {"render.preview", "animator render preview <dir> [--chunk <id>]", Access::render, "Makes a small video with sound, of the whole project or one chunk, in previews/.", render_preview},
-        {"render.final", "animator render final <dir>", Access::render, "Makes the finished video with sound and subtitles in final/. Chunks that have not changed are not drawn again.", render_final},
-        {"render.regenerate_chunk", "animator render chunk <dir> <chunk>", Access::render, "Draws one chunk again and puts the finished video together.", render_chunk},
-        {"render.inspect", "animator render inspect <dir> [--render <id>]", Access::read, "Shows the state of the latest render or a named one.", render_inspect},
-        {"render.cancel", "animator render cancel <dir> [--render <id>]", Access::render, "Stops a running render. Its finished chunks are kept.", render_cancel}};
+        // ---- What there is ----
+        {"engine.info", {"info"}, "get_engine_info", Access::read, "Shows the engine's version, workspace, environments, project templates and operations. A good first call.", {},
+         parsed(R"json({ "type": "object", "required": ["engine", "home", "assets_folder", "allowed", "environments", "project_templates", "schemas", "asset_count", "capability_sections", "operations"],
+           "properties": { "engine": { "type": "object", "required": ["version", "build_id", "renderer", "api_version"] }, "home": { "type": "string" }, "assets_folder": { "type": "string" },
+             "workspace": { "type": "string", "description": "Projects must be inside. Missing if any folder may be used." }, "allowed": { "type": "array", "items": { "type": "string" }, "description": "Access classes." },
+             "environments": { "type": "array", "items": { "type": "string" } }, "project_templates": { "type": "object", "description": "What each is for, by name." }, "schemas": { "type": "array", "items": { "type": "string" } },
+             "asset_count": { "type": "integer" }, "capability_sections": { "type": "object", "description": "Sections of engine.capabilities, with how many items each has." }, "operations": { "type": "array", "items": { "type": "object" } } } })json"),
+         Json::object(), run_info},
+        {"engine.capabilities", {"capabilities"}, "get_capabilities", Access::read,
+         "Describes everything a project can use, with JSON Schemas and examples that work: actions, components, effects, properties, easings, error codes and more. The whole manifest is long, so ask for a section, or for one item of it.",
+         {{"section", "--section", text("Only this part, such as \"actions\", \"components\", \"effects\", \"object_types\", \"transitions\" or \"error_codes\". engine.info lists them.")}, {"id", "--id", text("Only this item of the section, such as \"code.window\" of \"components\".")}},
+         parsed(R"json({ "type": "object", "description": "Matches capabilities.schema.json, or has only the section asked for." })json"), {{"section", "effects"}, {"id", "spotlight"}}, run_capabilities},
+        {"schema.export", {"schema", "export"}, "get_schema", Access::read, "Gives the JSON Schema of a file format, such as project or timeline.", {{"kind", "kind", text("project, timeline, alignment, or another name from engine.info."), true}},
+         parsed(R"json({ "type": "object", "required": ["kind", "schema"], "properties": { "kind": { "type": "string" }, "schema": { "type": "object" }, "common": { "type": "object", "description": "common.schema.json, if the schema refers to it." } } })json"), {{"kind", "timeline"}}, run_schema_export},
+        {"scene.list", {"scene", "list"}, "list_scenes", Access::read, "Lists the environments with their marks, monitors, layers and camera presets, in coordinates, for wide and vertical videos.", {{"id", "--id", text("Only this environment.")}},
+         parsed(R"json({ "type": "object", "required": ["environments"], "properties": { "environments": { "type": "array", "items": { "type": "object", "required": ["id", "title", "layers", "layouts"],
+           "properties": { "layouts": { "type": "object", "description": "landscape and portrait. A box is [x, y, width, height]; content on a monitor has the slot as its parent and slot_size to fill." } } } } } })json"), {{"id", "concept_stage"}}, run_scene_list},
+        {"character.actions", {"character", "actions"}, "get_character_actions", Access::read, "Lists what a character can do, with parameters, channels and examples, and its expressions, moods and places.", {{"character", "id", text("balthazar or octopus."), true}},
+         parsed(R"json({ "type": "object", "required": ["id", "actions", "expressions", "moods", "anchors", "parts", "channels", "properties"], "properties": { "actions": { "type": "array", "items": { "type": "object", "required": ["name", "params_schema", "description", "example"] } } } })json"),
+         {{"character", "octopus"}}, run_character_actions},
+        {"assets.list", {"assets", "list"}, "list_assets", Access::read, "Lists the pictures, sounds and music in the library, in their newest versions.", {{"type", "--type", choice("Only this type.", {"sprite", "sprite_sheet", "background", "audio_sfx", "audio_music"})}},
+         parsed(R"json({ "type": "object", "required": ["assets"], "properties": { "assets": { "type": "array", "items": { "type": "object", "required": ["id", "version", "type", "status"] } } } })json"), {{"type", "audio_sfx"}}, run_assets_list},
+        {"assets.inspect", {"assets", "inspect"}, "inspect_asset", Access::read, "Shows all versions of an asset, its file, and the line that pins it in a project.", {{"asset", "id", text("The asset's ID, such as \"sfx.pop\"."), true}},
+         parsed(R"json({ "type": "object", "required": ["id", "pin", "file", "versions"], "properties": { "pin": { "type": "object", "description": "For \"assets\" in project.json." } } })json"), {{"asset", "sfx.pop"}}, run_assets_inspect},
+        // ---- Projects ----
+        {"project.create", {"project", "create"}, "create_project", Access::write_project, "Makes a new project folder from a template: a valid project.json and timeline to edit. It never replaces anything.",
+         {{"project", "dir", text("The new folder."), true}, {"template", "--template", {{"type", "string"}, {"default", "lesson"}, {"description", "Where to start from. engine.info lists the templates."}}}, object_id("The project's ID. By default made from the folder's name."), {"title", "--title", text("The project's title.")}},
+         parsed(R"json({ "type": "object", "required": ["project", "template", "duration_ms"], "properties": { "project": { "type": "string", "description": "The full path of the folder." }, "template": { "type": "string" }, "duration_ms": { "type": "integer" } } })json"),
+         {{"project", "my_video"}, {"title", "What is a pointer?"}}, run_project_create},
+        {"project.inspect", {"project", "inspect"}, "inspect_project", Access::read, "Sums up a project: objects, shots, chunks, spoken lines, files and renders. It also works while the project still has mistakes.", {project_folder()},
+         parsed(R"json({ "type": "object", "required": ["title", "valid", "error_count", "canvas", "duration_ms", "stages", "assets", "objects", "chunks", "shots", "camera_clips", "dialogue", "sfx", "music", "files", "renders"],
+           "properties": { "valid": { "type": "boolean" }, "error_count": { "type": "integer" }, "objects": { "type": "array", "items": { "type": "object", "required": ["id", "type", "clips"] } }, "renders": { "type": "array", "items": { "type": "object", "required": ["render_id", "profile", "state", "running"] } } } })json"),
+         {{"project", "my_video"}}, run_project_inspect},
+        {"project.validate", {"project", "validate"}, "validate_project", Access::read, "Checks a project and reports every problem found, with file, line and a suggestion. Warnings do not stop a render, but should be read.", {project_folder()},
+         parsed(R"json({ "type": "object", "required": ["valid", "duration_ms", "frames", "objects", "shots", "clips", "not_checked"], "properties": { "valid": { "const": true }, "duration_ms": { "type": "integer" }, "frames": { "type": "integer" }, "objects": { "type": "integer" }, "shots": { "type": "integer" }, "clips": { "type": "integer" },
+           "not_checked": { "type": "array", "items": { "type": "string" }, "description": "What this version of the engine accepts without knowing it." } } })json"),
+         {{"project", "my_video"}}, validate},
+        {"project.migrate", {"project", "migrate"}, "", Access::write_project, "Copies a project to a new folder in the newest file format. The original is not changed.", {project_folder(), {"new_project", "new_dir", text("The new folder."), true}},
+         parsed(R"json({ "type": "object", "required": ["project", "from", "to", "steps", "left_out"], "properties": { "steps": { "type": "array", "description": "Changes that were needed. Empty if the format was already the newest." }, "left_out": { "type": "array", "description": "Links that lead out of the project." } } })json"),
+         {{"project", "my_video"}, {"new_project", "my_video_new"}}, run_project_migrate},
+        {"project.package", {"project", "package"}, "", Access::write_project, "Packs a valid project into final/<id>.zip with everything needed to draw it again: its files, the finished video, the assets and fonts it uses, and a list with hashes.", {project_folder()},
+         parsed(R"json({ "type": "object", "required": ["files", "has_video", "left_out"], "properties": { "files": { "type": "integer" }, "has_video": { "type": "boolean" }, "left_out": { "type": "array" } } })json"), {{"project", "my_video"}}, run_project_package},
+        {"timeline.validate", {"timeline", "validate"}, "", Access::read, "Checks a timeline file, for example a draft beside the real one. With a project, names, times and values are checked too.",
+         {{"file", "file", text("The timeline file."), true}, {"project", "--project", text("The project folder it is meant for.")}},
+         parsed(R"json({ "type": "object", "required": ["valid", "checked", "duration_ms", "shots", "clips"], "properties": { "valid": { "const": true }, "checked": { "type": "string" } } })json"),
+         {{"file", "my_video/timeline/timeline.json"}, {"project", "my_video"}}, run_timeline_validate},
+        {"timeline.resolve", {"timeline", "resolve"}, "resolve_timeline", Access::read, "Lists the final time of every shot, clip, audio item and event in milliseconds, with references followed.", {project_folder()},
+         parsed(R"json({ "type": "object", "required": ["duration_ms", "frames", "fps", "chunks", "shots", "clips", "audio", "events"], "properties": { "clips": { "type": "array", "items": { "type": "object", "required": ["id", "start_ms", "end_ms", "type"] } }, "events": { "type": "array", "items": { "type": "object", "required": ["name", "time_ms", "clip_id"] } } } })json"),
+         {{"project", "my_video"}}, resolve},
+        // ---- Pictures and videos ----
+        {"scene.preview", {"scene", "preview"}, "preview_frame", Access::render, "Draws one moment of a project as a PNG. Look at a few moments of every shot before rendering a video.",
+         {project_folder(), {"at_ms", "--at", {{"type", "integer"}, {"default", 0}, {"description", "The time in milliseconds."}}}, profile("final"), {"out", "--out", text("A .png path inside the project folder. By default previews/frame_<ms>.png.")}},
+         parsed(R"json({ "type": "object", "required": ["frame", "at_ms", "width", "height", "shot", "stage", "frame_hash", "renderer", "placeholders", "clips_not_drawn", "objects"], "properties": { "frame_hash": { "type": "string", "description": "Equal for equal pictures." },
+           "placeholders": { "type": "array", "description": "Objects drawn as labelled boxes, because this version cannot draw them." }, "clips_not_drawn": { "type": "array" },
+           "objects": { "type": "array", "description": "The visible objects from back to front, and the parts of components, with the box each takes up: [left, top, width, height] in pixels of the canvas, whatever the profile. Use it to line things up. Boxes of characters are rough.", "items": { "type": "object", "required": ["id", "box"], "properties": { "id": { "type": "string" }, "box": { "type": "array", "items": { "type": "integer" } }, "parts": { "type": "object" } } } } } })json"),
+         {{"project", "my_video"}, {"at_ms", 1000}, {"profile", "preview"}}, preview},
+        {"engine.gpu_check", {"gpu-check"}, "", Access::render, "Draws up to 60 frames of a project with the graphics card and the CPU, and compares looks, repeatability and speed.", {project_folder()},
+         parsed(R"json({ "type": "object", "required": ["renderer", "frames", "width", "height", "repeatable", "looks_the_same", "lowest_psnr_db", "largest_difference", "workers", "ms_per_frame"], "properties": { "repeatable": { "type": "boolean" }, "looks_the_same": { "type": "boolean" } } })json"),
+         {{"project", "my_video"}}, gpu_check},
+        {"render.preview", {"render", "preview"}, "render_preview", Access::render, "Makes a small video with sound, of the whole project or one chunk, in previews/. Every preview gets a new number.", for_rendering({project_folder(), {"chunk", "--chunk", text("Only this chunk.")}, profile("preview")}),
+         parsed(kRendered), {{"project", "my_video"}, {"profile", "draft"}}, render_preview, true},
+        {"render.final", {"render", "final"}, "render_final", Access::render, "Makes the finished video with sound and subtitles in final/. Chunks that look the same as before are not drawn again, also after a render that was stopped.", for_rendering({project_folder()}),
+         parsed(kRendered), {{"project", "my_video"}}, render_final, true},
+        {"render.regenerate_chunk", {"render", "chunk"}, "regenerate_chunk", Access::render, "Draws one chunk again, even if nothing changed, and puts the finished video together.", for_rendering({project_folder(), {"chunk", "chunk", text("The chunk to draw again."), true}, profile("final")}),
+         parsed(kRendered), {{"project", "my_video"}, {"chunk", "chunk_01"}}, render_chunk, true},
+        {"render.inspect", {"render", "inspect"}, "inspect_render", Access::read, "Shows how far a render is, and its files or errors once it has ended.", {project_folder(), {"render", "--render", text("ID of the render. By default the latest one.")}},
+         parsed(R"json({ "type": "object", "required": ["running", "status"], "properties": { "running": { "type": "boolean" }, "status": { "type": "object", "description": "Matches render_status.schema.json.", "required": ["render_id", "state", "frames_done", "frames_total"] } } })json"),
+         {{"project", "my_video"}}, render_inspect},
+        {"render.cancel", {"render", "cancel"}, "cancel_render", Access::render, "Stops a running render. Its finished chunks are kept, so the next render goes on from there.", {project_folder(), {"render", "--render", text("ID of the render. By default the latest one.")}},
+         parsed(R"json({ "type": "object", "required": ["cancelling"], "properties": { "cancelling": { "const": true } } })json"), {{"project", "my_video"}}, render_cancel}};
     return all;
 }
 
@@ -481,19 +478,63 @@ Json describe_renderer(const Renderer& renderer) {
     return renderer.gpu() ? describe(*renderer.gpu()) : Json{{"backend", "cpu"}, {"library", blend2d_name()}};
 }
 
+const Operation* find_operation(const std::string& name) {
+    const auto found = std::find_if(operations().begin(), operations().end(), [&](const Operation& each) { return each.name == name; });
+    return found == operations().end() ? nullptr : &*found;
+}
+
+std::string Operation::cli() const {
+    std::string out = "animator";
+    for (const std::string& word : command) out += " " + word;
+    for (const Parameter& each : params) {
+        std::string part = each.cli;
+        if (!part.starts_with("--")) part = "<" + part + ">";
+        else part += " <" + (each.name.ends_with("_ms") ? std::string("ms") : each.schema["type"] == "string" ? each.name : std::string("number")) + ">";
+        out += each.required ? " " + part : " [" + part + "]";
+    }
+    return out;
+}
+
+Json Operation::params_schema() const {
+    Json out = {{"type", "object"}, {"additionalProperties", false}, {"properties", Json::object()}};
+    for (const Parameter& each : params) {
+        out["properties"][each.name] = each.schema;
+        if (each.required) out["required"].push_back(each.name);
+    }
+    return out;
+}
+
 Result run_operation(const Session& session, const std::string& name, const Json& params) {
     return run_custom(session, name, [&](Outcome& outcome) {
-        for (const Operation& operation : operations())
-            if (operation.name == name) outcome = operation.run(session, params);
+        static const SchemaSet schemas = [] {
+            std::map<std::string, Json> all;
+            for (const Operation& operation : operations()) all.emplace(operation.name, operation.params_schema());
+            return SchemaSet(std::move(all));
+        }();
+        Diagnostics problems;
+        if (!schemas.validate(JsonDoc::from_value(params, ""), name, problems)) {
+            outcome.exit_code = Exit::bad_usage;
+            for (Diagnostic problem : problems.errors()) {
+                problem.code = "E_PARAMS";
+                if (problem.pointer && !problem.pointer->empty()) problem.message = "\"" + problem.pointer->substr(1) + "\": " + problem.message;
+                outcome.diagnostics.add(std::move(problem));
+            }
+            return;
+        }
+        const Operation& operation = *find_operation(name);
+        Json complete = params;
+        for (const Parameter& each : operation.params)
+            if (each.schema.contains("default") && !complete.contains(each.name)) complete[each.name] = each.schema["default"];
+        outcome = operation.run(session, complete);
     });
 }
 
 Result run_custom(const Session& session, const std::string& name, const std::function<void(Outcome&)>& body) {
     const auto started_at = std::chrono::system_clock::now();
     const auto started = std::chrono::steady_clock::now();
-    const auto operation = std::find_if(operations().begin(), operations().end(), [&](const Operation& o) { return o.name == name; });
+    const Operation* operation = find_operation(name);
     Outcome outcome;
-    if (operation == operations().end()) {
+    if (!operation) {
         fail(outcome, Exit::bad_usage, "E_PARAMS", "There is no operation called \"" + name + "\".");
     } else if (std::find(session.allowed.begin(), session.allowed.end(), operation->access) == session.allowed.end()) {
         fail(outcome, Exit::not_permitted, "E_NOT_PERMITTED", "\"" + name + "\" needs the access class \"" + access_name(operation->access) + "\", which --allow leaves out.");
@@ -515,6 +556,17 @@ Result usage_error(const std::string& message) {
     Outcome outcome;
     fail(outcome, Exit::bad_usage, "E_PARAMS", message);
     return wrap("cli", std::move(outcome), std::chrono::system_clock::now(), std::chrono::steady_clock::now());
+}
+
+Json describe_backend() {
+    std::string why_not;
+    const auto gpu = graphics(false, why_not);
+    return gpu ? describe(*gpu) : Json{{"backend", "cpu"}, {"library", blend2d_name()}, {"why_not_gpu", why_not}};
+}
+
+std::shared_ptr<GpuDevice> keep_graphics_open(const Session& session) {
+    std::string why_not;
+    return session.renderer == "cpu" ? nullptr : graphics(session.renderer == "gpu", why_not);
 }
 
 const char* engine_version() { return AE_VERSION; }
