@@ -29,6 +29,9 @@ public:
     // The same frame as data for the GPU, whether there is one or not.
     GpuFrame record(std::int64_t frame, int width, int height) const;
 
+    // Equal for two frames only if everything drawn in them is equal, whoever draws. Much faster than drawing.
+    std::string content_hash(std::int64_t frame, int width, int height) const;
+
     const CompiledProject& project() const { return *project_; }
     // Null when the CPU draws.
     const GpuDevice* gpu() const { return gpu_ ? &gpu_->device() : nullptr; }
@@ -43,7 +46,8 @@ private:
     std::shared_ptr<GpuSession> gpu_;
 };
 
-// Hash of the pixels alone, without padding between rows.
+// The pixels alone, without padding between rows, and a hash of them.
+std::vector<std::byte> frame_pixels(const BLImage& image);
 std::string frame_hash(const BLImage& image);
 std::vector<std::byte> encode_png(const BLImage& image);
 

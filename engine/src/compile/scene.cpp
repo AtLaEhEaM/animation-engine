@@ -53,6 +53,8 @@ TextData text_data(const Json& object, const Json& theme) {
     const std::string align = object.value("align", "center");
     out.align = align == "left" ? TextData::Align::left : align == "right" ? TextData::Align::right : TextData::Align::center;
     out.max_width = object.value("max_width", 0.0);
+    if (object.contains("stroke")) out.stroke = parse_color(object["stroke"].get<std::string>());
+    out.stroke_width = object.value("stroke_width", 2.0);
     return out;
 }
 

@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "kind": "asset_manifest",
-  "revision": 1,
+  "revision": 2,
   "assets": [
     {
       "id": "prop.memory_chip",
@@ -57,6 +57,161 @@
         "rows": 1,
         "count": 4,
         "fps": 8
+      }
+    },
+    {
+      "id": "sfx.whoosh",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/whoosh.wav",
+      "sha256": "e9fee09a586793f38c215499d996c96838df896d5cb5e58149fc7c58432f6edb",
+      "bytes": 30764,
+      "status": "approved",
+      "duration_ms": 320,
+      "tags": [
+        "effect"
+      ],
+      "license": "Made for this project by tools/make_audio_assets.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_audio_assets.py"
+      }
+    },
+    {
+      "id": "sfx.pop",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/pop.wav",
+      "sha256": "fd38bf8bac7d1885be734a28ed45031c54a692cd037d27acb90787c7e09924ac",
+      "bytes": 8684,
+      "status": "approved",
+      "duration_ms": 90,
+      "tags": [
+        "effect"
+      ],
+      "license": "Made for this project by tools/make_audio_assets.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_audio_assets.py"
+      }
+    },
+    {
+      "id": "sfx.thud",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/thud.wav",
+      "sha256": "8cb872f86845bd658b8b3ac1623aa9d313d2fbc14ad937567a70dee10f80abde",
+      "bytes": 38444,
+      "status": "approved",
+      "duration_ms": 400,
+      "tags": [
+        "effect"
+      ],
+      "license": "Made for this project by tools/make_audio_assets.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_audio_assets.py"
+      }
+    },
+    {
+      "id": "sfx.click",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/click.wav",
+      "sha256": "29305f668c3785e86a9c73fb3543c972bdd6e504f3ad5862a388a86303c334c5",
+      "bytes": 2924,
+      "status": "approved",
+      "duration_ms": 30,
+      "tags": [
+        "effect"
+      ],
+      "license": "Made for this project by tools/make_audio_assets.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_audio_assets.py"
+      }
+    },
+    {
+      "id": "sfx.ding",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/ding.wav",
+      "sha256": "ede143930a2557b564e6bc7dd3e8df10c935a3d48a8a2752743bee3e6f97fa56",
+      "bytes": 67244,
+      "status": "approved",
+      "duration_ms": 700,
+      "tags": [
+        "effect"
+      ],
+      "license": "Made for this project by tools/make_audio_assets.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_audio_assets.py"
+      }
+    },
+    {
+      "id": "sfx.buzz",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/buzz.wav",
+      "sha256": "4240ca528d37c5cd3a909d7ce8eb24c21e1d9479114afdf2df2b3e77a2f7c95d",
+      "bytes": 43244,
+      "status": "approved",
+      "duration_ms": 450,
+      "tags": [
+        "effect"
+      ],
+      "license": "Made for this project by tools/make_audio_assets.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_audio_assets.py"
+      }
+    },
+    {
+      "id": "sfx.footstep_soft",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/footstep_soft.wav",
+      "sha256": "0fd13a0fb6d8c35d419c3538cb1fc56337ca43b5208f51619b96620730a2d63e",
+      "bytes": 11564,
+      "status": "approved",
+      "duration_ms": 120,
+      "tags": [
+        "effect"
+      ],
+      "license": "Made for this project by tools/make_audio_assets.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_audio_assets.py"
+      }
+    },
+    {
+      "id": "music.groove_120",
+      "version": 1,
+      "type": "audio_music",
+      "category": "audio",
+      "path": "audio/groove_120.ogg",
+      "sha256": "92286e9d0de6f1bce6c4adc76717d16548d66de72417410dea7e252b9eb66825",
+      "bytes": 700463,
+      "status": "approved",
+      "duration_ms": 32000,
+      "tags": [
+        "funk",
+        "upbeat",
+        "120 bpm",
+        "loop"
+      ],
+      "license": "Made for this project by tools/make_audio_assets.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_audio_assets.py"
       }
     }
   ]

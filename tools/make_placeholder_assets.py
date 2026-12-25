@@ -1,4 +1,4 @@
-"""Draws the placeholder sprites and rebuilds assets/manifest.json.
+"""Draws the placeholder sprites and updates their entries in assets/manifest.json.
 
 Usage: python tools/make_placeholder_assets.py        (needs: pip install pillow)
 
@@ -65,8 +65,12 @@ def main():
     add("prop.memory_chip", "props", "props/memory_chip.png", memory_chip(), anchor=[200, 140], pivot=[200, 140])
     add("effect.status_light", "effects", "effects/status_light.png", status_light(), type="sprite_sheet",
         anchor=[64, 64], pivot=[64, 64], frames={"columns": 4, "rows": 1, "count": 4, "fps": 8})
-    manifest = {"schema_version": "1.0", "kind": "asset_manifest", "revision": 1, "assets": entries}
-    (ASSETS / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n")
+    path = ASSETS / "manifest.json"
+    manifest = json.loads(path.read_text("utf-8"))
+    made = {entry["id"] for entry in entries}
+    manifest["assets"] = entries + [entry for entry in manifest["assets"] if entry["id"] not in made]  # Sounds come from make_audio_assets.py.
+    manifest["revision"] += 1
+    path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 # Animation Engine: technical specification
 
-Version 1.5, 25 December 2026 (Phase 0, updated by Phases 1 to 4 and the GPU renderer). This turns the project blueprint into decisions that a coding agent can implement. Where the two differ, section 2 says so and this document wins. "Must" marks a requirement that a test has to cover.
+Version 1.6, 25 December 2026 (Phase 0, updated by Phases 1 to 5 and the GPU renderer). This turns the project blueprint into decisions that a coding agent can implement. Where the two differ, section 2 says so and this document wins. "Must" marks a requirement that a test has to cover.
 
 Files that belong to this specification:
 
@@ -12,6 +12,7 @@ Files that belong to this specification:
 | `templates/characters/*.json` | The rigs of Balthazar and the octopus, with the shapes they are drawn from |
 | `examples/character_demo/` | Fourteen seconds in which both characters act and talk, with silent stand-in audio |
 | `examples/pointer_demo/` | A valid 12-second project using placeholder art and silent stand-in audio |
+| `examples/memory_leak/` | A finished 52-second lesson with voices, music, effects and captions: the exit check of Phase 5 |
 | `examples/visuals_demo/` | Thirty seconds with the lesson components and every camera action and transition, cut to a beat, without sound |
 | `examples/vertical_demo/` | Eleven seconds of vertical video in fast cuts, with every effect made for that style, without sound |
 | `tests/invalid_cases.json` | Edits that break the sample, with the error code each must produce |
@@ -68,10 +69,10 @@ Checked on 24 December 2026. CMake downloads every C++ library itself (FetchCont
 | AsmJit | commit `c5e044a02494a0f01c2399940b7cd50e59880d67` |
 | SDL3 | 3.4.22 |
 | nlohmann-json | 3.12.0 |
-| miniaudio | 0.11.26 (decoding and resampling only) |
+| miniaudio | 0.11.26, with its stb_vorbis (decoding only) |
 | tree-sitter | 0.27.3, with pinned grammars for C++, C, Python, JSON, Bash and SQL |
 | CLI11, xxHash, Catch2 | 2.7.2, 0.8.4, 3.16.1 |
-| FFmpeg | A Windows x64 build with libx264, pinned by SHA-256 in `tools/ffmpeg.lock.json`. It runs as a separate program and is never linked. |
+| FFmpeg | 8.1.1, a Windows x64 build with all four encoders, pinned by SHA-256 in `tools/ffmpeg.lock.json` and fetched by `tools/get_ffmpeg.py`. It runs as a separate program and is never linked. Linux uses the system's. |
 | Python | 3.12, with FastAPI, Pydantic 2, `mcp` 2.x and `jsonschema` |
 | .NET | 10 (long-term support until 14 November 2028) |
 | Fonts | Inter, JetBrains Mono, STIX Two Math, all under the SIL Open Font License, bundled in `assets/fonts` |
@@ -139,6 +140,7 @@ Schema: `project.schema.json`. Main rules beyond the schema:
 - All paths are relative, use forward slashes and stay inside the project folder.
 
 - A shape with neither `fill` nor `stroke` gets the theme's `panel` as fill, or `text` as stroke if it is a line or polyline. `stroke_width` defaults to 4 for those two, otherwise 2.
+- `stroke` on a text draws an edge around the letters, behind them, so half of `stroke_width` shows. Captions use it to stay readable on any picture.
 - Environment artwork is used only when the project pins its asset. Otherwise the placeholder box is drawn.
 - Coordinates, sizes and angles must be between -1000000 and 1000000. Parents may be nested 32 deep, JSON 64 deep, and a JSON file may be 16 MB.
 - A repeated key in a JSON object is an error (`E_JSON_SYNTAX`).
@@ -487,7 +489,7 @@ Each error or warning has `code`, `severity` and `message`, plus whichever apply
 | Time | `E_TIME_REF_CYCLE`, `E_CLIP_OUT_OF_RANGE`, `E_CLIP_OVERLAP`, `E_CHANNEL_CONFLICT`, `E_CHUNK_COVERAGE`, `E_SHOT_COVERAGE`, `E_CAMERA_CROSSES_SHOT`, `E_PRESET_STAGE_MISMATCH`, `E_DURATION_LIMIT` |
 | Media | `E_ASSET_UNKNOWN`, `E_ASSET_MISSING`, `E_ASSET_HASH`, `E_ASSET_FORMAT`, `E_AUDIO_DURATION`, `E_DIALOGUE_OVERLAP`, `E_GLYPH_MISSING` |
 | Running | `E_PATH_FORBIDDEN`, `E_NOT_PERMITTED`, `E_IO`, `E_FFMPEG`, `E_VERIFY`, `E_CANCELLED`, `E_GPU`, `E_INTERNAL` |
-| Warnings | `W_NO_GPU`, `W_TEXT_TOO_SMALL`, `W_OUTSIDE_SAFE_AREA`, `W_UNNATURAL_SPEED`, `W_CHARACTER_COVERS_CONTENT`, `W_AUDIO_CLIPPING`, `W_ASSET_DEPRECATED`, `W_LONG_STILL` |
+| Warnings | `W_NO_GPU`, `W_ENCODER_FALLBACK`, `W_LOUDNESS`, `W_TEXT_TOO_SMALL`, `W_OUTSIDE_SAFE_AREA`, `W_UNNATURAL_SPEED`, `W_CHARACTER_COVERS_CONTENT`, `W_AUDIO_CLIPPING`, `W_ASSET_DEPRECATED`, `W_LONG_STILL` |
 
 `W_CHARACTER_COVERS_CONTENT` and `W_LONG_STILL` arrive with quality assurance in Phase 7.
 
@@ -515,34 +517,40 @@ Schema: `asset_manifest.schema.json`. Production art is PNG, sRGB, 8-bit with al
 
 Voice files are matched to their alignment by a hash of the samples, not of the file, because some storage services add metadata to media files.
 
-**Audio.** The engine mixes offline to 48 kHz stereo in 32-bit float. Dialogue, SFX and music are separate buses. Music drops by `duck_db` while anyone speaks, using fades computed from the dialogue times. The mix is measured to ITU-R BS.1770, one gain brings it to -14 LUFS, and a limiter holds true peak at -1 dBTP. The mix is also saved as WAV.
+**Audio.** The engine mixes offline to 48 kHz stereo in 32-bit float. Files may be WAV or OGG Vorbis at any rate; a windowed sinc filter changes it. Dialogue, SFX and music are separate buses, and each event with a sound in `event_sounds` plays it. Music drops by `duck_db` while anyone speaks, using fades computed from the dialogue times: it is down when the voice starts, and stays down in pauses shorter than `duck_attack_ms` + `duck_release_ms`, so it does not pump. The mix is measured to ITU-R BS.1770, one gain (at most 40 dB) brings it to -14 LUFS, and a limiter that looks 5 ms ahead holds true peak at -1 dBTP. The gain is corrected for what the limiter takes away. More than 9 dB of limiting is `W_AUDIO_CLIPPING`, and a loudness more than 1 LU off is `W_LOUDNESS`. The mix is also saved as `audio/mix.wav`, 24-bit. A mix with nothing to hear stays silent and is reported as such.
 
-**Frames.** Each worker thread prepares whole frames. The GPU draws up to three at a time, or Blend2D draws them in single-thread mode. A bounded queue puts them in order for FFmpeg as raw `bgra`. Working memory is capped at about 8 MB × 3 per worker plus the cache.
+**Frames.** Each worker thread prepares whole frames. The GPU draws up to three at a time, or Blend2D draws them in single-thread mode. A bounded queue puts them in order for FFmpeg as raw `bgr0`. Working memory is capped at about 8 MB × 3 per worker plus the cache.
 
 **Speed goal.** At most 40 ms per frame per core on average. A 60-second video has 1800 frames, so four workers would take about 18 seconds plus encoding.
 
 | Profile | Size | Encoding |
 |---|---|---|
-| `draft` | 640 × 360 | CRF 30, `ultrafast` |
-| `preview` | 960 × 540 | CRF 26, `veryfast` |
-| `final` | 1920 × 1080, 30 fps | H.264 High, CRF 16, `slow`, `yuv420p`, BT.709 tagged, closed GOPs, fixed thread count, AAC 192 kb/s, faststart |
+| `draft` | a third: 640 × 360 | CRF 30, `ultrafast` |
+| `preview` | half: 960 × 540 | CRF 26, `veryfast` |
+| `final` | the canvas: 1920 × 1080, 30 fps | H.264 High, CRF 16, `slow`, `yuv420p`, BT.709 tagged, closed GOPs, fixed thread count, AAC 192 kb/s, faststart |
 
 Lower profiles render the same scene at a smaller scale. They do not change layout or timing.
 
-**Video encoder.** The final video is encoded on the GPU where the computer can. `render.video_encoder` in the config is `auto`, `h264_nvenc` (NVIDIA), `h264_amf` (AMD), `h264_qsv` (Intel) or `libx264` (CPU). Phase 5 must meet these rules:
+**Video encoder.** The final video is encoded on the GPU where the computer can. `render.video_encoder` in the config is `auto`, `h264_nvenc` (NVIDIA), `h264_amf` (AMD), `h264_qsv` (Intel) or `libx264` (CPU). The rules are:
 
 - `auto` takes the first in that order that works. Works means that FFmpeg encodes ten generated 1920 × 1080 frames with the real settings and FFprobe reads them back, because FFmpeg lists encoders the computer has no hardware for. The answer is kept until the FFmpeg build, the graphics card or its driver changes.
-- The file has the properties in the table above whoever encodes it: H.264 High, `yuv420p`, BT.709 tagged, closed GOPs. Hardware encoders take a constant quality instead of CRF and need more bits for the same look. Pick their settings by measuring: at least the PSNR and SSIM of libx264 at CRF 16 on the golden projects.
-- One video uses one encoder. Joining chunks without re-encoding (D13) only works for segments with the same stream settings. If the encoder fails part way, all segments are encoded again with `libx264`.
-- `draft` always uses `libx264`, because starting a hardware encoder takes longer than encoding it. NVIDIA's consumer cards limit how many encodes run at once, so chunks are encoded one at a time.
+- The file has the properties in the table above whoever encodes it: H.264 High, `yuv420p`, BT.709 tagged, closed GOPs. Hardware encoders take a constant quality instead of CRF and need more bits for the same look. Their settings must reach at least the PSNR and SSIM of libx264 at CRF 16, which `tools/measure_encoders.py <project>` measures on a computer. **Not measured yet**: the settings in `export/ffmpeg.cpp` are a first guess, because no computer with a graphics card has run them.
+- One video uses one encoder. Joining chunks without re-encoding (D13) only works for segments with the same stream settings. If the encoder fails part way, all segments are encoded again with `libx264`, with the warning `W_ENCODER_FALLBACK`.
+- `draft` and `preview` always use `libx264`, because starting a hardware encoder takes longer than encoding them. NVIDIA's consumer cards limit how many encodes run at once, so chunks are encoded one at a time.
 - The FFmpeg build in `tools/ffmpeg.lock.json` must include all four encoders.
 - The production report names the encoder, the backend and the graphics card.
 
-**Chunks and cache.** Each chunk is encoded as its own segment under `.animator/cache/`. The cache key is a SHA-256 of the engine build, the backend (for the GPU also the card and its driver version), the video encoder, the profile, the project seed, the resolved clips and objects that can affect the chunk, and the hashes of the assets it uses. `render final` reuses matching segments, joins them without re-encoding, then adds the audio. `regenerate_chunk` drops one segment and repeats that. An interrupted render continues from finished segments.
+**Chunks and cache.** Each chunk is encoded as its own segment under `.animator/cache/segments/`. The cache key is a SHA-256 of the engine's program file, the backend (for the GPU also the card and its driver version), the FFmpeg build, the video encoder, the profile, and **the content of every frame in the chunk**: the drawing itself as data (`Renderer::content_hash`), made without drawing it. This replaces a key made from the clips and objects that can affect the chunk. It cannot miss a dependency, and an edit costs only the chunks it changes the look of. It takes about 0.2 s for a minute of video. A segment is used only if its own hash still matches its note, so a damaged file is made again. Segments unused for 14 days are deleted. `render final` reuses matching segments, joins them without re-encoding, then adds the audio. `render chunk` drops one segment and repeats that. A render that was killed continues from its finished segments when it is started again.
 
-**Verification.** The output is written to a temporary name and renamed only after FFprobe confirms its size, frame rate, exact frame count, both streams, and an audio length within 50 ms. A render that fails this has failed.
+**Results.** `render final` writes `final/video.mp4` with `.srt` and `.vtt`. `render preview` writes `previews/preview_NNN.mp4` with a new number each time, and with `--chunk` only that chunk. The state of each render is in `.animator/renders/<render_id>/status.json`, updated at most four times a second. `render cancel` leaves a file there that the render looks for.
 
-**Subtitles.** SRT and VTT from the alignments, at most two lines of 42 characters.
+**Finding FFmpeg.** `--ffmpeg <path>`, then `tools/ffmpeg/bin` in the engine's folder, then the `PATH`. FFprobe must be beside it.
+
+**Verification.** The output is written to a temporary name and renamed only after FFprobe confirms its size, frame rate, exact frame count, colour tags, both streams, and an audio length within 50 ms. A render that fails this has failed.
+
+**Subtitles.** SRT and VTT from the alignments, at most two lines of 42 characters. A sentence starts a new one. The words come from the line's `text`, which has the punctuation.
+
+**Sounds and voices we ship.** The music and effects in `assets/audio` are computed by `tools/make_audio_assets.py`, without samples or recordings. Voices are Kokoro stock voices (Apache 2.0), made by `tools/make_voices.py`, which reads word and sound times from the model's own plan. Nobody's voice is cloned.
 
 ### 12.1 Drawing on the GPU
 
@@ -662,7 +670,7 @@ schemas/  templates/{scenes,characters,theme.json}  examples/  tests/golden/  to
 
 `jobs/`, `database/`, build output and `.animator/` are not committed. Large media uses Git LFS.
 
-Module rule: `core` depends on nothing, `compile` and `rig` on `core` and each other, `render` on both, and nothing depends on `cli` or `rpc`. SDL appears only in `engine/src/cli/preview_window` and `engine/src/render/gpu_device`.
+Module rule: `core` depends on nothing, `compile` and `rig` on `core` and each other, `render` and `audio` on both, `export` on those, and nothing depends on `cli` or `rpc`. SDL appears only in `engine/src/cli/preview_window` and `engine/src/render/gpu_device`.
 
 | Document | Source |
 |---|---|
@@ -681,6 +689,8 @@ Module rule: `core` depends on nothing, `compile` and `rig` on `core` and each o
 - **Determinism**: each golden project rendered with 1 and N workers, and in random frame order.
 - **GPU**: every golden frame and every kind of `Canvas` call against the CPU, repeatability across threads and order, and edges against a picture drawn 16 times larger. CI has no graphics card, so it uses software drivers: Mesa's for Vulkan on Linux, and the one in Windows for Direct3D 12. Real cards are checked with `gpu-check`.
 - **Fuzz**: the JSON loader and the validator must never crash on malformed input.
+- **Sound**: loudness against the standard's reference tones, peaks between samples, the limiter, ducking and sample rates.
+- **Export**: whole videos through FFmpeg, compared picture by picture. CI has no hardware encoder, so only `libx264` is tested there.
 - **Recovery**: kill a render and a job at each stage, restart, and compare with an uninterrupted run.
 
 ## 17. Phases and exit checks
@@ -705,7 +715,6 @@ Two changes to the blueprint's order: a minimal CLI arrives in Phase 1, because 
 
 | Question | Needed by | Until then |
 |---|---|---|
-| The octopus's name | Phase 7 scripts | The ID is `octopus` permanently. The name will be display text only. |
 | Which image model makes the artwork | Before final art; Phases 1 to 5 use placeholders | `provider: "none"` |
 | Which local language model, and how much GPU memory it has | Phase 7 | Set in `config.json` |
-| Final voices for the two characters | Phase 5 | Two Kokoro stock voices |
+| Final voices for the two characters | Phase 7 | Two Kokoro stock voices: `am_puck` for Balthazar, `bm_george` for Octavius |

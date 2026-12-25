@@ -193,7 +193,8 @@ std::vector<Property> properties(std::string_view type, std::string_view charact
              {"trim_start", number, 0.0, 1.0, {}},
              {"trim_end", number, 0.0, 1.0, {}}});
     if (type == "text")
-        add({{"text", string, {}, {}, {}}, {"color", color, {}, {}, {}}, {"size", number, 4.0, 400.0, {}}, {"reveal", number, 0.0, 1.0, {}}});
+        add({{"text", string, {}, {}, {}}, {"color", color, {}, {}, {}}, {"size", number, 4.0, 400.0, {}}, {"reveal", number, 0.0, 1.0, {}},
+             {"stroke", color, {}, {}, {}}, {"stroke_width", number, 0.0, 200.0, {}}});
     if (type == "character") {
         const Character* found = find_character(character);
         add({{"facing", choice, {}, {}, {"left", "right"}},

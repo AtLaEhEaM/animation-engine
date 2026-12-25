@@ -5,6 +5,7 @@
 #include <set>
 
 #include "core/font_metrics.h"
+#include "render/renderer.h"
 
 namespace ae {
 namespace {
@@ -94,6 +95,9 @@ std::shared_ptr<const Resources> Resources::load(const CompiledProject& project,
             for (const auto& [id, levels] : out->images_)
                 for (const BLImage& level : levels) out->greyed_.emplace(std::pair(effect.id, &level), grey_image(level, effect.keep, effect.tolerance));
         }
+    const auto identify = [&](const BLImage& image) { out->identities_.emplace(&image, frame_hash(image)); };
+    for (const auto& [id, levels] : out->images_) std::for_each(levels.begin(), levels.end(), identify);
+    for (const auto& [key, image] : out->greyed_) identify(image);
 
     // Every text an object shows at any time must be in its font.
     const auto check_glyphs = [&](const std::string& id, const std::string& shown, const JsonDoc& doc, const std::string& at) {

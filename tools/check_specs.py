@@ -171,6 +171,7 @@ def main():
         except Exception as error:
             report(f"schema {name}", False, str(error)[:200])
     documents = [ROOT / "config.example.json", *(ROOT / "templates").rglob("*.json"), *(ROOT / "examples").rglob("*.json")]
+    documents = [path for path in documents if ".animator" not in path.parts]
     for path in documents:
         errors = structural(json.loads(path.read_text("utf-8")))
         report(f"file {path.relative_to(ROOT).as_posix()}", not errors, str(errors[:3]))

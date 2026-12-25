@@ -1,0 +1,4008 @@
+{
+  "schema_version": "1.0",
+  "kind": "timeline",
+  "project_id": "memory_leak",
+  "duration_ms": 52000,
+  "chunks": [
+    {
+      "id": "chunk_01",
+      "start_ms": 0,
+      "end_ms": 7500,
+      "title": "The crash"
+    },
+    {
+      "id": "chunk_02",
+      "start_ms": 7500,
+      "end_ms": 13500,
+      "title": "What new does"
+    },
+    {
+      "id": "chunk_03",
+      "start_ms": 13500,
+      "end_ms": 21500,
+      "title": "The loop"
+    },
+    {
+      "id": "chunk_04",
+      "start_ms": 21500,
+      "end_ms": 29500,
+      "title": "The leak"
+    },
+    {
+      "id": "chunk_05",
+      "start_ms": 29500,
+      "end_ms": 37500,
+      "title": "It adds up"
+    },
+    {
+      "id": "chunk_06",
+      "start_ms": 37500,
+      "end_ms": 45000,
+      "title": "The fix"
+    },
+    {
+      "id": "chunk_07",
+      "start_ms": 45000,
+      "end_ms": 52000,
+      "title": "The rule"
+    }
+  ],
+  "shots": [
+    {
+      "id": "shot_01",
+      "stage": "studio",
+      "preset": "studio_wide",
+      "start_ms": 0
+    },
+    {
+      "id": "shot_02",
+      "stage": "studio",
+      "preset": "character_closeup",
+      "start_ms": 1500,
+      "subject": "balthazar"
+    },
+    {
+      "id": "shot_03",
+      "stage": "studio",
+      "preset": "character_closeup",
+      "start_ms": 3000,
+      "subject": "octopus"
+    },
+    {
+      "id": "shot_04",
+      "stage": "word",
+      "preset": "concept_stage",
+      "start_ms": 4000
+    },
+    {
+      "id": "shot_05",
+      "stage": "studio",
+      "preset": "character_closeup",
+      "start_ms": 5500,
+      "subject": "balthazar"
+    },
+    {
+      "id": "shot_06",
+      "stage": "heap",
+      "preset": "concept_stage",
+      "start_ms": 7500,
+      "transition_in": {
+        "type": "zoom_through",
+        "duration_ms": 300
+      }
+    },
+    {
+      "id": "shot_07",
+      "stage": "heap",
+      "preset": "concept_stage",
+      "start_ms": 9500
+    },
+    {
+      "id": "shot_08",
+      "stage": "heap",
+      "preset": "concept_stage",
+      "start_ms": 10500
+    },
+    {
+      "id": "shot_09",
+      "stage": "studio",
+      "preset": "studio_medium",
+      "start_ms": 12000
+    },
+    {
+      "id": "shot_10",
+      "stage": "studio",
+      "preset": "character_closeup",
+      "start_ms": 13500,
+      "subject": "balthazar"
+    },
+    {
+      "id": "shot_11",
+      "stage": "loop",
+      "preset": "concept_stage",
+      "start_ms": 14250
+    },
+    {
+      "id": "shot_12",
+      "stage": "studio",
+      "preset": "character_closeup",
+      "start_ms": 15500,
+      "subject": "octopus"
+    },
+    {
+      "id": "shot_13",
+      "stage": "heap",
+      "preset": "concept_stage",
+      "start_ms": 17000
+    },
+    {
+      "id": "shot_14",
+      "stage": "heap",
+      "preset": "concept_stage",
+      "start_ms": 19500
+    },
+    {
+      "id": "shot_15",
+      "stage": "studio",
+      "preset": "character_closeup",
+      "start_ms": 21500,
+      "subject": "octopus"
+    },
+    {
+      "id": "shot_16",
+      "stage": "heap",
+      "preset": "concept_stage",
+      "start_ms": 22500
+    },
+    {
+      "id": "shot_17",
+      "stage": "studio",
+      "preset": "studio_medium",
+      "start_ms": 24500
+    },
+    {
+      "id": "shot_18",
+      "stage": "title",
+      "preset": "concept_stage",
+      "start_ms": 26000
+    },
+    {
+      "id": "shot_19",
+      "stage": "studio",
+      "preset": "character_closeup",
+      "start_ms": 27500,
+      "subject": "balthazar"
+    },
+    {
+      "id": "shot_20",
+      "stage": "chart",
+      "preset": "concept_stage",
+      "start_ms": 29500
+    },
+    {
+      "id": "shot_21",
+      "stage": "ram",
+      "preset": "concept_stage",
+      "start_ms": 31500
+    },
+    {
+      "id": "shot_22",
+      "stage": "studio",
+      "preset": "character_closeup",
+      "start_ms": 33000,
+      "subject": "octopus"
+    },
+    {
+      "id": "shot_23",
+      "stage": "crash",
+      "preset": "concept_stage",
+      "start_ms": 34000
+    },
+    {
+      "id": "shot_24",
+      "stage": "studio",
+      "preset": "character_closeup",
+      "start_ms": 35500,
+      "subject": "balthazar"
+    },
+    {
+      "id": "shot_25",
+      "stage": "studio",
+      "preset": "studio_wide",
+      "start_ms": 36500
+    },
+    {
+      "id": "shot_26",
+      "stage": "fix",
+      "preset": "concept_stage",
+      "start_ms": 37500,
+      "transition_in": {
+        "type": "wipe_left",
+        "duration_ms": 250
+      }
+    },
+    {
+      "id": "shot_27",
+      "stage": "studio",
+      "preset": "character_closeup",
+      "start_ms": 39500,
+      "subject": "octopus"
+    },
+    {
+      "id": "shot_28",
+      "stage": "smart",
+      "preset": "concept_stage",
+      "start_ms": 40500,
+      "transition_in": {
+        "type": "wipe_left",
+        "duration_ms": 250
+      }
+    },
+    {
+      "id": "shot_29",
+      "stage": "clean",
+      "preset": "concept_stage",
+      "start_ms": 42500
+    },
+    {
+      "id": "shot_30",
+      "stage": "studio",
+      "preset": "character_closeup",
+      "start_ms": 45000,
+      "subject": "balthazar"
+    },
+    {
+      "id": "shot_31",
+      "stage": "studio",
+      "preset": "studio_medium",
+      "start_ms": 46500
+    },
+    {
+      "id": "shot_32",
+      "stage": "sum",
+      "preset": "concept_stage",
+      "start_ms": 47500
+    },
+    {
+      "id": "shot_33",
+      "stage": "studio",
+      "preset": "studio_wide",
+      "start_ms": 49000
+    }
+  ],
+  "clips": [
+    {
+      "id": "camera_zoom_to_01",
+      "type": "action",
+      "target": "camera",
+      "action": "zoom_to",
+      "start_ms": 0,
+      "duration_ms": 1500,
+      "params": {
+        "zoom": 1.08
+      }
+    },
+    {
+      "id": "camera_zoom_to_02",
+      "type": "action",
+      "target": "camera",
+      "action": "zoom_to",
+      "start_ms": 1500,
+      "duration_ms": 1500,
+      "params": {
+        "zoom": 2.2
+      }
+    },
+    {
+      "id": "camera_zoom_to_03",
+      "type": "action",
+      "target": "camera",
+      "action": "zoom_to",
+      "start_ms": 3000,
+      "duration_ms": 1000,
+      "params": {
+        "zoom": 2.2
+      }
+    },
+    {
+      "id": "camera_zoom_to_04",
+      "type": "action",
+      "target": "camera",
+      "action": "zoom_to",
+      "start_ms": 4000,
+      "duration_ms": 1500,
+      "params": {
+        "zoom": 1.12
+      }
+    },
+    {
+      "id": "camera_zoom_to_05",
+      "type": "action",
+      "target": "camera",
+      "action": "zoom_to",
+      "start_ms": 5500,
+      "duration_ms": 2000,
+      "params": {
+        "zoom": 2.25
+      }
+    },
+    {
+      "id": "camera_zoom_to_06",
+      "type": "action",
+      "target": "camera",
+      "action": "zoom_to",
+      "start_ms": 7500,
+      "duration_ms": 2000,
+      "params": {
+        "zoom": 1.04
+      }
+    },
+    {
+      "id": "camera_focus_01",
+      "type": "action",
+      "target": "camera",
+      "action": "focus",
+      "start_ms": 9500,
+      "duration_ms": 350,
+      "params": {
+        "at": "memory#box_a",
+        "margin": 190
+      }
+    },
+    {
+      "id": "camera_zoom_to_07",
+      "type": "action",
+      "target": "camera",
+      "action": "zoom_to",
+      "start_ms": 10500,
+      "duration_ms": 1500,
+      "params": {
+        "zoom": 1.04
+      }
+    },
+    {
+      "id": "camera_zoom_to_08",
+      "type": "action",
+      "target": "camera",
+      "action": "zoom_to",
+      "start_ms": 12000,
+      "duration_ms": 1500,
+      "params": {
+        "zoom": 1.02
+      }
+    },
+    {
+      "id": "camera_zoom_to_09",
+      "type": "action",
+      "target": "camera",
+      "action": "zoom_to",
+      "start_ms": 13500,
+      "duration_ms": 750,
+      "params": {
+        "zoom": 2.2
+      }
+    },
+    {
+      "id": "camera_zoom_to_10",
+      "type": "action",
+      "target": "camera",
+      "action": "zoom_to",
+      "start_ms": 14250,
+      "duration_ms": 1250,
+      "params": {
+        "zoom": 1.06
+      }
+    },
+    {
+      "id": "camera_zoom_to_11",
+      "type": "action",
+      "target": "camera",
+      "action": "zoom_to",
+      "start_ms": 15500,
+      "duration_ms": 1500,
+      "params": {
+        "zoom": 2.4
+      }
+    },
+    {
+      "id": "camera_zoom_to_12",
+      "type": "action",
+      "target": "camera",
+      "action": "zoom_to",
+      "start_ms": 17000,
+      "duration_ms": 2500,
+      "params": {
+        "zoom": 1.03
+      }
+    },
+    {
+      "id": "camera_focus_02",
+      "type": "action",
+      "target": "camera",
+      "action": "focus",
+      "start_ms": 19500,
+      "duration_ms": 350,
+      "params": {
+        "at": "memory#box_a",
+        "margin": 190
+      }
+    },
+    {
+      "id": "camera_zoom_to_13",
+      "type": "action",
+      "target": "camera",
+      "action": "zoom_to",
+      "start_ms": 21500,
+      "duration_ms": 1000,
+      "params": {
+        "zoom": 2.2
+      }
+    },
+    {
+      "id": "camera_zoom_to_14",
+      "type": "action",
+      "target": "camera",
+      "action": "zoom_to",
+      "start_ms": 22500,
+      "duration_ms": 2000,
+      "params": {
+        "zoom": 1.04
+      }
+    },
+    {
+      "id": "camera_zoom_to_15",
+      "type": "action",
+      "target": "camera",
+      "action": "zoom_to",
+      "start_ms": 24500,
+      "duration_ms": 1500,
+      "params": {
+        "zoom": 1.02
+      }
+    },
+    {
+      "id": "camera_zoom_to_16",
+      "type": "action",
+      "target": "camera",
+      "action": "zoom_to",
+      "start_ms": 26000,
+      "duration_ms": 1500,
+      "params": {
+        "zoom": 1.08
+      }
+    },
+    {
+      "id": "camera_zoom_to_17",
+      "type": "action",
+      "target": "camera",
+      "action": "zoom_to",
+      "start_ms": 27500,
+      "duration_ms": 2000,
+      "params": {
+        "zoom": 2.25
+      }
+    },
+    {
+      "id": "camera_zoom_to_18",
+      "type": "action",
+      "target": "camera",
+      "action": "zoom_to",
+      "start_ms": 29500,
+      "duration_ms": 2000,
+      "params": {
+        "zoom": 1.04
+      }
+    },
+    {
+      "id": "camera_zoom_to_19",
+      "type": "action",
+      "target": "camera",
+      "action": "zoom_to",
+      "start_ms": 31500,
+      "duration_ms": 1500,
+      "params": {
+        "zoom": 1.04
+      }
+    },
+    {
+      "id": "camera_zoom_to_20",
+      "type": "action",
+      "target": "camera",
+      "action": "zoom_to",
+      "start_ms": 33000,
+      "duration_ms": 1000,
+      "params": {
+        "zoom": 2.2
+      }
+    },
+    {
+      "id": "camera_zoom_to_21",
+      "type": "action",
+      "target": "camera",
+      "action": "zoom_to",
+      "start_ms": 34000,
+      "duration_ms": 1500,
+      "params": {
+        "zoom": 1.05
+      }
+    },
+    {
+      "id": "camera_zoom_to_22",
+      "type": "action",
+      "target": "camera",
+      "action": "zoom_to",
+      "start_ms": 35500,
+      "duration_ms": 1000,
+      "params": {
+        "zoom": 2.3
+      }
+    },
+    {
+      "id": "camera_zoom_to_23",
+      "type": "action",
+      "target": "camera",
+      "action": "zoom_to",
+      "start_ms": 36500,
+      "duration_ms": 1000,
+      "params": {
+        "zoom": 1.08
+      }
+    },
+    {
+      "id": "camera_zoom_to_24",
+      "type": "action",
+      "target": "camera",
+      "action": "zoom_to",
+      "start_ms": 37500,
+      "duration_ms": 2000,
+      "params": {
+        "zoom": 1.05
+      }
+    },
+    {
+      "id": "camera_zoom_to_25",
+      "type": "action",
+      "target": "camera",
+      "action": "zoom_to",
+      "start_ms": 39500,
+      "duration_ms": 1000,
+      "params": {
+        "zoom": 2.2
+      }
+    },
+    {
+      "id": "camera_zoom_to_26",
+      "type": "action",
+      "target": "camera",
+      "action": "zoom_to",
+      "start_ms": 40500,
+      "duration_ms": 2000,
+      "params": {
+        "zoom": 1.03
+      }
+    },
+    {
+      "id": "camera_zoom_to_27",
+      "type": "action",
+      "target": "camera",
+      "action": "zoom_to",
+      "start_ms": 42500,
+      "duration_ms": 2500,
+      "params": {
+        "zoom": 1.04
+      }
+    },
+    {
+      "id": "camera_zoom_to_28",
+      "type": "action",
+      "target": "camera",
+      "action": "zoom_to",
+      "start_ms": 45000,
+      "duration_ms": 1500,
+      "params": {
+        "zoom": 2.2
+      }
+    },
+    {
+      "id": "camera_zoom_to_29",
+      "type": "action",
+      "target": "camera",
+      "action": "zoom_to",
+      "start_ms": 46500,
+      "duration_ms": 1000,
+      "params": {
+        "zoom": 1.02
+      }
+    },
+    {
+      "id": "camera_zoom_to_30",
+      "type": "action",
+      "target": "camera",
+      "action": "zoom_to",
+      "start_ms": 47500,
+      "duration_ms": 1500,
+      "params": {
+        "zoom": 1.06
+      }
+    },
+    {
+      "id": "balthazar_talk_01",
+      "type": "action",
+      "target": "balthazar",
+      "action": "talk",
+      "start_ref": {
+        "ref": "hook",
+        "edge": "start"
+      },
+      "duration_ms": 2349,
+      "params": {
+        "line": "hook"
+      }
+    },
+    {
+      "id": "octopus_talk_01",
+      "type": "action",
+      "target": "octopus",
+      "action": "talk",
+      "start_ref": {
+        "ref": "who",
+        "edge": "start"
+      },
+      "duration_ms": 2214,
+      "params": {
+        "line": "who"
+      }
+    },
+    {
+      "id": "balthazar_talk_02",
+      "type": "action",
+      "target": "balthazar",
+      "action": "talk",
+      "start_ref": {
+        "ref": "new1",
+        "edge": "start"
+      },
+      "duration_ms": 1741,
+      "params": {
+        "line": "new1"
+      }
+    },
+    {
+      "id": "octopus_talk_02",
+      "type": "action",
+      "target": "octopus",
+      "action": "talk",
+      "start_ref": {
+        "ref": "box",
+        "edge": "start"
+      },
+      "duration_ms": 2942,
+      "params": {
+        "line": "box"
+      }
+    },
+    {
+      "id": "octopus_talk_03",
+      "type": "action",
+      "target": "octopus",
+      "action": "talk",
+      "start_ref": {
+        "ref": "ptr",
+        "edge": "start"
+      },
+      "duration_ms": 2720,
+      "params": {
+        "line": "ptr"
+      }
+    },
+    {
+      "id": "balthazar_talk_03",
+      "type": "action",
+      "target": "balthazar",
+      "action": "talk",
+      "start_ref": {
+        "ref": "loop1",
+        "edge": "start"
+      },
+      "duration_ms": 1644,
+      "params": {
+        "line": "loop1"
+      }
+    },
+    {
+      "id": "octopus_talk_04",
+      "type": "action",
+      "target": "octopus",
+      "action": "talk",
+      "start_ref": {
+        "ref": "gasp",
+        "edge": "start"
+      },
+      "duration_ms": 1151,
+      "params": {
+        "line": "gasp"
+      }
+    },
+    {
+      "id": "octopus_talk_05",
+      "type": "action",
+      "target": "octopus",
+      "action": "talk",
+      "start_ref": {
+        "ref": "lost",
+        "edge": "start"
+      },
+      "duration_ms": 4425,
+      "params": {
+        "line": "lost"
+      }
+    },
+    {
+      "id": "octopus_talk_06",
+      "type": "action",
+      "target": "octopus",
+      "action": "talk",
+      "start_ref": {
+        "ref": "still",
+        "edge": "start"
+      },
+      "duration_ms": 2681,
+      "params": {
+        "line": "still"
+      }
+    },
+    {
+      "id": "octopus_talk_07",
+      "type": "action",
+      "target": "octopus",
+      "action": "talk",
+      "start_ref": {
+        "ref": "leak",
+        "edge": "start"
+      },
+      "duration_ms": 2877,
+      "params": {
+        "line": "leak"
+      }
+    },
+    {
+      "id": "balthazar_talk_04",
+      "type": "action",
+      "target": "balthazar",
+      "action": "talk",
+      "start_ref": {
+        "ref": "grow",
+        "edge": "start"
+      },
+      "duration_ms": 1944,
+      "params": {
+        "line": "grow"
+      }
+    },
+    {
+      "id": "octopus_talk_08",
+      "type": "action",
+      "target": "octopus",
+      "action": "talk",
+      "start_ref": {
+        "ref": "hours",
+        "edge": "start"
+      },
+      "duration_ms": 2956,
+      "params": {
+        "line": "hours"
+      }
+    },
+    {
+      "id": "octopus_talk_09",
+      "type": "action",
+      "target": "octopus",
+      "action": "talk",
+      "start_ref": {
+        "ref": "full",
+        "edge": "start"
+      },
+      "duration_ms": 2336,
+      "params": {
+        "line": "full"
+      }
+    },
+    {
+      "id": "balthazar_talk_05",
+      "type": "action",
+      "target": "balthazar",
+      "action": "talk",
+      "start_ref": {
+        "ref": "fix1",
+        "edge": "start"
+      },
+      "duration_ms": 1913,
+      "params": {
+        "line": "fix1"
+      }
+    },
+    {
+      "id": "octopus_talk_10",
+      "type": "action",
+      "target": "octopus",
+      "action": "talk",
+      "start_ref": {
+        "ref": "delete",
+        "edge": "start"
+      },
+      "duration_ms": 2784,
+      "params": {
+        "line": "delete"
+      }
+    },
+    {
+      "id": "octopus_talk_11",
+      "type": "action",
+      "target": "octopus",
+      "action": "talk",
+      "start_ref": {
+        "ref": "better",
+        "edge": "start"
+      },
+      "duration_ms": 4179,
+      "params": {
+        "line": "better"
+      }
+    },
+    {
+      "id": "balthazar_talk_06",
+      "type": "action",
+      "target": "balthazar",
+      "action": "talk",
+      "start_ref": {
+        "ref": "lazy",
+        "edge": "start"
+      },
+      "duration_ms": 2398,
+      "params": {
+        "line": "lazy"
+      }
+    },
+    {
+      "id": "octopus_talk_12",
+      "type": "action",
+      "target": "octopus",
+      "action": "talk",
+      "start_ref": {
+        "ref": "end",
+        "edge": "start"
+      },
+      "duration_ms": 2802,
+      "params": {
+        "line": "end"
+      }
+    },
+    {
+      "id": "octopus_explain_01",
+      "type": "action",
+      "target": "octopus",
+      "action": "explain",
+      "start_ref": {
+        "ref": "who",
+        "edge": "start"
+      },
+      "duration_ms": 2214,
+      "params": {
+        "line": "who"
+      }
+    },
+    {
+      "id": "octopus_explain_02",
+      "type": "action",
+      "target": "octopus",
+      "action": "explain",
+      "start_ref": {
+        "ref": "ptr",
+        "edge": "start"
+      },
+      "duration_ms": 2720,
+      "params": {
+        "line": "ptr"
+      }
+    },
+    {
+      "id": "octopus_explain_03",
+      "type": "action",
+      "target": "octopus",
+      "action": "explain",
+      "start_ref": {
+        "ref": "lost",
+        "edge": "start"
+      },
+      "duration_ms": 4425,
+      "params": {
+        "line": "lost"
+      }
+    },
+    {
+      "id": "octopus_explain_04",
+      "type": "action",
+      "target": "octopus",
+      "action": "explain",
+      "start_ref": {
+        "ref": "leak",
+        "edge": "start"
+      },
+      "duration_ms": 2877,
+      "params": {
+        "line": "leak"
+      }
+    },
+    {
+      "id": "octopus_explain_05",
+      "type": "action",
+      "target": "octopus",
+      "action": "explain",
+      "start_ref": {
+        "ref": "delete",
+        "edge": "start"
+      },
+      "duration_ms": 2784,
+      "params": {
+        "line": "delete"
+      }
+    },
+    {
+      "id": "octopus_explain_06",
+      "type": "action",
+      "target": "octopus",
+      "action": "explain",
+      "start_ref": {
+        "ref": "better",
+        "edge": "start"
+      },
+      "duration_ms": 4179,
+      "params": {
+        "line": "better"
+      }
+    },
+    {
+      "id": "screen_print_output_01",
+      "type": "action",
+      "target": "screen",
+      "action": "print_output",
+      "start_ms": 0,
+      "duration_ms": 150,
+      "params": {
+        "lines": [
+          "Out of memory.",
+          "The game was closed."
+        ]
+      }
+    },
+    {
+      "id": "camera_shake_01",
+      "type": "action",
+      "target": "camera",
+      "action": "shake",
+      "start_ms": 33000,
+      "duration_ms": 350,
+      "params": {
+        "amplitude": 8
+      }
+    },
+    {
+      "id": "balthazar_react_01",
+      "type": "action",
+      "target": "balthazar",
+      "action": "react",
+      "start_ms": 250,
+      "duration_ms": 900,
+      "params": {
+        "kind": "annoyed"
+      }
+    },
+    {
+      "id": "balthazar_express_01",
+      "type": "action",
+      "target": "balthazar",
+      "action": "express",
+      "start_ms": 5500,
+      "duration_ms": 200,
+      "params": {
+        "expression": "confused"
+      }
+    },
+    {
+      "id": "balthazar_gesture_01",
+      "type": "action",
+      "target": "balthazar",
+      "action": "gesture",
+      "start_ms": 5600,
+      "duration_ms": 1500,
+      "params": {
+        "arm": "both"
+      }
+    },
+    {
+      "id": "octopus_look_at_01",
+      "type": "action",
+      "target": "octopus",
+      "action": "look_at",
+      "start_ms": 3000,
+      "duration_ms": 900,
+      "params": {
+        "at": "camera"
+      }
+    },
+    {
+      "id": "word_new_scale_01",
+      "type": "tween",
+      "target": "word_new",
+      "property": "scale",
+      "start_ms": 4050,
+      "duration_ms": 260,
+      "from": [
+        0.2,
+        0.2
+      ],
+      "to": [
+        1,
+        1
+      ],
+      "easing": "ease_out"
+    },
+    {
+      "id": "word_new_opacity_01",
+      "type": "set",
+      "target": "word_new",
+      "property": "opacity",
+      "start_ms": 0,
+      "value": 0
+    },
+    {
+      "id": "word_new_opacity_02",
+      "type": "set",
+      "target": "word_new",
+      "property": "opacity",
+      "start_ms": 4050,
+      "value": 1
+    },
+    {
+      "id": "word_new_rotation_01",
+      "type": "tween",
+      "target": "word_new",
+      "property": "rotation",
+      "start_ms": 4050,
+      "duration_ms": 300,
+      "from": -14,
+      "to": -5,
+      "easing": "ease_out"
+    },
+    {
+      "id": "memory_add_variable_01",
+      "type": "action",
+      "target": "memory",
+      "action": "add_variable",
+      "start_ms": 7600,
+      "duration_ms": 300,
+      "params": {
+        "frame": "main",
+        "id": "p",
+        "type": "int*",
+        "label": "p"
+      }
+    },
+    {
+      "id": "memory_allocate_01",
+      "type": "action",
+      "target": "memory",
+      "action": "allocate",
+      "start_ref": {
+        "ref": "box",
+        "edge": "start",
+        "word": 3
+      },
+      "duration_ms": 500,
+      "params": {
+        "id": "box_a",
+        "label": "int",
+        "value": 42,
+        "address": "0x5A10"
+      }
+    },
+    {
+      "id": "memory_connect_pointer_01",
+      "type": "action",
+      "target": "memory",
+      "action": "connect_pointer",
+      "start_ref": {
+        "ref": "ptr",
+        "edge": "start",
+        "word": 2
+      },
+      "duration_ms": 600,
+      "params": {
+        "from": "p",
+        "to": "box_a"
+      }
+    },
+    {
+      "id": "octopus_point_01",
+      "type": "action",
+      "target": "octopus",
+      "action": "point",
+      "start_ms": 12000,
+      "duration_ms": 1300,
+      "params": {
+        "at": "main_monitor"
+      }
+    },
+    {
+      "id": "balthazar_express_02",
+      "type": "action",
+      "target": "balthazar",
+      "action": "express",
+      "start_ms": 12000,
+      "duration_ms": 200,
+      "params": {
+        "expression": "neutral"
+      }
+    },
+    {
+      "id": "balthazar_think_01",
+      "type": "action",
+      "target": "balthazar",
+      "action": "think",
+      "start_ms": 12100,
+      "duration_ms": 1300,
+      "params": {}
+    },
+    {
+      "id": "balthazar_express_03",
+      "type": "action",
+      "target": "balthazar",
+      "action": "express",
+      "start_ms": 13500,
+      "duration_ms": 200,
+      "params": {
+        "expression": "smug"
+      }
+    },
+    {
+      "id": "code_type_lines_01",
+      "type": "action",
+      "target": "code",
+      "action": "type_lines",
+      "start_ms": 14250,
+      "duration_ms": 1000,
+      "params": {
+        "from": 1,
+        "to": 4
+      }
+    },
+    {
+      "id": "octopus_set_mood_01",
+      "type": "action",
+      "target": "octopus",
+      "action": "set_mood",
+      "start_ms": 15300,
+      "duration_ms": 250,
+      "params": {
+        "mood": "red"
+      }
+    },
+    {
+      "id": "octopus_express_01",
+      "type": "action",
+      "target": "octopus",
+      "action": "express",
+      "start_ms": 15500,
+      "duration_ms": 200,
+      "params": {
+        "expression": "shocked"
+      }
+    },
+    {
+      "id": "octopus_react_01",
+      "type": "action",
+      "target": "octopus",
+      "action": "react",
+      "start_ms": 15500,
+      "duration_ms": 900,
+      "params": {
+        "kind": "surprised"
+      }
+    },
+    {
+      "id": "memory_allocate_02",
+      "type": "action",
+      "target": "memory",
+      "action": "allocate",
+      "start_ref": {
+        "ref": "lost",
+        "edge": "start",
+        "word": 7
+      },
+      "duration_ms": 450,
+      "params": {
+        "id": "box_b",
+        "label": "int",
+        "value": 42,
+        "address": "0x5A30"
+      }
+    },
+    {
+      "id": "memory_connect_pointer_02",
+      "type": "action",
+      "target": "memory",
+      "action": "connect_pointer",
+      "start_ref": {
+        "ref": "lost",
+        "edge": "start",
+        "word": 7,
+        "offset_ms": 500
+      },
+      "duration_ms": 450,
+      "params": {
+        "from": "p",
+        "to": "box_b"
+      }
+    },
+    {
+      "id": "memory_mark_leaked_01",
+      "type": "action",
+      "target": "memory",
+      "action": "mark_leaked",
+      "start_ref": {
+        "ref": "lost",
+        "edge": "start",
+        "word": 13
+      },
+      "duration_ms": 400,
+      "params": {
+        "id": "box_a"
+      }
+    },
+    {
+      "id": "octopus_express_02",
+      "type": "action",
+      "target": "octopus",
+      "action": "express",
+      "start_ms": 21500,
+      "duration_ms": 200,
+      "params": {
+        "expression": "annoyed"
+      }
+    },
+    {
+      "id": "memory_allocate_03",
+      "type": "action",
+      "target": "memory",
+      "action": "allocate",
+      "start_ms": 22550,
+      "duration_ms": 200,
+      "params": {
+        "id": "box_c",
+        "label": "int",
+        "value": 42
+      }
+    },
+    {
+      "id": "memory_connect_pointer_03",
+      "type": "action",
+      "target": "memory",
+      "action": "connect_pointer",
+      "start_ms": 22750,
+      "duration_ms": 130,
+      "params": {
+        "from": "p",
+        "to": "box_c"
+      }
+    },
+    {
+      "id": "memory_mark_leaked_02",
+      "type": "action",
+      "target": "memory",
+      "action": "mark_leaked",
+      "start_ms": 22890,
+      "duration_ms": 120,
+      "params": {
+        "id": "box_b"
+      }
+    },
+    {
+      "id": "memory_allocate_04",
+      "type": "action",
+      "target": "memory",
+      "action": "allocate",
+      "start_ms": 23030,
+      "duration_ms": 200,
+      "params": {
+        "id": "box_d",
+        "label": "int",
+        "value": 42
+      }
+    },
+    {
+      "id": "memory_connect_pointer_04",
+      "type": "action",
+      "target": "memory",
+      "action": "connect_pointer",
+      "start_ms": 23230,
+      "duration_ms": 130,
+      "params": {
+        "from": "p",
+        "to": "box_d"
+      }
+    },
+    {
+      "id": "memory_mark_leaked_03",
+      "type": "action",
+      "target": "memory",
+      "action": "mark_leaked",
+      "start_ms": 23370,
+      "duration_ms": 120,
+      "params": {
+        "id": "box_c"
+      }
+    },
+    {
+      "id": "memory_allocate_05",
+      "type": "action",
+      "target": "memory",
+      "action": "allocate",
+      "start_ms": 23510,
+      "duration_ms": 200,
+      "params": {
+        "id": "box_e",
+        "label": "int",
+        "value": 42
+      }
+    },
+    {
+      "id": "memory_connect_pointer_05",
+      "type": "action",
+      "target": "memory",
+      "action": "connect_pointer",
+      "start_ms": 23710,
+      "duration_ms": 130,
+      "params": {
+        "from": "p",
+        "to": "box_e"
+      }
+    },
+    {
+      "id": "memory_mark_leaked_04",
+      "type": "action",
+      "target": "memory",
+      "action": "mark_leaked",
+      "start_ms": 23850,
+      "duration_ms": 120,
+      "params": {
+        "id": "box_d"
+      }
+    },
+    {
+      "id": "memory_allocate_06",
+      "type": "action",
+      "target": "memory",
+      "action": "allocate",
+      "start_ms": 23990,
+      "duration_ms": 200,
+      "params": {
+        "id": "box_f",
+        "label": "int",
+        "value": 42
+      }
+    },
+    {
+      "id": "memory_connect_pointer_06",
+      "type": "action",
+      "target": "memory",
+      "action": "connect_pointer",
+      "start_ms": 24190,
+      "duration_ms": 130,
+      "params": {
+        "from": "p",
+        "to": "box_f"
+      }
+    },
+    {
+      "id": "memory_mark_leaked_05",
+      "type": "action",
+      "target": "memory",
+      "action": "mark_leaked",
+      "start_ms": 24330,
+      "duration_ms": 120,
+      "params": {
+        "id": "box_e"
+      }
+    },
+    {
+      "id": "octopus_set_mood_02",
+      "type": "action",
+      "target": "octopus",
+      "action": "set_mood",
+      "start_ms": 24500,
+      "duration_ms": 300,
+      "params": {
+        "mood": "purple"
+      }
+    },
+    {
+      "id": "octopus_express_03",
+      "type": "action",
+      "target": "octopus",
+      "action": "express",
+      "start_ms": 24500,
+      "duration_ms": 200,
+      "params": {
+        "expression": "smug"
+      }
+    },
+    {
+      "id": "balthazar_express_04",
+      "type": "action",
+      "target": "balthazar",
+      "action": "express",
+      "start_ms": 24500,
+      "duration_ms": 200,
+      "params": {
+        "expression": "worried"
+      }
+    },
+    {
+      "id": "balthazar_look_at_01",
+      "type": "action",
+      "target": "balthazar",
+      "action": "look_at",
+      "start_ms": 24500,
+      "duration_ms": 1300,
+      "params": {
+        "at": "octopus"
+      }
+    },
+    {
+      "id": "leak_a_opacity_01",
+      "type": "set",
+      "target": "leak_a",
+      "property": "opacity",
+      "start_ms": 0,
+      "value": 0
+    },
+    {
+      "id": "leak_a_opacity_02",
+      "type": "set",
+      "target": "leak_a",
+      "property": "opacity",
+      "start_ref": {
+        "ref": "leak",
+        "edge": "start",
+        "word": 5
+      },
+      "value": 1
+    },
+    {
+      "id": "leak_a_scale_01",
+      "type": "tween",
+      "target": "leak_a",
+      "property": "scale",
+      "start_ref": {
+        "ref": "leak",
+        "edge": "start",
+        "word": 5
+      },
+      "duration_ms": 200,
+      "from": [
+        1.6,
+        1.6
+      ],
+      "to": [
+        1,
+        1
+      ],
+      "easing": "ease_out"
+    },
+    {
+      "id": "leak_b_opacity_01",
+      "type": "set",
+      "target": "leak_b",
+      "property": "opacity",
+      "start_ms": 0,
+      "value": 0
+    },
+    {
+      "id": "leak_b_opacity_02",
+      "type": "set",
+      "target": "leak_b",
+      "property": "opacity",
+      "start_ref": {
+        "ref": "leak",
+        "edge": "start",
+        "word": 6
+      },
+      "value": 1
+    },
+    {
+      "id": "leak_b_scale_01",
+      "type": "tween",
+      "target": "leak_b",
+      "property": "scale",
+      "start_ref": {
+        "ref": "leak",
+        "edge": "start",
+        "word": 6
+      },
+      "duration_ms": 200,
+      "from": [
+        1.6,
+        1.6
+      ],
+      "to": [
+        1,
+        1
+      ],
+      "easing": "ease_out"
+    },
+    {
+      "id": "camera_shake_02",
+      "type": "action",
+      "target": "camera",
+      "action": "shake",
+      "start_ref": {
+        "ref": "leak",
+        "edge": "start",
+        "word": 6
+      },
+      "duration_ms": 400,
+      "params": {
+        "amplitude": 16
+      }
+    },
+    {
+      "id": "balthazar_express_05",
+      "type": "action",
+      "target": "balthazar",
+      "action": "express",
+      "start_ms": 27500,
+      "duration_ms": 200,
+      "params": {
+        "expression": "smug"
+      }
+    },
+    {
+      "id": "balthazar_shrug_01",
+      "type": "action",
+      "target": "balthazar",
+      "action": "shrug",
+      "start_ms": 28300,
+      "duration_ms": 900,
+      "params": {}
+    },
+    {
+      "id": "usage_draw_01",
+      "type": "action",
+      "target": "usage",
+      "action": "draw",
+      "start_ms": 29550,
+      "duration_ms": 1700,
+      "params": {}
+    },
+    {
+      "id": "ram_fill_01",
+      "type": "action",
+      "target": "ram",
+      "action": "fill",
+      "start_ms": 31500,
+      "duration_ms": 300,
+      "params": {
+        "from": 0,
+        "to": 7,
+        "value": "42"
+      }
+    },
+    {
+      "id": "ram_fill_02",
+      "type": "action",
+      "target": "ram",
+      "action": "fill",
+      "start_ms": 31830,
+      "duration_ms": 300,
+      "params": {
+        "from": 8,
+        "to": 15,
+        "value": "42"
+      }
+    },
+    {
+      "id": "ram_fill_03",
+      "type": "action",
+      "target": "ram",
+      "action": "fill",
+      "start_ms": 32160,
+      "duration_ms": 300,
+      "params": {
+        "from": 16,
+        "to": 23,
+        "value": "42"
+      }
+    },
+    {
+      "id": "ram_fill_04",
+      "type": "action",
+      "target": "ram",
+      "action": "fill",
+      "start_ms": 32490,
+      "duration_ms": 300,
+      "params": {
+        "from": 24,
+        "to": 31,
+        "value": "42"
+      }
+    },
+    {
+      "id": "octopus_express_04",
+      "type": "action",
+      "target": "octopus",
+      "action": "express",
+      "start_ms": 33000,
+      "duration_ms": 200,
+      "params": {
+        "expression": "focused"
+      }
+    },
+    {
+      "id": "octopus_set_mood_03",
+      "type": "action",
+      "target": "octopus",
+      "action": "set_mood",
+      "start_ms": 33000,
+      "duration_ms": 300,
+      "params": {
+        "mood": "red"
+      }
+    },
+    {
+      "id": "crash_type_command_01",
+      "type": "action",
+      "target": "crash",
+      "action": "type_command",
+      "start_ms": 34050,
+      "duration_ms": 350,
+      "params": {
+        "text": "./game"
+      }
+    },
+    {
+      "id": "crash_print_output_01",
+      "type": "action",
+      "target": "crash",
+      "action": "print_output",
+      "start_ref": {
+        "ref": "full",
+        "edge": "start",
+        "word": 3
+      },
+      "duration_ms": 120,
+      "params": {
+        "lines": [
+          "std::bad_alloc",
+          "Out of memory."
+        ]
+      }
+    },
+    {
+      "id": "camera_shake_03",
+      "type": "action",
+      "target": "camera",
+      "action": "shake",
+      "start_ref": {
+        "ref": "full",
+        "edge": "start",
+        "word": 3,
+        "offset_ms": 30
+      },
+      "duration_ms": 400,
+      "params": {
+        "amplitude": 16
+      }
+    },
+    {
+      "id": "balthazar_express_06",
+      "type": "action",
+      "target": "balthazar",
+      "action": "express",
+      "start_ms": 35500,
+      "duration_ms": 200,
+      "params": {
+        "expression": "panicked"
+      }
+    },
+    {
+      "id": "balthazar_react_02",
+      "type": "action",
+      "target": "balthazar",
+      "action": "react",
+      "start_ms": 36500,
+      "duration_ms": 900,
+      "params": {
+        "kind": "surprised"
+      }
+    },
+    {
+      "id": "octopus_set_mood_04",
+      "type": "action",
+      "target": "octopus",
+      "action": "set_mood",
+      "start_ms": 37400,
+      "duration_ms": 300,
+      "params": {
+        "mood": "purple"
+      }
+    },
+    {
+      "id": "octopus_express_05",
+      "type": "action",
+      "target": "octopus",
+      "action": "express",
+      "start_ms": 37400,
+      "duration_ms": 200,
+      "params": {
+        "expression": "happy"
+      }
+    },
+    {
+      "id": "fix_replace_lines_01",
+      "type": "action",
+      "target": "fix",
+      "action": "replace_lines",
+      "start_ref": {
+        "ref": "delete",
+        "edge": "start",
+        "word": 3
+      },
+      "duration_ms": 450,
+      "params": {
+        "from": 3,
+        "to": 3,
+        "source": "    draw(*p);\n    delete p;"
+      }
+    },
+    {
+      "id": "fix_highlight_lines_01",
+      "type": "action",
+      "target": "fix",
+      "action": "highlight_lines",
+      "start_ref": {
+        "ref": "delete",
+        "edge": "start",
+        "word": 5
+      },
+      "duration_ms": 500,
+      "params": {
+        "from": 4
+      }
+    },
+    {
+      "id": "octopus_set_mood_05",
+      "type": "action",
+      "target": "octopus",
+      "action": "set_mood",
+      "start_ms": 39500,
+      "duration_ms": 300,
+      "params": {
+        "mood": "yellow"
+      }
+    },
+    {
+      "id": "smart_replace_lines_01",
+      "type": "action",
+      "target": "smart",
+      "action": "replace_lines",
+      "start_ref": {
+        "ref": "better",
+        "edge": "start",
+        "word": 3
+      },
+      "duration_ms": 450,
+      "params": {
+        "from": 2,
+        "to": 2,
+        "source": "    auto p = make_unique<int>(42);"
+      }
+    },
+    {
+      "id": "smart_highlight_lines_01",
+      "type": "action",
+      "target": "smart",
+      "action": "highlight_lines",
+      "start_ref": {
+        "ref": "better",
+        "edge": "start",
+        "word": 5
+      },
+      "duration_ms": 500,
+      "params": {
+        "from": 2
+      }
+    },
+    {
+      "id": "clean_free_01",
+      "type": "action",
+      "target": "clean",
+      "action": "free",
+      "start_ref": {
+        "ref": "better",
+        "edge": "start",
+        "word": 8
+      },
+      "duration_ms": 500,
+      "params": {
+        "id": "box"
+      }
+    },
+    {
+      "id": "clean_disconnect_pointer_01",
+      "type": "action",
+      "target": "clean",
+      "action": "disconnect_pointer",
+      "start_ref": {
+        "ref": "better",
+        "edge": "start",
+        "word": 8,
+        "offset_ms": 600
+      },
+      "duration_ms": 300,
+      "params": {
+        "from": "p"
+      }
+    },
+    {
+      "id": "balthazar_express_07",
+      "type": "action",
+      "target": "balthazar",
+      "action": "express",
+      "start_ms": 45000,
+      "duration_ms": 200,
+      "params": {
+        "expression": "excited"
+      }
+    },
+    {
+      "id": "balthazar_gesture_02",
+      "type": "action",
+      "target": "balthazar",
+      "action": "gesture",
+      "start_ms": 45100,
+      "duration_ms": 1300,
+      "params": {
+        "arm": "both"
+      }
+    },
+    {
+      "id": "balthazar_react_03",
+      "type": "action",
+      "target": "balthazar",
+      "action": "react",
+      "start_ms": 46500,
+      "duration_ms": 900,
+      "params": {
+        "kind": "delighted"
+      }
+    },
+    {
+      "id": "octopus_set_mood_06",
+      "type": "action",
+      "target": "octopus",
+      "action": "set_mood",
+      "start_ms": 46500,
+      "duration_ms": 300,
+      "params": {
+        "mood": "green"
+      }
+    },
+    {
+      "id": "octopus_express_06",
+      "type": "action",
+      "target": "octopus",
+      "action": "express",
+      "start_ms": 46500,
+      "duration_ms": 200,
+      "params": {
+        "expression": "satisfied"
+      }
+    },
+    {
+      "id": "sum_new_opacity_01",
+      "type": "set",
+      "target": "sum_new",
+      "property": "opacity",
+      "start_ms": 0,
+      "value": 0
+    },
+    {
+      "id": "sum_new_opacity_02",
+      "type": "set",
+      "target": "sum_new",
+      "property": "opacity",
+      "start_ref": {
+        "ref": "end",
+        "edge": "start",
+        "word": 0
+      },
+      "value": 1
+    },
+    {
+      "id": "sum_new_scale_01",
+      "type": "tween",
+      "target": "sum_new",
+      "property": "scale",
+      "start_ref": {
+        "ref": "end",
+        "edge": "start",
+        "word": 0
+      },
+      "duration_ms": 200,
+      "from": [
+        1.5,
+        1.5
+      ],
+      "to": [
+        1,
+        1
+      ],
+      "easing": "ease_out"
+    },
+    {
+      "id": "sum_del_opacity_01",
+      "type": "set",
+      "target": "sum_del",
+      "property": "opacity",
+      "start_ms": 0,
+      "value": 0
+    },
+    {
+      "id": "sum_del_opacity_02",
+      "type": "set",
+      "target": "sum_del",
+      "property": "opacity",
+      "start_ref": {
+        "ref": "end",
+        "edge": "start",
+        "word": 2
+      },
+      "value": 1
+    },
+    {
+      "id": "sum_del_scale_01",
+      "type": "tween",
+      "target": "sum_del",
+      "property": "scale",
+      "start_ref": {
+        "ref": "end",
+        "edge": "start",
+        "word": 2
+      },
+      "duration_ms": 200,
+      "from": [
+        1.5,
+        1.5
+      ],
+      "to": [
+        1,
+        1
+      ],
+      "easing": "ease_out"
+    },
+    {
+      "id": "balthazar_express_08",
+      "type": "action",
+      "target": "balthazar",
+      "action": "express",
+      "start_ms": 49000,
+      "duration_ms": 200,
+      "params": {
+        "expression": "exhausted"
+      }
+    },
+    {
+      "id": "octopus_wave_01",
+      "type": "action",
+      "target": "octopus",
+      "action": "wave",
+      "start_ms": 49300,
+      "duration_ms": 1800,
+      "params": {}
+    },
+    {
+      "id": "balthazar_walk_to_01",
+      "type": "action",
+      "target": "balthazar",
+      "action": "walk_to",
+      "start_ms": 50000,
+      "duration_ms": 1900,
+      "params": {
+        "mark": "left_offscreen"
+      }
+    },
+    {
+      "id": "caption_text_01",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "hook",
+        "edge": "start",
+        "word": 0
+      },
+      "value": "My computer"
+    },
+    {
+      "id": "caption_color_01",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "hook",
+        "edge": "start",
+        "word": 0
+      },
+      "value": "#FFFFFF"
+    },
+    {
+      "id": "caption_text_02",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "hook",
+        "edge": "start",
+        "word": 2
+      },
+      "value": "just DIED"
+    },
+    {
+      "id": "caption_color_02",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "hook",
+        "edge": "start",
+        "word": 2
+      },
+      "value": "#FFD23F"
+    },
+    {
+      "id": "caption_text_03",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "hook",
+        "edge": "start",
+        "word": 4
+      },
+      "value": "Again"
+    },
+    {
+      "id": "caption_color_03",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "hook",
+        "edge": "start",
+        "word": 4
+      },
+      "value": "#FFFFFF"
+    },
+    {
+      "id": "caption_text_04",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "who",
+        "edge": "start",
+        "word": 0
+      },
+      "value": "You killed it"
+    },
+    {
+      "id": "caption_color_04",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "who",
+        "edge": "start",
+        "word": 0
+      },
+      "value": "#FFFFFF"
+    },
+    {
+      "id": "caption_text_05",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "who",
+        "edge": "start",
+        "word": 3
+      },
+      "value": " "
+    },
+    {
+      "id": "caption_color_05",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "who",
+        "edge": "start",
+        "word": 3
+      },
+      "value": "#FFD23F"
+    },
+    {
+      "id": "caption_text_06",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "new1",
+        "edge": "start",
+        "word": 0
+      },
+      "value": "New?"
+    },
+    {
+      "id": "caption_color_06",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "new1",
+        "edge": "start",
+        "word": 0
+      },
+      "value": "#FFFFFF"
+    },
+    {
+      "id": "caption_text_07",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "new1",
+        "edge": "start",
+        "word": 1
+      },
+      "value": "I only asked"
+    },
+    {
+      "id": "caption_color_07",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "new1",
+        "edge": "start",
+        "word": 1
+      },
+      "value": "#FFFFFF"
+    },
+    {
+      "id": "caption_text_08",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "new1",
+        "edge": "start",
+        "word": 4
+      },
+      "value": "for an INT"
+    },
+    {
+      "id": "caption_color_08",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "new1",
+        "edge": "start",
+        "word": 4
+      },
+      "value": "#FFD23F"
+    },
+    {
+      "id": "caption_text_09",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "box",
+        "edge": "start",
+        "word": 0
+      },
+      "value": "New takes"
+    },
+    {
+      "id": "caption_color_09",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "box",
+        "edge": "start",
+        "word": 0
+      },
+      "value": "#FFFFFF"
+    },
+    {
+      "id": "caption_text_10",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "box",
+        "edge": "start",
+        "word": 2
+      },
+      "value": "a BOX"
+    },
+    {
+      "id": "caption_color_10",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "box",
+        "edge": "start",
+        "word": 2
+      },
+      "value": "#FFD23F"
+    },
+    {
+      "id": "caption_text_11",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "box",
+        "edge": "start",
+        "word": 4
+      },
+      "value": "of memory"
+    },
+    {
+      "id": "caption_color_11",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "box",
+        "edge": "start",
+        "word": 4
+      },
+      "value": "#FFFFFF"
+    },
+    {
+      "id": "caption_text_12",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "box",
+        "edge": "start",
+        "word": 6
+      },
+      "value": "from the HEAP"
+    },
+    {
+      "id": "caption_color_12",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "box",
+        "edge": "start",
+        "word": 6
+      },
+      "value": "#FFD23F"
+    },
+    {
+      "id": "caption_text_13",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "ptr",
+        "edge": "start",
+        "word": 0
+      },
+      "value": "And your pointer"
+    },
+    {
+      "id": "caption_color_13",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "ptr",
+        "edge": "start",
+        "word": 0
+      },
+      "value": "#FFFFFF"
+    },
+    {
+      "id": "caption_text_14",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "ptr",
+        "edge": "start",
+        "word": 3
+      },
+      "value": "is the ONLY MAP"
+    },
+    {
+      "id": "caption_color_14",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "ptr",
+        "edge": "start",
+        "word": 3
+      },
+      "value": "#FFD23F"
+    },
+    {
+      "id": "caption_text_15",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "ptr",
+        "edge": "start",
+        "word": 7
+      },
+      "value": "to it"
+    },
+    {
+      "id": "caption_color_15",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "ptr",
+        "edge": "start",
+        "word": 7
+      },
+      "value": "#FFFFFF"
+    },
+    {
+      "id": "caption_text_16",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "loop1",
+        "edge": "start",
+        "word": 0
+      },
+      "value": "Fine"
+    },
+    {
+      "id": "caption_color_16",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "loop1",
+        "edge": "start",
+        "word": 0
+      },
+      "value": "#FFFFFF"
+    },
+    {
+      "id": "caption_text_17",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "loop1",
+        "edge": "start",
+        "word": 1
+      },
+      "value": "So I put it"
+    },
+    {
+      "id": "caption_color_17",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "loop1",
+        "edge": "start",
+        "word": 1
+      },
+      "value": "#FFFFFF"
+    },
+    {
+      "id": "caption_text_18",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "loop1",
+        "edge": "start",
+        "word": 5
+      },
+      "value": "in a LOOP"
+    },
+    {
+      "id": "caption_color_18",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "loop1",
+        "edge": "start",
+        "word": 5
+      },
+      "value": "#FFD23F"
+    },
+    {
+      "id": "caption_text_19",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "gasp",
+        "edge": "start",
+        "word": 0
+      },
+      "value": "You did WHAT?"
+    },
+    {
+      "id": "caption_color_19",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "gasp",
+        "edge": "start",
+        "word": 0
+      },
+      "value": "#FFD23F"
+    },
+    {
+      "id": "caption_text_20",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "lost",
+        "edge": "start",
+        "word": 0
+      },
+      "value": "Next time round"
+    },
+    {
+      "id": "caption_color_20",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "lost",
+        "edge": "start",
+        "word": 0
+      },
+      "value": "#FFFFFF"
+    },
+    {
+      "id": "caption_text_21",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "lost",
+        "edge": "start",
+        "word": 3
+      },
+      "value": "the pointer"
+    },
+    {
+      "id": "caption_color_21",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "lost",
+        "edge": "start",
+        "word": 3
+      },
+      "value": "#FFFFFF"
+    },
+    {
+      "id": "caption_text_22",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "lost",
+        "edge": "start",
+        "word": 5
+      },
+      "value": "gets a"
+    },
+    {
+      "id": "caption_color_22",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "lost",
+        "edge": "start",
+        "word": 5
+      },
+      "value": "#FFFFFF"
+    },
+    {
+      "id": "caption_text_23",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "lost",
+        "edge": "start",
+        "word": 7
+      },
+      "value": "NEW BOX"
+    },
+    {
+      "id": "caption_color_23",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "lost",
+        "edge": "start",
+        "word": 7
+      },
+      "value": "#FFD23F"
+    },
+    {
+      "id": "caption_text_24",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "lost",
+        "edge": "start",
+        "word": 9
+      },
+      "value": "The old one"
+    },
+    {
+      "id": "caption_color_24",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "lost",
+        "edge": "start",
+        "word": 9
+      },
+      "value": "#FFFFFF"
+    },
+    {
+      "id": "caption_text_25",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "lost",
+        "edge": "start",
+        "word": 12
+      },
+      "value": "is LOST"
+    },
+    {
+      "id": "caption_color_25",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "lost",
+        "edge": "start",
+        "word": 12
+      },
+      "value": "#FFD23F"
+    },
+    {
+      "id": "caption_text_26",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "still",
+        "edge": "start",
+        "word": 0
+      },
+      "value": "Still TAKEN"
+    },
+    {
+      "id": "caption_color_26",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "still",
+        "edge": "start",
+        "word": 0
+      },
+      "value": "#FFD23F"
+    },
+    {
+      "id": "caption_text_27",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "still",
+        "edge": "start",
+        "word": 2
+      },
+      "value": "Nobody can"
+    },
+    {
+      "id": "caption_color_27",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "still",
+        "edge": "start",
+        "word": 2
+      },
+      "value": "#FFFFFF"
+    },
+    {
+      "id": "caption_text_28",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "still",
+        "edge": "start",
+        "word": 4
+      },
+      "value": "REACH IT"
+    },
+    {
+      "id": "caption_color_28",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "still",
+        "edge": "start",
+        "word": 4
+      },
+      "value": "#FFD23F"
+    },
+    {
+      "id": "caption_text_29",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "leak",
+        "edge": "start",
+        "word": 0
+      },
+      "value": "That"
+    },
+    {
+      "id": "caption_color_29",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "leak",
+        "edge": "start",
+        "word": 0
+      },
+      "value": "#FFFFFF"
+    },
+    {
+      "id": "caption_text_30",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "leak",
+        "edge": "start",
+        "word": 1
+      },
+      "value": "dear Balthazar"
+    },
+    {
+      "id": "caption_color_30",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "leak",
+        "edge": "start",
+        "word": 1
+      },
+      "value": "#FFFFFF"
+    },
+    {
+      "id": "caption_text_31",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "leak",
+        "edge": "start",
+        "word": 3
+      },
+      "value": "is a"
+    },
+    {
+      "id": "caption_color_31",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "leak",
+        "edge": "start",
+        "word": 3
+      },
+      "value": "#FFFFFF"
+    },
+    {
+      "id": "caption_text_32",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "leak",
+        "edge": "start",
+        "word": 5
+      },
+      "value": " "
+    },
+    {
+      "id": "caption_color_32",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "leak",
+        "edge": "start",
+        "word": 5
+      },
+      "value": "#FFD23F"
+    },
+    {
+      "id": "caption_text_33",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "grow",
+        "edge": "start",
+        "word": 0
+      },
+      "value": "How bad"
+    },
+    {
+      "id": "caption_color_33",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "grow",
+        "edge": "start",
+        "word": 0
+      },
+      "value": "#FFFFFF"
+    },
+    {
+      "id": "caption_text_34",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "grow",
+        "edge": "start",
+        "word": 2
+      },
+      "value": "can one"
+    },
+    {
+      "id": "caption_color_34",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "grow",
+        "edge": "start",
+        "word": 2
+      },
+      "value": "#FFFFFF"
+    },
+    {
+      "id": "caption_text_35",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "grow",
+        "edge": "start",
+        "word": 4
+      },
+      "value": "LITTLE BOX be?"
+    },
+    {
+      "id": "caption_color_35",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "grow",
+        "edge": "start",
+        "word": 4
+      },
+      "value": "#FFD23F"
+    },
+    {
+      "id": "caption_text_36",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "hours",
+        "edge": "start",
+        "word": 0
+      },
+      "value": "One?"
+    },
+    {
+      "id": "caption_color_36",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "hours",
+        "edge": "start",
+        "word": 0
+      },
+      "value": "#FFFFFF"
+    },
+    {
+      "id": "caption_text_37",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "hours",
+        "edge": "start",
+        "word": 1
+      },
+      "value": "You run it"
+    },
+    {
+      "id": "caption_color_37",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "hours",
+        "edge": "start",
+        "word": 1
+      },
+      "value": "#FFFFFF"
+    },
+    {
+      "id": "caption_text_38",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "hours",
+        "edge": "start",
+        "word": 4
+      },
+      "value": "a MILLION times"
+    },
+    {
+      "id": "caption_color_38",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "hours",
+        "edge": "start",
+        "word": 4
+      },
+      "value": "#FFD23F"
+    },
+    {
+      "id": "caption_text_39",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "hours",
+        "edge": "start",
+        "word": 7
+      },
+      "value": "a minute"
+    },
+    {
+      "id": "caption_color_39",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "hours",
+        "edge": "start",
+        "word": 7
+      },
+      "value": "#FFFFFF"
+    },
+    {
+      "id": "caption_text_40",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "full",
+        "edge": "start",
+        "word": 0
+      },
+      "value": "Hour three"
+    },
+    {
+      "id": "caption_color_40",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "full",
+        "edge": "start",
+        "word": 0
+      },
+      "value": "#FFFFFF"
+    },
+    {
+      "id": "caption_text_41",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "full",
+        "edge": "start",
+        "word": 2
+      },
+      "value": "Memory: FULL"
+    },
+    {
+      "id": "caption_color_41",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "full",
+        "edge": "start",
+        "word": 2
+      },
+      "value": "#FFD23F"
+    },
+    {
+      "id": "caption_text_42",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "fix1",
+        "edge": "start",
+        "word": 0
+      },
+      "value": "Okay, okay!"
+    },
+    {
+      "id": "caption_color_42",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "fix1",
+        "edge": "start",
+        "word": 0
+      },
+      "value": "#FFFFFF"
+    },
+    {
+      "id": "caption_text_43",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "fix1",
+        "edge": "start",
+        "word": 2
+      },
+      "value": "How do I"
+    },
+    {
+      "id": "caption_color_43",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "fix1",
+        "edge": "start",
+        "word": 2
+      },
+      "value": "#FFFFFF"
+    },
+    {
+      "id": "caption_text_44",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "fix1",
+        "edge": "start",
+        "word": 5
+      },
+      "value": "FIX IT?"
+    },
+    {
+      "id": "caption_color_44",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "fix1",
+        "edge": "start",
+        "word": 5
+      },
+      "value": "#FFD23F"
+    },
+    {
+      "id": "caption_text_45",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "delete",
+        "edge": "start",
+        "word": 0
+      },
+      "value": "Every new"
+    },
+    {
+      "id": "caption_color_45",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "delete",
+        "edge": "start",
+        "word": 0
+      },
+      "value": "#FFFFFF"
+    },
+    {
+      "id": "caption_text_46",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "delete",
+        "edge": "start",
+        "word": 2
+      },
+      "value": "needs exactly"
+    },
+    {
+      "id": "caption_color_46",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "delete",
+        "edge": "start",
+        "word": 2
+      },
+      "value": "#FFFFFF"
+    },
+    {
+      "id": "caption_text_47",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "delete",
+        "edge": "start",
+        "word": 4
+      },
+      "value": "ONE DELETE"
+    },
+    {
+      "id": "caption_color_47",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "delete",
+        "edge": "start",
+        "word": 4
+      },
+      "value": "#FFD23F"
+    },
+    {
+      "id": "caption_text_48",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "better",
+        "edge": "start",
+        "word": 0
+      },
+      "value": "Better still"
+    },
+    {
+      "id": "caption_color_48",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "better",
+        "edge": "start",
+        "word": 0
+      },
+      "value": "#FFFFFF"
+    },
+    {
+      "id": "caption_text_49",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "better",
+        "edge": "start",
+        "word": 2
+      },
+      "value": "use a"
+    },
+    {
+      "id": "caption_color_49",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "better",
+        "edge": "start",
+        "word": 2
+      },
+      "value": "#FFFFFF"
+    },
+    {
+      "id": "caption_text_50",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "better",
+        "edge": "start",
+        "word": 4
+      },
+      "value": "UNIQUE POINTER"
+    },
+    {
+      "id": "caption_color_50",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "better",
+        "edge": "start",
+        "word": 4
+      },
+      "value": "#FFD23F"
+    },
+    {
+      "id": "caption_text_51",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "better",
+        "edge": "start",
+        "word": 6
+      },
+      "value": "It cleans up"
+    },
+    {
+      "id": "caption_color_51",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "better",
+        "edge": "start",
+        "word": 6
+      },
+      "value": "#FFFFFF"
+    },
+    {
+      "id": "caption_text_52",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "better",
+        "edge": "start",
+        "word": 9
+      },
+      "value": "BY ITSELF"
+    },
+    {
+      "id": "caption_color_52",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "better",
+        "edge": "start",
+        "word": 9
+      },
+      "value": "#FFD23F"
+    },
+    {
+      "id": "caption_text_53",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "lazy",
+        "edge": "start",
+        "word": 0
+      },
+      "value": "A pointer"
+    },
+    {
+      "id": "caption_color_53",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "lazy",
+        "edge": "start",
+        "word": 0
+      },
+      "value": "#FFFFFF"
+    },
+    {
+      "id": "caption_text_54",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "lazy",
+        "edge": "start",
+        "word": 2
+      },
+      "value": "that does"
+    },
+    {
+      "id": "caption_color_54",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "lazy",
+        "edge": "start",
+        "word": 2
+      },
+      "value": "#FFFFFF"
+    },
+    {
+      "id": "caption_text_55",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "lazy",
+        "edge": "start",
+        "word": 4
+      },
+      "value": "my CHORES?"
+    },
+    {
+      "id": "caption_color_55",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "lazy",
+        "edge": "start",
+        "word": 4
+      },
+      "value": "#FFD23F"
+    },
+    {
+      "id": "caption_text_56",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "lazy",
+        "edge": "start",
+        "word": 6
+      },
+      "value": "SOLD"
+    },
+    {
+      "id": "caption_color_56",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "lazy",
+        "edge": "start",
+        "word": 6
+      },
+      "value": "#FFD23F"
+    },
+    {
+      "id": "caption_text_57",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "end",
+        "edge": "start",
+        "word": 0
+      },
+      "value": " "
+    },
+    {
+      "id": "caption_color_57",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "end",
+        "edge": "start",
+        "word": 0
+      },
+      "value": "#FFD23F"
+    },
+    {
+      "id": "caption_text_58",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "end",
+        "edge": "start",
+        "word": 2
+      },
+      "value": " "
+    },
+    {
+      "id": "caption_color_58",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "end",
+        "edge": "start",
+        "word": 2
+      },
+      "value": "#FFD23F"
+    },
+    {
+      "id": "caption_text_59",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "end",
+        "edge": "start",
+        "word": 4
+      },
+      "value": "Now go"
+    },
+    {
+      "id": "caption_color_59",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "end",
+        "edge": "start",
+        "word": 4
+      },
+      "value": "#FFFFFF"
+    },
+    {
+      "id": "caption_text_60",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "end",
+        "edge": "start",
+        "word": 6
+      },
+      "value": "to BED"
+    },
+    {
+      "id": "caption_color_60",
+      "type": "set",
+      "target": "caption",
+      "property": "color",
+      "start_ref": {
+        "ref": "end",
+        "edge": "start",
+        "word": 6
+      },
+      "value": "#FFD23F"
+    },
+    {
+      "id": "caption_text_61",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "hook",
+        "edge": "end",
+        "offset_ms": 200
+      },
+      "value": " "
+    },
+    {
+      "id": "caption_text_62",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "who",
+        "edge": "end",
+        "offset_ms": 200
+      },
+      "value": " "
+    },
+    {
+      "id": "caption_text_63",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "ptr",
+        "edge": "end",
+        "offset_ms": 200
+      },
+      "value": " "
+    },
+    {
+      "id": "caption_text_64",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "loop1",
+        "edge": "end",
+        "offset_ms": 200
+      },
+      "value": " "
+    },
+    {
+      "id": "caption_text_65",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "gasp",
+        "edge": "end",
+        "offset_ms": 200
+      },
+      "value": " "
+    },
+    {
+      "id": "caption_text_66",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "lost",
+        "edge": "end",
+        "offset_ms": 200
+      },
+      "value": " "
+    },
+    {
+      "id": "caption_text_67",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "hours",
+        "edge": "end",
+        "offset_ms": 200
+      },
+      "value": " "
+    },
+    {
+      "id": "caption_text_68",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "better",
+        "edge": "end",
+        "offset_ms": 200
+      },
+      "value": " "
+    },
+    {
+      "id": "caption_text_69",
+      "type": "set",
+      "target": "caption",
+      "property": "text",
+      "start_ref": {
+        "ref": "end",
+        "edge": "end",
+        "offset_ms": 200
+      },
+      "value": " "
+    }
+  ],
+  "audio": {
+    "dialogue": [
+      {
+        "id": "hook",
+        "speaker": "balthazar",
+        "text": "My computer just died. Again.",
+        "audio": "audio/hook.wav",
+        "alignment": "audio/hook.alignment.json",
+        "start_ms": 300,
+        "duration_ms": 2349
+      },
+      {
+        "id": "who",
+        "speaker": "octopus",
+        "text": "You killed it. With one word.",
+        "audio": "audio/who.wav",
+        "alignment": "audio/who.alignment.json",
+        "start_ms": 3000,
+        "duration_ms": 2214
+      },
+      {
+        "id": "new1",
+        "speaker": "balthazar",
+        "text": "New? I only asked for an int!",
+        "audio": "audio/new1.wav",
+        "alignment": "audio/new1.alignment.json",
+        "start_ms": 5500,
+        "duration_ms": 1741
+      },
+      {
+        "id": "box",
+        "speaker": "octopus",
+        "text": "New takes a box of memory from the heap.",
+        "audio": "audio/box.wav",
+        "alignment": "audio/box.alignment.json",
+        "start_ms": 7500,
+        "duration_ms": 2942
+      },
+      {
+        "id": "ptr",
+        "speaker": "octopus",
+        "text": "And your pointer is the only map to it.",
+        "audio": "audio/ptr.wav",
+        "alignment": "audio/ptr.alignment.json",
+        "start_ms": 10500,
+        "duration_ms": 2720
+      },
+      {
+        "id": "loop1",
+        "speaker": "balthazar",
+        "text": "Fine. So I put it in a loop.",
+        "audio": "audio/loop1.wav",
+        "alignment": "audio/loop1.alignment.json",
+        "start_ms": 13500,
+        "duration_ms": 1644
+      },
+      {
+        "id": "gasp",
+        "speaker": "octopus",
+        "text": "You did what?",
+        "audio": "audio/gasp.wav",
+        "alignment": "audio/gasp.alignment.json",
+        "start_ms": 15500,
+        "duration_ms": 1151
+      },
+      {
+        "id": "lost",
+        "speaker": "octopus",
+        "text": "Next time round, the pointer gets a new box. The old one is lost.",
+        "audio": "audio/lost.wav",
+        "alignment": "audio/lost.alignment.json",
+        "start_ms": 17000,
+        "duration_ms": 4425
+      },
+      {
+        "id": "still",
+        "speaker": "octopus",
+        "text": "Still taken. Nobody can reach it.",
+        "audio": "audio/still.wav",
+        "alignment": "audio/still.alignment.json",
+        "start_ms": 21700,
+        "duration_ms": 2681
+      },
+      {
+        "id": "leak",
+        "speaker": "octopus",
+        "text": "That, dear Balthazar, is a memory leak.",
+        "audio": "audio/leak.wav",
+        "alignment": "audio/leak.alignment.json",
+        "start_ms": 24500,
+        "duration_ms": 2877
+      },
+      {
+        "id": "grow",
+        "speaker": "balthazar",
+        "text": "How bad can one little box be?",
+        "audio": "audio/grow.wav",
+        "alignment": "audio/grow.alignment.json",
+        "start_ms": 27600,
+        "duration_ms": 1944
+      },
+      {
+        "id": "hours",
+        "speaker": "octopus",
+        "text": "One? You run it a million times a minute.",
+        "audio": "audio/hours.wav",
+        "alignment": "audio/hours.alignment.json",
+        "start_ms": 29600,
+        "duration_ms": 2956
+      },
+      {
+        "id": "full",
+        "speaker": "octopus",
+        "text": "Hour three. Memory: full.",
+        "audio": "audio/full.wav",
+        "alignment": "audio/full.alignment.json",
+        "start_ms": 33000,
+        "duration_ms": 2336
+      },
+      {
+        "id": "fix1",
+        "speaker": "balthazar",
+        "text": "Okay, okay! How do I fix it?",
+        "audio": "audio/fix1.wav",
+        "alignment": "audio/fix1.alignment.json",
+        "start_ms": 35500,
+        "duration_ms": 1913
+      },
+      {
+        "id": "delete",
+        "speaker": "octopus",
+        "text": "Every new needs exactly one delete.",
+        "audio": "audio/delete.wav",
+        "alignment": "audio/delete.alignment.json",
+        "start_ms": 37500,
+        "duration_ms": 2784
+      },
+      {
+        "id": "better",
+        "speaker": "octopus",
+        "text": "Better still, use a unique pointer. It cleans up by itself.",
+        "audio": "audio/better.wav",
+        "alignment": "audio/better.alignment.json",
+        "start_ms": 40500,
+        "duration_ms": 4179
+      },
+      {
+        "id": "lazy",
+        "speaker": "balthazar",
+        "text": "A pointer that does my chores? Sold.",
+        "audio": "audio/lazy.wav",
+        "alignment": "audio/lazy.alignment.json",
+        "start_ms": 45000,
+        "duration_ms": 2398
+      },
+      {
+        "id": "end",
+        "speaker": "octopus",
+        "text": "One new, one delete. Now go to bed.",
+        "audio": "audio/end.wav",
+        "alignment": "audio/end.alignment.json",
+        "start_ms": 47600,
+        "duration_ms": 2802
+      }
+    ],
+    "sfx": [
+      {
+        "id": "fx_whoosh_01",
+        "asset": "sfx.whoosh",
+        "start_ms": 3840,
+        "gain_db": -5
+      },
+      {
+        "id": "fx_whoosh_02",
+        "asset": "sfx.whoosh",
+        "start_ms": 7340,
+        "gain_db": -5
+      },
+      {
+        "id": "fx_whoosh_03",
+        "asset": "sfx.whoosh",
+        "start_ms": 25840,
+        "gain_db": -5
+      },
+      {
+        "id": "fx_whoosh_04",
+        "asset": "sfx.whoosh",
+        "start_ms": 37340,
+        "gain_db": -5
+      },
+      {
+        "id": "fx_whoosh_05",
+        "asset": "sfx.whoosh",
+        "start_ms": 40340,
+        "gain_db": -5
+      },
+      {
+        "id": "fx_buzz_01",
+        "asset": "sfx.buzz",
+        "start_ms": 60
+      },
+      {
+        "id": "fx_thud_01",
+        "asset": "sfx.thud",
+        "start_ms": 4080
+      },
+      {
+        "id": "fx_pop_01",
+        "asset": "sfx.pop",
+        "start_ms": 7600,
+        "gain_db": -3
+      },
+      {
+        "id": "fx_pop_02",
+        "asset": "sfx.pop",
+        "start_ref": {
+          "ref": "box",
+          "edge": "start",
+          "word": 3
+        }
+      },
+      {
+        "id": "fx_ding_01",
+        "asset": "sfx.ding",
+        "start_ref": {
+          "ref": "ptr",
+          "edge": "start",
+          "word": 2,
+          "offset_ms": 400
+        }
+      },
+      {
+        "id": "fx_click_01",
+        "asset": "sfx.click",
+        "start_ms": 14300,
+        "gain_db": -4
+      },
+      {
+        "id": "fx_click_02",
+        "asset": "sfx.click",
+        "start_ms": 14450,
+        "gain_db": -4
+      },
+      {
+        "id": "fx_click_03",
+        "asset": "sfx.click",
+        "start_ms": 14600,
+        "gain_db": -4
+      },
+      {
+        "id": "fx_click_04",
+        "asset": "sfx.click",
+        "start_ms": 14750,
+        "gain_db": -4
+      },
+      {
+        "id": "fx_click_05",
+        "asset": "sfx.click",
+        "start_ms": 14900,
+        "gain_db": -4
+      },
+      {
+        "id": "fx_click_06",
+        "asset": "sfx.click",
+        "start_ms": 15050,
+        "gain_db": -4
+      },
+      {
+        "id": "fx_thud_02",
+        "asset": "sfx.thud",
+        "start_ms": 15500,
+        "gain_db": -3
+      },
+      {
+        "id": "fx_pop_03",
+        "asset": "sfx.pop",
+        "start_ref": {
+          "ref": "lost",
+          "edge": "start",
+          "word": 7
+        }
+      },
+      {
+        "id": "fx_buzz_02",
+        "asset": "sfx.buzz",
+        "start_ref": {
+          "ref": "lost",
+          "edge": "start",
+          "word": 13
+        },
+        "gain_db": -3
+      },
+      {
+        "id": "fx_pop_04",
+        "asset": "sfx.pop",
+        "start_ms": 22550,
+        "gain_db": -2,
+        "pan": 0.4
+      },
+      {
+        "id": "fx_pop_05",
+        "asset": "sfx.pop",
+        "start_ms": 23030,
+        "gain_db": -2,
+        "pan": -0.4
+      },
+      {
+        "id": "fx_pop_06",
+        "asset": "sfx.pop",
+        "start_ms": 23510,
+        "gain_db": -2,
+        "pan": 0.4
+      },
+      {
+        "id": "fx_pop_07",
+        "asset": "sfx.pop",
+        "start_ms": 23990,
+        "gain_db": -2,
+        "pan": -0.4
+      },
+      {
+        "id": "fx_thud_03",
+        "asset": "sfx.thud",
+        "start_ref": {
+          "ref": "leak",
+          "edge": "start",
+          "word": 5
+        }
+      },
+      {
+        "id": "fx_thud_04",
+        "asset": "sfx.thud",
+        "start_ref": {
+          "ref": "leak",
+          "edge": "start",
+          "word": 6
+        }
+      },
+      {
+        "id": "fx_pop_08",
+        "asset": "sfx.pop",
+        "start_ms": 31500,
+        "gain_db": -1,
+        "pan": 0.4
+      },
+      {
+        "id": "fx_pop_09",
+        "asset": "sfx.pop",
+        "start_ms": 31830,
+        "gain_db": -1,
+        "pan": -0.4
+      },
+      {
+        "id": "fx_pop_10",
+        "asset": "sfx.pop",
+        "start_ms": 32160,
+        "gain_db": -1,
+        "pan": 0.4
+      },
+      {
+        "id": "fx_pop_11",
+        "asset": "sfx.pop",
+        "start_ms": 32490,
+        "gain_db": -1,
+        "pan": -0.4
+      },
+      {
+        "id": "fx_buzz_03",
+        "asset": "sfx.buzz",
+        "start_ref": {
+          "ref": "full",
+          "edge": "start",
+          "word": 3
+        }
+      },
+      {
+        "id": "fx_ding_02",
+        "asset": "sfx.ding",
+        "start_ref": {
+          "ref": "delete",
+          "edge": "start",
+          "word": 5
+        }
+      },
+      {
+        "id": "fx_ding_03",
+        "asset": "sfx.ding",
+        "start_ref": {
+          "ref": "better",
+          "edge": "start",
+          "word": 5
+        }
+      },
+      {
+        "id": "fx_pop_12",
+        "asset": "sfx.pop",
+        "start_ref": {
+          "ref": "better",
+          "edge": "start",
+          "word": 8
+        }
+      },
+      {
+        "id": "fx_thud_05",
+        "asset": "sfx.thud",
+        "start_ref": {
+          "ref": "end",
+          "edge": "start",
+          "word": 0
+        },
+        "gain_db": -3
+      },
+      {
+        "id": "fx_thud_06",
+        "asset": "sfx.thud",
+        "start_ref": {
+          "ref": "end",
+          "edge": "start",
+          "word": 2
+        },
+        "gain_db": -3
+      }
+    ],
+    "music": [
+      {
+        "id": "groove",
+        "asset": "music.groove_120",
+        "start_ms": 0,
+        "duration_ms": 52000,
+        "loop": true,
+        "gain_db": -2,
+        "fade_out_ms": 1500
+      }
+    ]
+  }
+}

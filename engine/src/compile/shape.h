@@ -78,6 +78,8 @@ struct TextData {
     Align align = Align::center;
     double max_width = 0.0;  // 0 means no wrapping.
     double reveal = 1.0;     // Fraction of the characters shown.
+    std::optional<Color> stroke;  // An edge around the letters, behind them.
+    double stroke_width = 0.0;
     // The position is where lines start, have their middle or end, by `align`, instead of the middle of the block.
     bool at_edge = false;
 };

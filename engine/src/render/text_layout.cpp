@@ -1,6 +1,7 @@
 #include "render/text_layout.h"
 
 #include <algorithm>
+#include <stdexcept>
 
 namespace ae {
 
@@ -17,6 +18,15 @@ namespace {
 // In UTF-8, every byte but the first of a character looks like 10xxxxxx.
 bool starts_character(char c) { return (static_cast<unsigned char>(c) & 0xC0u) != 0x80u; }
 }  // namespace
+
+BLPath letter_outlines(const BLFont& font, std::string_view line) {
+    BLGlyphBuffer glyphs;
+    glyphs.set_utf8_text(line.data(), line.size());
+    BLPath path;
+    if (font.shape(glyphs) != BL_SUCCESS || font.get_glyph_run_outlines(glyphs.glyph_run(), path) != BL_SUCCESS)
+        throw std::runtime_error("A text could not be drawn.");
+    return path;
+}
 
 std::size_t shown_characters(const TextLayout& layout, double reveal) {
     std::size_t count = 0;

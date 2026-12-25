@@ -64,6 +64,8 @@ constexpr Binding kShape[] = {content_binding<ShapeData, &ShapeData::fill>("fill
 constexpr Binding kText[] = {content_binding<TextData, &TextData::text>("text"),
                              content_binding<TextData, &TextData::color>("color"),
                              content_binding<TextData, &TextData::reveal>("reveal"),
+                             content_binding<TextData, &TextData::stroke>("stroke"),
+                             content_binding<TextData, &TextData::stroke_width>("stroke_width"),
                              {"size", false, [](const Transform&, const NodeContent& content) -> std::optional<Value> { return Value(std::get<TextData>(content).size); },
                               [](Transform&, NodeContent& content, const Value& value) {
                                   auto& text = std::get<TextData>(content);

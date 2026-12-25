@@ -21,6 +21,9 @@ std::string_view as_text(std::span<const std::byte> bytes);
 // Writes to a temporary file beside the target and renames it, so a crash never leaves half a file.
 bool write_file_atomic(const fs::path& path, std::span<const std::byte> bytes);
 
+// The running program itself.
+fs::path executable_path();
+
 // True if `path`, after following links, is `root` or inside it.
 bool is_inside(const fs::path& root, const fs::path& path);
 // True if any part of the path is a name Windows reserves for devices, such as NUL or com1.txt.

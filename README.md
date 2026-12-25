@@ -3,12 +3,13 @@
 A deterministic 2D animation engine for videos made by AI agents. A project is a folder of JSON and media;
 the engine turns it into exactly the same frames every time. [SPEC.md](SPEC.md) describes the whole system.
 
-**Status: Phase 4 of 9.** The engine loads and checks projects and draws any moment of them: the studio,
+**Status: Phase 5 of 9.** The engine loads and checks projects and draws any moment of them: the studio,
 shapes, sprites, text, layers and parents, moved by tweens, keyframes, sets and presets, and Balthazar and the
 octopus, who walk, float, talk, gesture and react. They are drawn from shapes in their rigs, in a comic style
 with ink lines and hatching. Code, terminals, diagrams, tables, charts, formulas, arrays and memory are drawn by
 fifteen technical components, and the camera moves within shots and between them. Videos are 1920 x 1080 or
-vertical, 1080 x 1920. There is no sound or video file yet: that is Phase 5.
+vertical, 1080 x 1920. Voices, music and effects are mixed, and
+the result is an MP4 file with subtitles.
 
 ## Build on Windows
 
@@ -34,11 +35,27 @@ engine\bin\animator timeline resolve examples\sprite_movement
 engine\bin\animator scene preview examples\character_demo --at 6000
 engine\bin\animator scene preview examples\visuals_demo --window
 engine\bin\animator scene preview examples\sprite_movement --window
+python tools\get_ffmpeg.py
+engine\bin\animator render preview examples\memory_leak
+engine\bin\animator render final examples\memory_leak
 ```
 
 Output is one JSON document, or readable text with `--human`. A preview is written to `previews/` in the
 project folder. In the window, the arrow keys step through time (with Shift, by a second), R reloads the
 files after an edit, and Esc closes it.
+
+## Videos
+
+Making a video needs FFmpeg. `tools\get_ffmpeg.py` downloads the pinned Windows build once (about 105 MB); on Linux
+use the system's. `render preview` makes a half-size video in `previews/`, and `render final` the finished one in
+`final/`, with subtitles. The timeline's chunks are drawn one after another and kept, so if the program is stopped,
+the same command goes on where it was, and after an edit only the chunks that look different are drawn again.
+`render inspect` shows how far a render is, `render cancel` stops it.
+
+The final video is encoded by the graphics card if it can (`--encoder` forces a choice). Run
+`python tools\measure_encoders.py examples\memory_leak` once on a new computer to compare the card with the CPU.
+
+`tools\make_voices.py` speaks a project's dialogue with Kokoro's stock voices; its first lines say what it needs.
 
 ## Graphics card
 
@@ -56,11 +73,11 @@ and how long a frame takes. Run it once on a new computer or after a driver upda
 
 | Folder | Contents |
 |---|---|
-| `engine/src` | `core`, `compile` and `rig`, `render`, `registry`, `cli`. Each may use only those before it. |
+| `engine/src` | `core`, `compile` and `rig`, `render` and `audio`, `export`, `registry`, `cli`. Each may use only those before it. |
 | `engine/tests`, `tests` | Unit, conformance, fuzz, golden image and command line tests |
 | `schemas`, `templates`, `assets` | File formats, environments, character rigs and theme, fonts and placeholder sprites |
-| `examples` | `studio_frame` (every Phase 1 object type), `sprite_movement` (every Phase 2 clip type), `character_demo` (both characters acting and talking), `visuals_demo` (every technical component for lessons, camera action and transition), `vertical_demo` (a vertical video in fast cuts) and `pointer_demo` (a short lesson with all of it together) |
-| `tools` | `check_specs.py`, `bless_golden.py`, `build_shaders.py` (after a change to `gpu_shaders.hlsl`), `make_placeholder_assets.py` |
+| `examples` | `studio_frame` (every Phase 1 object type), `sprite_movement` (every Phase 2 clip type), `character_demo` (both characters acting and talking), `visuals_demo` (every technical component for lessons, camera action and transition), `vertical_demo` (a vertical video in fast cuts) , `pointer_demo` (a short lesson with all of it together) and `memory_leak` (a finished 52-second video with sound) |
+| `tools` | `check_specs.py`, `bless_golden.py`, `build_shaders.py` (after a change to `gpu_shaders.hlsl`), `make_placeholder_assets.py`, `make_audio_assets.py` (music and effects), `make_voices.py`, `get_ffmpeg.py`, `measure_encoders.py` |
 
 If you change how something looks on purpose, run `python tools/bless_golden.py image <engine_tests>` and look
 at the images it writes to `tests/golden/diff` before committing.

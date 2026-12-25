@@ -27,8 +27,8 @@
     "provider": "kokoro_fastapi",
     "endpoint": "http://127.0.0.1:8880",
     "voices": {
-      "balthazar": "am_michael",
-      "octopus": "bf_emma"
+      "balthazar": "am_puck",
+      "octopus": "bm_george"
     }
   },
   "image_generation": {

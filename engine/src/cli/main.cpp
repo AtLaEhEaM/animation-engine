@@ -16,17 +16,6 @@ namespace {
 
 using namespace ae;
 
-fs::path executable_folder() {
-#ifdef _WIN32
-    std::wstring name(32768, L'\0');
-    name.resize(GetModuleFileNameW(nullptr, name.data(), static_cast<DWORD>(name.size())));
-    return fs::path(name).parent_path();
-#else
-    std::error_code error;
-    return fs::read_symlink("/proc/self/exe", error).parent_path();
-#endif
-}
-
 void print_human(std::ostream& out, const Json& envelope) {
     for (const char* list : {"errors", "warnings"}) {
         if (!envelope.contains(list)) continue;
@@ -89,6 +78,28 @@ int run(int argc, char** argv) {
     preview->add_option("--out", out, "PNG path inside the project folder (default: previews/frame_<ms>.png)");
     preview->add_flag("--window", window, "Open a window instead of writing a file. Arrow keys move in time, R reloads, Esc closes");
 
+    CLI::App* render_group = app.add_subcommand("render", "Make videos")->require_subcommand(1);
+    std::string encoder = "auto", ffmpeg, chunk, render_id, video_profile;
+    int workers = 0;
+    CLI::App* render_preview = render_group->add_subcommand("preview", "Make a small video in previews/");
+    CLI::App* render_final = render_group->add_subcommand("final", "Make the finished video in final/, reusing chunks that have not changed");
+    CLI::App* render_chunk = render_group->add_subcommand("chunk", "Draw one chunk again and put the finished video together");
+    for (CLI::App* command : {render_preview, render_final, render_chunk}) {
+        command->add_option("dir", project, "Project folder")->required();
+        command->add_option("--encoder", encoder, "Video encoder of the final profile: h264_nvenc, h264_amf, h264_qsv, libx264, or auto, which is the first that works (default)");
+        command->add_option("--ffmpeg", ffmpeg, "The FFmpeg program (default: tools/ffmpeg/bin in the engine's folder, then the PATH)");
+        command->add_option("--workers", workers, "Threads that draw frames (default: chosen from the processor)");
+    }
+    render_preview->add_option("--chunk", chunk, "Only this chunk");
+    render_chunk->add_option("chunk", chunk, "Chunk to draw again")->required();
+    for (CLI::App* command : {render_preview, render_chunk}) command->add_option("--profile", video_profile, "draft (a third of the size), preview (half) or final");
+    CLI::App* render_inspect = render_group->add_subcommand("inspect", "Show the state of the latest render, or of a named one");
+    CLI::App* render_cancel = render_group->add_subcommand("cancel", "Stop a running render, keeping its finished chunks");
+    for (CLI::App* command : {render_inspect, render_cancel}) {
+        command->add_option("dir", project, "Project folder")->required();
+        command->add_option("--render", render_id, "ID of the render");
+    }
+
     try {
         app.parse(argc, argv);
     } catch (const CLI::CallForHelp&) {
@@ -101,7 +112,7 @@ int run(int argc, char** argv) {
     Session session;
     if (!home.empty()) {
         session.home = path_from_utf8(home);
-    } else if (const auto found = Library::find_home(executable_folder())) {
+    } else if (const auto found = Library::find_home(executable_path().parent_path())) {
         session.home = *found;
     } else {
         return finish(usage_error("Cannot find the engine's templates folder. Pass --home <folder>."), human);
@@ -110,6 +121,7 @@ int run(int argc, char** argv) {
     if (!workspace.empty()) session.workspace = path_from_utf8(workspace);
     if (renderer != "auto" && renderer != "gpu" && renderer != "cpu") return finish(usage_error("The renderer must be auto, gpu or cpu."), human);
     session.renderer = renderer;
+    session.log = [](const Json& line) { std::cerr << line.dump(-1, ' ', false, Json::error_handler_t::replace) << std::endl; };
     if (app.count("--allow") > 0) {
         session.allowed.clear();
         std::istringstream names(allow);
@@ -125,6 +137,14 @@ int run(int argc, char** argv) {
     if (gpu_check->parsed()) return finish(run_operation(session, "engine.gpu_check", {{"project", project}}), human);
     if (validate->parsed()) return finish(run_operation(session, "project.validate", {{"project", project}}), human);
     if (resolve->parsed()) return finish(run_operation(session, "timeline.resolve", {{"project", project}}), human);
+    if (render_preview->parsed() || render_final->parsed() || render_chunk->parsed()) {
+        Json params = {{"project", project}, {"encoder", encoder}, {"ffmpeg", ffmpeg}, {"workers", workers}};
+        if (!video_profile.empty()) params["profile"] = video_profile;
+        if (!chunk.empty()) params[render_chunk->parsed() ? "redo_chunk" : "only_chunk"] = chunk;
+        return finish(run_operation(session, render_preview->parsed() ? "render.preview" : render_final->parsed() ? "render.final" : "render.regenerate_chunk", params), human);
+    }
+    if (render_inspect->parsed() || render_cancel->parsed())
+        return finish(run_operation(session, render_inspect->parsed() ? "render.inspect" : "render.cancel", {{"project", project}, {"render", render_id}}), human);
     if (window) {
         return finish(run_custom(session, "scene.preview", [&](Outcome& outcome) { show_preview_window(session, project, at_ms, outcome); }), human);
     }

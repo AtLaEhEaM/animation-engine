@@ -37,7 +37,7 @@ with tempfile.TemporaryDirectory() as temporary:
     project = work / "studio"
     shutil.copytree(ROOT / "examples/studio_frame", project, ignore=shutil.ignore_patterns("previews"))
 
-    assert [o["name"] for o in run("info")["data"]["operations"]] == ["engine.info", "project.validate", "timeline.resolve", "scene.preview", "engine.gpu_check"]
+    assert [o["name"] for o in run("info")["data"]["operations"]] == ["engine.info", "project.validate", "timeline.resolve", "scene.preview", "engine.gpu_check", "render.preview", "render.final", "render.regenerate_chunk", "render.inspect", "render.cancel"]
     assert run("project", "validate", project)["data"]["frames"] == 90
 
     shown = run("scene", "preview", project, "--at", 1500)

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include <blend2d/blend2d.h>
@@ -22,6 +23,8 @@ struct TextLayout {
     double height = 0.0;
 };
 
+// The outlines of one line of UTF-8, with its baseline starting at 0, 0.
+BLPath letter_outlines(const BLFont& font, std::string_view line);
 double measure(const BLFont& font, const std::string& text);
 // How many characters of the layout to show for a `reveal` from 0 to 1.
 std::size_t shown_characters(const TextLayout& layout, double reveal);

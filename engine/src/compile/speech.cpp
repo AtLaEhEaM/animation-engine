@@ -152,6 +152,7 @@ Speech read_speech(const Json& alignment) {
     std::int64_t last_beat = -kBeatGap;
     for (const Json& word : alignment["words"]) {
         const std::int64_t start = whole(word["start_ms"]);
+        out.words.push_back({word["text"].get<std::string>(), start, whole(word["end_ms"])});
         if (start - last_beat >= kBeatGap) out.beats.push_back(last_beat = start);
     }
     if (alignment.contains("phonemes") && !alignment["phonemes"].empty()) {

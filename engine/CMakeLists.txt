@@ -1,4 +1,5 @@
-# Module rule: core depends on nothing, compile and rig on core, render on those, registry on render.
+# Module rule: core depends on nothing, compile and rig on core, render and audio on those, export on both,
+# registry on export.
 # Nothing depends on cli, and SDL is used only by cli/preview_window.cpp and render/gpu_device.cpp.
 set(generated "${CMAKE_CURRENT_BINARY_DIR}/generated")
 
@@ -31,7 +32,7 @@ endif()
 
 find_package(Threads REQUIRED)
 
-add_library(ae_core STATIC src/core/diagnostics.cpp src/core/easing.cpp src/core/files.cpp src/core/font_metrics.cpp src/core/hash.cpp src/core/json_doc.cpp src/core/math.cpp src/core/schema.cpp)
+add_library(ae_core STATIC src/core/clock.cpp src/core/diagnostics.cpp src/core/easing.cpp src/core/files.cpp src/core/font_metrics.cpp src/core/hash.cpp src/core/json_doc.cpp src/core/math.cpp src/core/schema.cpp)
 target_include_directories(ae_core SYSTEM PRIVATE "${xxhash_SOURCE_DIR}")
 target_link_libraries(ae_core PUBLIC ae_options nlohmann_json::nlohmann_json)
 
@@ -44,11 +45,24 @@ target_link_libraries(ae_compile PUBLIC ae_core)
 add_library(ae_render STATIC src/render/compare.cpp src/render/cpu_canvas.cpp src/render/gpu_canvas.cpp src/render/gpu_device.cpp src/render/grey.cpp src/render/renderer.cpp src/render/resources.cpp src/render/text_layout.cpp)
 target_link_libraries(ae_render PUBLIC ae_compile blend2d::blend2d Threads::Threads PRIVATE SDL3::SDL3-static)
 
+# Third-party decoders, without our warnings and undefined behaviour checks.
+add_library(ae_decoders STATIC src/audio/decoders.c)
+target_include_directories(ae_decoders SYSTEM PUBLIC "${miniaudio_SOURCE_DIR}")
+if(UNIX)
+  target_link_libraries(ae_decoders PUBLIC m ${CMAKE_DL_LIBS} Threads::Threads)
+endif()
+
+add_library(ae_audio STATIC src/audio/loudness.cpp src/audio/mix.cpp src/audio/sound.cpp)
+target_link_libraries(ae_audio PUBLIC ae_compile PRIVATE ae_decoders)
+
+add_library(ae_export STATIC src/export/ffmpeg.cpp src/export/process.cpp src/export/render_job.cpp src/export/subtitles.cpp)
+target_link_libraries(ae_export PUBLIC ae_audio ae_render)
+
 add_library(ae_registry STATIC src/registry/operations.cpp)
 add_dependencies(ae_registry build_id)
 target_include_directories(ae_registry PRIVATE "${generated}")
 target_compile_definitions(ae_registry PRIVATE AE_VERSION="${PROJECT_VERSION}")
-target_link_libraries(ae_registry PUBLIC ae_render)
+target_link_libraries(ae_registry PUBLIC ae_export)
 
 add_executable(animator src/cli/main.cpp src/cli/preview_window.cpp)
 target_link_libraries(animator PRIVATE ae_registry CLI11::CLI11 SDL3::SDL3-static)
@@ -56,7 +70,7 @@ if(CMAKE_BUILD_TYPE STREQUAL "Release")
   set_target_properties(animator PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/bin")
 endif()
 
-add_executable(engine_tests tests/animation_test.cpp tests/character_test.cpp tests/conformance_test.cpp tests/core_test.cpp tests/fuzz_test.cpp tests/golden_test.cpp tests/gpu_test.cpp tests/scene_test.cpp tests/schema_test.cpp tests/visuals_test.cpp)
+add_executable(engine_tests tests/animation_test.cpp tests/audio_test.cpp tests/character_test.cpp tests/conformance_test.cpp tests/core_test.cpp tests/export_test.cpp tests/fuzz_test.cpp tests/golden_test.cpp tests/gpu_test.cpp tests/scene_test.cpp tests/schema_test.cpp tests/visuals_test.cpp)
 target_compile_definitions(engine_tests PRIVATE AE_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 target_link_libraries(engine_tests PRIVATE ae_registry Catch2::Catch2WithMain)
 
@@ -72,4 +86,5 @@ catch_discover_tests(engine_tests DISCOVERY_MODE PRE_TEST)
 find_package(Python3 COMPONENTS Interpreter)
 if(Python3_FOUND)
   add_test(NAME cli COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_test.py" $<TARGET_FILE:animator>)
+  add_test(NAME render COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tests/render_test.py" $<TARGET_FILE:animator>)
 endif()
