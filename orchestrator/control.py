@@ -5,6 +5,7 @@ import os, re, secrets, shutil, threading, time
 from . import providers
 from .documents import problems, schema
 from .engine import Engine
+from .providers.local_model import SERVER
 from .pipeline.runner import Record, Runner
 from .pipeline.stages import REJECTED, REPAIRS, REVIEWS, STAGES
 from .store import Store
@@ -266,6 +267,7 @@ class Worker:
         self.runner.stopping.set()
         if self.thread:
             self.thread.join()
+        SERVER.stop()
         self.engine.close()
         self.lock.free()
 

@@ -2,7 +2,7 @@
 
 Usage: python units_test.py
 """
-import base64, copy, io, json, os, sys, tempfile, time, wave
+import base64, copy, io, json, os, subprocess, sys, tempfile, time, wave
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
@@ -21,7 +21,7 @@ from orchestrator.assets import Library
 from orchestrator.documents import digest, file_digest, problems, read_json, slug, write_json
 from orchestrator.pipeline import pace
 from orchestrator.pipeline.runner import Record
-from orchestrator.providers import ProviderError, images, llm, research, tts
+from orchestrator.providers import ProviderError, images, llm, local_model, research, tts
 
 ANSWERS = read_json(ROOT / "orchestrator/tests/answers.json")
 
@@ -37,6 +37,7 @@ def refuses(kind, action, part=""):
 
 def settings(folder):
     made = read_json(ROOT / "config.example.json")
+    made["llm"]["model_folder"], made["paths"]["llama_server"] = str(folder / "model"), str(folder / "llama-server.py")
     made["paths"].update(jobs=str(folder / "jobs"), database=str(folder / "data/jobs.db"))
     made["research"], made["tts"]["provider"] = {"provider": "none", "notes": str(folder / "notes")}, "fake"
     return config.Config(made)
@@ -87,6 +88,131 @@ def test_language_model(folder):
         raise httpx.ConnectError("refused")
     model = llm.LocalLlm({"endpoint": "http://127.0.0.1:1/v1", "model": "small", "timeout_s": 5}, transport=httpx.MockTransport(gone))
     assert "Start Ollama" in model.ready()
+
+
+# Behaves like llama-server: loads for a moment, wants the key, and speaks. A model called "broken" ends it.
+LLAMA = r"""
+import http.server, json, os, sys, time
+given, ready = dict(zip(sys.argv[1:], sys.argv[2:])), time.time() + 0.6
+if "broken" in given["--model"]:
+    sys.exit("0.00.01 E srv load: error loading model: unknown model architecture: 'qwen9'")
+class Handler(http.server.BaseHTTPRequestHandler):
+    def answer(self, status, text):
+        self.send_response(status), self.send_header("Content-Length", str(len(text))), self.end_headers(), self.wfile.write(text.encode())
+    def do_GET(self):
+        self.answer(200 if time.time() > ready else 503, json.dumps({"chat_template_caps": {"reasoning_effort_rejected": ["medium"]}}))
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if self.headers["Authorization"] != "Bearer " + os.environ["LLAMA_API_KEY"]:
+            return self.answer(401, "no")
+        said = json.dumps({"name": f"{body['model']} {body['reasoning_effort']} {body['top_p']}"})
+        end = "length" if "cut" in body["messages"][0]["content"] else "stop"
+        self.answer(200, "data: " + json.dumps({"choices": [{"delta": {"content": said}, "finish_reason": end}]}) + "\n\ndata: [DONE]\n\n")
+    def log_message(self, *_):
+        pass
+http.server.ThreadingHTTPServer(("127.0.0.1", int(given["--port"])), Handler).serve_forever()
+"""
+
+
+def test_model_files(folder):
+    made = settings(folder)
+    model = lambda **more: local_model.GgufLlm({**made["llm"], **more}, made)
+    file = lambda name, size=10: (folder / "model" / name).write_bytes(b"GGUF" + bytes(size))
+    assert "does not exist" in model().ready() and model().name == "none" and model().status().state == "missing"
+    assert "No model folder" in model(model_folder=" ").ready()
+    (folder / "model").mkdir()
+    file("mmproj-F16.gguf", 900), (folder / "model/notes.txt").write_text("x")
+    assert "no language model" in model().ready()
+    file("Big-Q4-00001-of-00002.gguf")
+    assert "Big-Q4-00002-of-00002.gguf is missing" in model().ready()
+    file("Big-Q4-00002-of-00002.gguf", 500)
+    assert "llama.cpp" in model().ready() and model().name == "Big-Q4"
+    (folder / "llama-server.py").write_text(LLAMA)
+    assert model().ready() is None and model().status().state == "stopped"
+    file("small.gguf")
+    (folder / "model/half.gguf").write_bytes(bytes(5000))
+    assert [(m.path.name, m.bytes) for m in model().choices()] == [("Big-Q4-00001-of-00002.gguf", 518), ("small.gguf", 14)]
+    assert model(model_file="small.gguf").name == "small" and model(model_file="gone.gguf").name == "Big-Q4"
+    assert model(model_folder=f'"{folder / "model" / "small.gguf"}"').name == "small", "a pasted path of a file, with quotes"
+    real = folder / "Qwen4-35B-A3B" / "UD-Q4_K_M"
+    real.mkdir(parents=True)
+    for part in (1, 2):
+        (real / f"Qwen4-35B-A3B-UD-Q4_K_M-0000{part}-of-00002.gguf").write_bytes(b"GGUF")
+    for given in (real, real / "Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf"):
+        found = model(model_folder=str(given)).model()
+        assert found.name == "Qwen4-35B-A3B-UD-Q4_K_M" and found.path.name.endswith("00001-of-00002.gguf"), given
+    plan = model().plan()
+    assert plan[plan.index("--model") + 1].endswith("00001-of-00002.gguf") and plan[plan.index("--host") + 1] == "127.0.0.1" and plan[plan.index("--reasoning") + 1] == "off"
+
+
+def test_own_model(folder):
+    from starlette.testclient import TestClient
+    (folder / "model").mkdir(), (folder / "llama-server.py").write_text(LLAMA)
+    for name in ("Qwen.gguf", "broken.gguf"):
+        (folder / "model" / name).write_bytes(b"GGUF" + bytes(len(name)))
+    made, shape = settings(folder), obj(name=text(60))
+    made["llm"]["model_file"] = "Qwen.gguf"
+    launch, local_model.launch = local_model.launch, lambda program: [sys.executable, str(program)]
+    running, beats = local_model.SERVER, []
+    try:
+        model = local_model.GgufLlm(made["llm"], made)
+        assert model.generate_json("writer", "Hello.", shape, check=lambda: beats.append(1)) == {"name": "Qwen none 0.8"} and beats
+        first = running.process
+        assert model.status().state == "ready"
+        assert model.generate_json("writer", "Again.", shape) and running.process is first, "the model stays loaded"
+        refuses(ProviderError, lambda: model.generate_json("writer", "cut", shape), "cut off")
+        thinker = local_model.GgufLlm({**made["llm"], "reasoning_effort": "medium"}, made)
+        assert thinker.generate_json("writer", "Hello.", shape) == {"name": "Qwen high 0.95"} and first.poll() is not None
+        broken = local_model.GgufLlm({**made["llm"], "model_file": "broken.gguf"}, made)
+        refuses(ProviderError, lambda: broken.generate_json("writer", "", shape), "does not know this kind of model")
+        assert broken.status().state == "failed" and model.status().state == "stopped"
+
+        desk = control.Desk(made)
+        worker = control.Worker(made, desk.store, llm=llm.FakeLlm(ANSWERS))
+        web = TestClient(server.make_app(desk, worker, folder / "config.json"), base_url="http://127.0.0.1:8090")
+        key = {"Authorization": f"Bearer {server.token(made)}"}
+        shown = web.get("/api/v1/model").json()["data"]
+        assert shown["state"] == "stopped" and shown["name"] == "Qwen" and shown["folder"] == str(folder / "model") and len(shown["choices"]) == 2, shown
+        assert web.post("/api/v1/model/start").status_code == 401
+        assert web.post("/api/v1/model/start", headers=key).json()["data"]["state"] in ("starting", "ready")
+        until = time.monotonic() + 20
+        while (state := web.get("/api/v1/model").json()["data"]["state"]) != "ready":
+            assert state == "starting" and time.monotonic() < until, state
+            time.sleep(0.1)
+        id = desk.submit("Stacks")["id"]
+        desk.store.set_stage(id, "script", status="running", activity="model_generating")
+        assert web.post("/api/v1/model/stop", headers=key).status_code == 409
+        desk.store.set_stage(id, "script", status="pending", activity="none")
+        assert web.post("/api/v1/model/stop", headers=key).json()["data"]["state"] == "stopped"
+        web.patch("/api/v1/config", json={"llm": {"model_folder": str(folder / "nowhere")}}, headers=key)
+        assert web.get("/api/v1/model").json()["data"]["state"] == "missing"
+        assert web.post("/api/v1/model/start", headers=key).status_code == 409
+        web.patch("/api/v1/config", json={"llm": {"provider": "server", "endpoint": "http://127.0.0.1:1/v1"}}, headers=key)
+        shown = web.get("/api/v1/model").json()["data"]
+        assert shown["state"] == "missing" and "Start Ollama" in shown["message"] and web.post("/api/v1/model/start", headers=key).status_code == 409
+        worker.stop(), desk.store.close()
+    finally:
+        local_model.launch = launch
+        running.stop()
+
+
+def test_model_ends_with_us(folder):
+    """If the orchestrator is killed on Windows, the model must not stay in memory."""
+    if os.name != "nt":
+        return
+    code = f"""
+import subprocess, sys, time
+sys.path.insert(0, {str(ROOT)!r})
+from orchestrator.providers import local_model
+child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"])
+close = local_model.die_with_us(child)
+print(child.pid, flush=True)
+time.sleep(120)
+"""
+    with subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True) as parent:
+        child = psutil.Process(int(parent.stdout.readline()))
+        parent.kill()
+    child.wait(20)
 
 
 def test_voices(folder):

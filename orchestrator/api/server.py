@@ -13,6 +13,7 @@ from .. import __version__
 from ..config import Config
 from ..control import Missing, Refused
 from ..documents import HOME, utc_now, write_json
+from . import model
 from .studio import add_routes
 
 OPEN_SECTIONS = ("llm", "tts", "research", "render", "limits", "approvals", "image_generation")  # What PATCH /config may change. Never which programs are started.
@@ -212,6 +213,7 @@ def make_app(desk, worker, config_path=HOME / "config.json"):
         return envelope(request, {**machine(desk.config), "current_job": worker.now, "model": {"name": worker.runner.llm.name, "requests": desk.store.rows("SELECT job, id AS stage, activity FROM stages WHERE activity IN ('waiting_for_model', 'model_generating')")}})
 
     add_routes(app, desk, worker, envelope)
+    model.add_routes(app, desk, worker, envelope)
     return app
 
 
