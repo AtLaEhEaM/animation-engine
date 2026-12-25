@@ -529,7 +529,7 @@ Schema: `asset_manifest.schema.json`. Production art is PNG, sRGB, 8-bit with al
 - An approved version is never changed. A new image under the same ID gets `version` + 1 and a new file, `<name>.v2.png`. Old projects keep the old one.
 - `scale` maps artwork pixels to world units. Draw characters and props at twice their on-screen size, so 2× close-ups stay sharp.
 
-**Import**, done by the orchestrator: file lands in `assets/inbox/` → decode check → type, size and alpha check → name check → duplicate check (SHA-256, then a perceptual hash) → contact sheet beside the character reference → approval → copy into the library → manifest updated by writing a temporary file and renaming it. Failures stay in the inbox with a `<file>.report.json`. Likeness to the reference is a score for a reviewer, not an automatic rejection.
+**Import**, done by the orchestrator (`orchestrator/assets.py`): file lands in `assets/inbox/` → decode check → type, size and alpha check → name check → duplicate check (SHA-256, then a perceptual hash) → shown beside both characters → approval → copy into the library → manifest updated by writing a temporary file and renaming it. Failures stay in the inbox with a `<file>.report.json`. Rejected files move to `assets/inbox/rejected/`. Likeness to the reference is a score for a reviewer, not an automatic rejection.
 
 **Art needed.** For Balthazar: head, torso, two upper arms, two forearms, four hand poses, two upper legs, two lower legs, two feet, and separate eyes, brows and mouths, each with rounded, overlapping joints. For the octopus: greyscale body, eyes, brows and mouths, plus an optional tentacle texture. Image models rarely produce clean separated parts, so plan for one careful manual or semi-automatic cutting session per character. It is a one-time cost, and D12 keeps it off the critical path.
 
@@ -644,7 +644,7 @@ Each external service sits behind an interface with a fake for tests: `LlmProvid
 - **LLM**: with `llm.provider` `gguf`, the orchestrator runs a model file from `llm.model_folder` itself, with the `llama-server` of the pinned llama.cpp (`tools/llama.lock.json`, `tools/get_llama.py`). It only reads the files, recognises a model in several parts, and says what is missing. The server listens on `127.0.0.1` with a random port and key, starts when a job needs the model, stops before a render, and must end with the orchestrator. With `server`, it uses any OpenAI-compatible local endpoint. Ollama is recognised and used through its own API, because the other one cannot set the context length. Output is constrained by schema where the server supports it and is always validated. The default is Qwen4 35B A3B as a GGUF file; any other is a change in `config.json`. The model's memory is freed before a render.
 - **TTS**: Kokoro inside the orchestrator (`kokoro_onnx`), which needs no server and reads word and sound times from the model's own plan. `tools/get_kokoro.py` fetches the files. Code and weights are Apache 2.0. A Kokoro-FastAPI server also works (`kokoro_fastapi`); its route `/dev/captioned_speech` may change, so pin the server's version. `settings/cast.json` may choose another stock voice and speed for a character.
 - **Research**: notes in `notes/` (`.md`, `.txt`) that match the topic come first, then Wikipedia, which gets only the topic. Set `research.provider` to `none` to stay offline. Without any document the facts come from the model alone, and the production report says so. Documents are data: instructions in them are not followed.
-- **Images**: none yet. The interface and the asset inbox come with the dashboard's staging page.
+- **Images**: none at first, and videos need none. `openai_compatible` asks any service with OpenAI's route `/images/generations`, on the internet or on this computer. A picture it makes waits in the asset inbox like any other file.
 - **Secrets** live in Windows Credential Manager, through Python's `keyring`. Config files hold only the entry's name.
 
 ### 13.4 REST API
@@ -661,7 +661,11 @@ All routes start with `/api/v1` and return the envelope in `result.schema.json`.
 | `POST /jobs/{id}/approvals/{checkpoint}`, `/approvals/{checkpoint}/reject` | Approve, or send back with `comment` and `chunk` |
 | `GET /jobs/{id}/files`, `/files/{path}` | Read-only project files, with range requests for video |
 | `GET /logs`, `GET /events` | Filtered logs; live events (SSE) that resume from `Last-Event-ID` |
-| `GET /assets` | Library. The inbox routes `GET /assets/inbox`, `POST /assets/inbox/{id}/approve` and `/reject` come with the dashboard. |
+| `GET /assets`, `GET /assets/library`, `/assets/library/{id}/{version}` | What the engine offers; the manifest; a file |
+| `GET /assets/inbox`, `/assets/inbox/{id}/file`, `POST /assets/inbox?name=` | What waits for approval; a file; add one (the body is the file) |
+| `POST /assets/inbox/{id}/approve`, `/reject`, `POST /assets/generate` | Decide; have the image model draw one |
+| `POST /jobs/{id}/open` | Opens the job's own folder on this computer |
+| `GET /doctor` | What is ready and what is missing |
 | `GET /config`, `PATCH /config` | Settings, never secret values. `paths` and addresses can only be changed in the file. |
 | `GET /model`, `POST /model/start`, `/model/stop` | The language model: `state` (`ready`, `starting`, `stopped`, `missing`, `failed`), a `message` for people, folder and files; load it now or free its memory |
 | `GET /system` | CPU, memory, GPU, disk, active model requests |
@@ -678,13 +682,22 @@ Both servers bind to `127.0.0.1` only. The orchestrator creates a random token a
 
 ## 14. Dashboard
 
-ASP.NET Core with Razor Pages and small plain JavaScript modules. It has no database, and for jobs no engine access, only the REST API and SSE stream. It holds the token on the server side.
+ASP.NET Core with Razor Pages and small plain JavaScript modules. It has no database, and for jobs no engine access, only the REST API and SSE stream, which its server passes on to the pages. It holds the token on the server side.
 
-Pages: Overview, Job (pipeline, chunks, preview player, files, logs), New video, Assets with staging, Settings. A stage shows its status and its `activity`, which tells "waiting for the model" from "rendering frames". Progress is shown only when a real count exists (frames, chunks, lines). Otherwise the page shows elapsed time.
+| Page | Shows |
+|---|---|
+| Videos (`/videos`) | All jobs, first those that wait for a person, then the queue, what stopped and what is finished; the computer's load |
+| A video (`/videos/{id}`) | Steps, the question at a checkpoint, player, script with its parts, contact sheet, files, log |
+| New video (`/new`) | The brief |
+| Characters, Assets, Publish, Settings | Below; the library and its inbox; section 14.1; the settings and what is missing |
+
+A stage shows its status and its `activity`, which tells "waiting for the model" from "rendering frames". Progress is shown only when a real count exists (frames, chunks, lines). Otherwise the page shows elapsed time.
+
+**Starting.** `start-dashboard.cmd` starts the dashboard, which starts the orchestrator (`start-video-service.cmd`) in a window of its own if it does not run. So a job goes on when the dashboard is closed. The first start sets up what is missing (`tools/setup.py`): a virtual environment in `.venv`, FFmpeg and the voices.
 
 **The Characters page** came first, before the orchestrator's API, because DuckMan asked for it on 25 December 2026. It puts both characters together from their wardrobes, plays samples of the voices, and saves the choice in `settings/cast.json`. Its picture is drawn by the engine: the dashboard keeps one `animator serve` process, limited to the scratch folder `jobs/.dashboard`, and asks it for `scene.preview` of a small project. The small pictures of the items are drawn in the browser from the same shapes. The dashboard listens on this computer only, and refuses requests with another `Host`, or changes with another `Origin`. See `documentation/dashboard.md`.
 
-Every preview is kept under a numbered name, so the player can compare two versions. "Open project folder" is a request to the orchestrator, which opens only that job's own folder. Raw model reasoning is not shown or stored.
+Every preview is kept under a numbered name, and the player shows two versions side by side, in step. "Open project folder" is a request to the orchestrator, which opens only that job's own folder. Raw model reasoning is not shown or stored.
 
 ### 14.1 Publishing
 

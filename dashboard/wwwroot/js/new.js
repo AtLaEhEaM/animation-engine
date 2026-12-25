@@ -1,4 +1,4 @@
-import { $, ask, online, trouble } from "./studio.js";
+import { $, ask, followModel, online, trouble } from "./studio.js";
 
 let known = false;
 /** Until the service answers, look again and again: at the first start it takes a while. */
@@ -15,6 +15,7 @@ async function look() {
     setTimeout(look, 4000);
 }
 look();
+followModel($("model"), true);
 
 $("brief").onsubmit = async event => {
     event.preventDefault();

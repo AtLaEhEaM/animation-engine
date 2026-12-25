@@ -90,7 +90,10 @@ export function progress(stage) {
     return [make("span", { className: "quiet" }, words.join(", "), " ", ticking), count ? make("progress", { max: count.total, value: count.done, ariaLabel: STAGES[stage.id] }) : null];
 }
 function tick() {
-    for (const each of document.querySelectorAll(".ticking[data-since]")) each.textContent = `(${duration(Date.now() - Date.parse(each.dataset.since))})`;
+    for (const each of document.querySelectorAll(".ticking[data-since]")) {
+        const text = `(${duration(Date.now() - Date.parse(each.dataset.since))})`;
+        if (each.textContent !== text) each.textContent = text;  // The observer below sees every change, also this one.
+    }
 }
 setInterval(tick, 1000);
 new MutationObserver(tick).observe(document.body, { childList: true, subtree: true });
@@ -153,4 +156,36 @@ export function follow({ job, load, progress, log }) {
     addEventListener("pagehide", () => source.close());
     addEventListener("pageshow", event => { if (event.persisted) listen(); });
     return refresh;
+}
+
+// ---- The language model ----
+
+const MODEL = { ready: ["Ready", "good"], stopped: ["Ready when needed", "good"], starting: ["Loading", "busy"], missing: ["Not set up", "bad"], failed: ["Does not work", "bad"] };
+
+/** Keeps a place showing how the language model is. With `quiet`, only when something is wrong or it is loading. */
+export function followModel(place, quiet, changed) {
+    async function look() {
+        let model = null;
+        try { model = await ask("/model"); } catch { }
+        place.hidden = !model || quiet && ["ready", "stopped"].includes(model.state);
+        if (model) {
+            show(place, model, () => {
+                const [word, colour] = MODEL[model.state] ?? [model.state, ""];
+                const actions = make("div", { className: "row" });
+                const act = what => async () => { await ask(`/model/${what}`, {}); await look(); };
+                if (quiet && model.state === "missing") actions.append(make("a", { className: "button", href: "/settings", textContent: "Open Settings" }));
+                if (model.state === "failed" || !quiet && model.state === "stopped") actions.append(button(quiet || model.state === "failed" ? "Try again" : "Load it now", act("start")));
+                if (!quiet && ["ready", "starting"].includes(model.state)) actions.append(button("Unload", act("stop")));
+                return [make("p", {}, make("strong", { textContent: `Language model: ${model.name || "none"}. ` }), make("span", { className: colour, textContent: `${word}. ` }), model.message), actions];
+            });
+            changed?.(model);
+        }
+        return model;
+    }
+    async function again() {
+        const model = document.hidden ? null : await look();
+        setTimeout(again, model?.state === "starting" ? 1500 : 5000);
+    }
+    again();
+    return look;
 }

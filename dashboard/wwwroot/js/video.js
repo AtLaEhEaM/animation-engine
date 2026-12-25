@@ -188,7 +188,7 @@ function note(event) {
     if (event.number <= last || event.component === "model") return;  // The model's own words stay in the log file.
     last = event.number;
     const list = $("log"), atEnd = list.scrollTop + list.clientHeight > list.scrollHeight - 30;
-    list.append(make("li", { className: { warning: "warning", error: "bad" }[event.severity] ?? "" }, make("time", { className: "quiet", dateTime: event.time, textContent: new Date(event.time).toLocaleTimeString() }), make("span", { textContent: event.message })));
+    list.append(make("li", { className: { warning: "warning", error: "bad" }[event.severity] ?? "" }, make("time", { className: "quiet", dateTime: event.time, textContent: new Date(event.time).toLocaleTimeString() }), make("span", { textContent: event.stage && event.message.startsWith(event.stage) ? STAGES[event.stage] + event.message.slice(event.stage.length) : event.message })));
     while (list.children.length > 500) list.firstChild.remove();
     if (atEnd) list.scrollTop = list.scrollHeight;
 }

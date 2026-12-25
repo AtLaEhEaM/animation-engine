@@ -1,4 +1,4 @@
-import { $, ask, button, file, follow, make, progress, running, show, size, STAGES, state } from "./studio.js";
+import { $, ask, button, file, follow, followModel, make, progress, running, show, size, STAGES, state } from "./studio.js";
 
 const GROUPS = [["Waiting for you", ["awaiting_approval"]], ["In the works", ["running", "queued"]], ["Stopped", ["failed", "paused", "cancelled"]], ["Finished", ["completed"]]];
 
@@ -55,3 +55,4 @@ const refresh = follow({
 });
 machine();
 setInterval(machine, 5000);
+followModel($("model"), true);
