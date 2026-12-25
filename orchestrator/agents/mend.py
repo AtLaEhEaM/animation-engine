@@ -55,10 +55,10 @@ def formula(visual, _):
 def steps(visual, _):
     """Models go on counting after the last step, and bring the points in out of order. More than five are too many to read."""
     visual["props"]["items"] = visual["props"]["items"][:5]
-    visual["beats"] = [beat for beat in visual["beats"] if beat.get("params", {}).get("step", 1) <= len(visual["props"]["items"])] or visual["beats"][:1]
+    visual["beats"] = [beat for beat in visual["beats"] if beat.get("params", {}).get("step", 1) <= len(visual["props"]["items"])] or visual["beats"]
     for action in ("reveal_step", "complete_step"):
         named = [beat["params"] for beat in visual["beats"] if beat["action"] == action]
-        for params, step in zip(named, sorted(min(params["step"], len(visual["props"]["items"])) for params in named)):
+        for params, step in zip(named, sorted(params["step"] for params in named)):
             params["step"] = step
 
 
