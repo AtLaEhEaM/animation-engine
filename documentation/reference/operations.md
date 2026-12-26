@@ -22,7 +22,7 @@ On the command line, through `animator serve` (by name) and, where there is a to
 | [`timeline.resolve`](#timelineresolve) | `animator timeline resolve <dir>` | `resolve_timeline` | read |
 | [`scene.preview`](#scenepreview) | `animator scene preview <dir> [--at <ms>] [--profile <profile>] [--out <out>]` | `preview_frame` | render |
 | [`engine.gpu_check`](#enginegpu_check) | `animator gpu-check <dir>` |  | render |
-| [`audio.mix`](#audiomix) | `animator audio mix <dir>` | `mix_audio` | render |
+| [`audio.mix`](#audiomix) | `animator audio mix <dir> [--without <without>]` | `mix_audio` | render |
 | [`render.preview`](#renderpreview) | `animator render preview <dir> [--chunk <chunk>] [--profile <profile>] [--encoder <encoder>] [--workers <number>]` | `render_preview` | render |
 | [`render.final`](#renderfinal) | `animator render final <dir> [--encoder <encoder>] [--workers <number>]` | `render_final` | render |
 | [`render.regenerate_chunk`](#renderregenerate_chunk) | `animator render chunk <dir> <chunk> [--profile <profile>] [--encoder <encoder>] [--workers <number>]` | `regenerate_chunk` | render |
@@ -286,13 +286,14 @@ Example: `{"project": "my_video"}`
 
 ## `audio.mix`
 
-Mixes the sound of a project into audio/mix.wav and measures its loudness, without drawing anything. Rendering a video does this too.
+Mixes the sound of a project into audio/mix.wav and measures its loudness, without drawing anything. Rendering a video does this too. With "without", it writes audio/mix_without_<what>.wav instead.
 
-`animator audio mix <dir>`
+`animator audio mix <dir> [--without <without>]`
 
 | Name | Value | Default | Meaning |
 | --- | --- | --- | --- |
 | `project` | string | needed | The project folder. |
+| `without` | `"sounds"`, `"music"`, `"sounds_and_music"` |  | What to leave out. Voices always stay. |
 
 Example: `{"project": "my_video"}`
 

@@ -2,7 +2,7 @@
 
 Usage: python units_test.py
 """
-import base64, copy, io, json, os, subprocess, sys, tempfile, time, wave
+import base64, copy, io, json, os, shutil, subprocess, sys, tempfile, time, wave
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -546,6 +546,40 @@ def test_delete(folder):
     refuses(control.Missing, lambda: desk.delete(".."))
     assert [path.name for path in desk.config.jobs.iterdir()] == [kept] and (desk.config.jobs / kept / "final/video.mp4").exists()
     assert not desk.store.events(0, gone) and desk.job(kept)["state"] == "queued" and "deleted" in desk.store.events(0)[-1]["message"]
+
+
+def test_download(folder):
+    desk = control.Desk(settings(folder))
+    ffmpeg, ffprobe = desk.config.tool("ffmpeg"), desk.config.tool("ffprobe")
+    if not (ffmpeg and desk.config.engine.is_file()):
+        return print("skip  the engine or FFmpeg is missing")
+    id = desk.submit("Memory leaks")["id"]
+    job, video = desk.config.jobs / id, desk.config.jobs / id / "final/video.mp4"
+    shutil.copytree(ROOT / "examples/memory_leak", job, ignore=shutil.ignore_patterns("previews", "final", ".animator", "mix.wav"))
+    video.parent.mkdir()
+    (job / "state").mkdir()
+    subprocess.run([ffmpeg, "-v", "error", "-f", "lavfi", "-i", "testsrc=d=52:s=64x36:r=30", "-f", "lavfi", "-i", "anullsrc=r=48000", "-shortest", "-c:v", "mpeg4", str(video)], check=True)
+    refuses(control.Refused, lambda: desk.download(id), "queued")
+    desk.store.set_job(id, state="paused")
+    refuses(control.Refused, lambda: desk.download(id, music=False), "not finished")
+    desk.store.set_job(id, state="completed"), desk.store.set_stage(id, "final_render", status="completed")
+    pictures = lambda path: subprocess.run([ffmpeg, "-v", "error", "-i", str(path), "-map", "0:v", "-c", "copy", "-f", "md5", "-"], check=True, capture_output=True).stdout
+    sound = lambda path: subprocess.run([ffmpeg, "-v", "error", "-i", str(path), "-map", "0:a", "-f", "md5", "-"], check=True, capture_output=True).stdout
+    assert desk.download(id) == "final/video.mp4"
+    made = [desk.download(id, sounds, music) for sounds, music in ((True, False), (False, True), (False, False))]
+    assert made == [f"final/video_without_{what}.mp4" for what in ("music", "sounds", "sounds_and_music")]
+    assert {pictures(job / path) for path in made} == {pictures(video)}, "the pictures stay as they are"
+    assert len({sound(job / path) for path in made}) == 3
+    lengths = [float(subprocess.run([ffprobe, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(job / path)], check=True, capture_output=True).stdout) for path in made]
+    assert all(abs(length - 52) < 0.1 for length in lengths), lengths
+    assert not list((job / "audio").glob("mix*")) and not list((job / "state").iterdir()), "nothing is left behind"
+    first = (job / made[0]).stat().st_mtime_ns
+    assert desk.download(id, music=False) == made[0] and (job / made[0]).stat().st_mtime_ns == first, "made only once"
+    later = time.time() + 5
+    os.utime(video, (later, later))
+    desk.download(id, music=False)
+    assert (job / made[0]).stat().st_mtime_ns != first, "made again for a new video"
+    desk.store.close()
 
 
 def test_web_interface(folder):
