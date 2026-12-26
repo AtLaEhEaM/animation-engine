@@ -75,7 +75,7 @@ Checked on 24 December 2026. CMake downloads every C++ library itself (FetchCont
 | miniaudio | 0.11.26, with its stb_vorbis (decoding only) |
 | tree-sitter | 0.27.3, with pinned grammars for C++, C, Python, JSON, Bash and SQL |
 | CLI11, xxHash, Catch2 | 2.7.2, 0.8.4, 3.16.1 |
-| FFmpeg | 8.1.1, a Windows x64 build with all four encoders, pinned by SHA-256 in `tools/ffmpeg.lock.json` and fetched by `tools/get_ffmpeg.py`. It runs as a separate program and is never linked. Linux uses the system's. |
+| FFmpeg | 8.1.1, a Windows x64 build with all four encoders, pinned by SHA-256 in `tools/ffmpeg.lock.json` and fetched by `tools/get_ffmpeg.py`. It runs as a separate program and is never linked. Linux has a build of its own there, 8.1.3. |
 | llama.cpp | b13700, its Windows builds for CUDA 12.4 and Vulkan, pinned by SHA-256 in `tools/llama.lock.json`. A separate program that runs the language model. |
 | Python | 3.12, with FastAPI, Pydantic 2, `mcp` 2.x and `jsonschema` |
 | .NET | 10 (long-term support until 14 November 2028) |

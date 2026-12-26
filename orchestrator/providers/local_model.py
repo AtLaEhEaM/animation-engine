@@ -53,7 +53,16 @@ def launch(program):
 
 
 def die_with_us(process):
-    """On Windows a program outlives the one that started it. This job object ends it even if the orchestrator is killed."""
+    """A program outlives the one that started it. This ends it even if the orchestrator is killed. Call the answer when it has ended."""
+    if os.name != "nt":
+        # A shell waits for the end of its input, which comes when we end, however that happens.
+        guard = subprocess.Popen(["/bin/sh", "-c", 'read -r _; kill -9 "$1" 2>/dev/null', "guard", str(process.pid)], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+        def let_go():
+            guard.kill()  # First, so that it never ends another program that got the same number.
+            guard.wait()
+            guard.stdin.close()
+        return let_go
     import ctypes
     from ctypes import wintypes
 
@@ -107,8 +116,7 @@ class Server:
                 self.process = None
                 log.write_text(f"error: {error}", "utf-8")
                 return
-            if os.name == "nt":
-                self.close_job = die_with_us(self.process)
+            self.close_job = die_with_us(self.process)
 
     def stop(self):
         with self.lock:

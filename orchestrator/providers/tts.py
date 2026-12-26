@@ -4,7 +4,7 @@ The text is what the captions show. The voices get it as it is said (spoken.py),
 
 Only the stock voices of Kokoro and Qwen3-TTS are used (both Apache 2.0). Nobody's voice is cloned.
 """
-import base64, hashlib, io, json, math, os, queue, re, subprocess, tempfile, threading, wave
+import base64, hashlib, io, json, math, queue, re, subprocess, tempfile, threading, wave
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -306,9 +306,8 @@ class QwenTts(TtsProvider):
             raise ProviderError(missing, permanent=True)
         self.process = subprocess.Popen([str(self.python), str(Path(__file__).with_name("qwen_worker.py")), str(self.model)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding="utf-8",
                                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        if os.name == "nt":
-            from .local_model import die_with_us
-            self.close_job = die_with_us(self.process)
+        from .local_model import die_with_us
+        self.close_job = die_with_us(self.process)
         self.answers = queue.Queue()
 
         def listen(process, answers):
@@ -328,6 +327,7 @@ class QwenTts(TtsProvider):
         if process:
             process.kill()
             process.wait()
+            self.close_job()
 
     def synthesize(self, text, voice, speed=1.0, direction="", take=0):
         import numpy as np
