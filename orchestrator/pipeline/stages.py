@@ -12,7 +12,7 @@ from ..engine import EngineError
 from ..feedback import fault, of_engine
 from ..providers import ProviderError
 from ..providers.tts import save_line
-from . import pace, qa
+from . import pace, qa, scene_planning
 from .build import PictureError, build
 
 REVIEWS = 3   # Rounds of writing and reviewing.
@@ -161,7 +161,8 @@ def script_review(ctx):
 
 def segmentation(ctx):
     sheet, said = read_json(ctx.job / "brief/fact_sheet.json"), read_json(ctx.job / "script/script.json")
-    story = require(illustrator.concepts(ctx.ask, sheet, said, ctx.engine.capabilities("components")), "story_chunks")
+    idea = read_or_none(ctx.job / "script/plan.json")
+    story = require(illustrator.concepts(ctx.ask, sheet, said, ctx.engine.capabilities("components"), idea), "story_chunks")
     if [line for chunk in story["chunks"] for line in chunk["line_ids"]] != [line["id"] for line in said["lines"]]:
         raise StageError("The chunks do not hold every line once, in order.")
     write_json(ctx.out / "script/story_chunks.json", story)
@@ -217,6 +218,7 @@ def visual_planning(ctx):
     folder, visuals = workshop(ctx, said), {}
     words = {id: each["words"] for id, each in alignments.items()}
     before, look = None, chosen_look(ctx, said, story)
+    budget = scene_planning.Budget(ctx.config["llm"].get("picture_minutes", 15))
 
     def board():
         return director.Director(said, story, visuals, words, starts, end, look).storyboard(ctx.brief)
@@ -249,7 +251,9 @@ def visual_planning(ctx):
                 pass
         mistakes, last, found = list(asked["mistakes"]), None, None
         component = kinds[chunk["required_components"][0]]
-        for turn in range(ctx.attempts if asked["times"] < REPAIRS else 0):
+        if component["id"] == "scene" and asked["times"] < REPAIRS:
+            found = scene_planning.design(ctx, chunk, spoken, running, mistakes, sheet, attempt, budget)
+        for turn in range(ctx.attempts if component["id"] != "scene" and asked["times"] < REPAIRS else 0):
             ctx.check()
             try:
                 visual = illustrator.picture(ctx.ask, component, chunk, spoken, running, mistakes, sheet, last)
@@ -517,7 +521,7 @@ STAGES = [
     Stage("research", research, [BRIEF], model=True, settings=lambda ctx: ctx.config["research"]),
     Stage("script", script, [BRIEF, SHEET], model=True),
     Stage("script_review", script_review, [SHEET, SCRIPT], model=True),
-    Stage("segmentation", segmentation, [SHEET, SCRIPT], model=True),
+    Stage("segmentation", segmentation, [SHEET, SCRIPT, "script/plan.json"], model=True),
     Stage("voice", voice, [SCRIPT], settings=voices),
     Stage("visual_planning", visual_planning, [SHEET, SCRIPT, STORY, "audio/"], model=True, engine=True),
     Stage("timeline", timeline, [SHEET, SCRIPT, BOARD, "audio/"], engine=True, settings=looks),

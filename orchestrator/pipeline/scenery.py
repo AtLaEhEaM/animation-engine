@@ -44,6 +44,7 @@ class Thing:
         self.unit = unit
         self.side, self.at, self.parent, self.z = 1, (0, 0), None, 10
         self.now, self.scale, self.shown = (0, 0), 1.0, True
+        self.copies, self.pile = 0, None
         self.fit(1e9, 1e9)
 
     def fit(self, width, height):
@@ -129,6 +130,11 @@ class Scenery:
             self.put(thing)
         for who, each in self.cast.items():
             self.enter(who, each)
+        # A close look at something small keeps some of the scene in the picture.
+        near = {self.name(id): max(170, round((1080 / 1.7 - (thing.wide if self.tall else thing.high)) / 2)) for id, thing in self.things.items()}
+        for clip in self.c.clips:
+            if clip.get("action") == "focus" and clip["params"]["at"] in near:
+                clip["params"]["margin"] = near[clip["params"]["at"]]
         self.play()
 
     def background(self):
@@ -398,26 +404,30 @@ class Scenery:
         self.bump(begin + 420, 18 if thing.high > 200 else 9)
 
     def do_pile_up(self, thing, params, begin):
-        """One after another falls on the pile. A number says how many there really are."""
+        """One after another falls on the pile, or on the one that is there already. A number says how many there really are."""
+        before = thing.pile
         count = max(2, int(params.get("count", 12)))
         shapes = sum(len(draw(part, thing.k, thing.pivot)) for part in thing.parts)
         shown = max(3, min(count, MOST_COPIES, MOST_SHAPES // shapes)) - 1
         k = 1.0 if shown < 4 else 0.8 if shown < 9 else 0.62
         wide, high = thing.wide * k * 0.96, thing.high * k * 0.92
         base = thing.at[1] - (0 if thing.level == "ground" else thing.high / 2 * (k - 1))
+        if before is not None:
+            shown = max(3, shown * 2 // 3)
+            base = before + high if before > high * 1.5 + 60 else base
         self.show(thing, begin)
         x0, spaces, row = thing.at[0], [], 0
         across = max(2, min(math.ceil((math.sqrt(8 * shown + 1) - 1) / 2) + 1, int(self.w * 0.62 / wide)))
         while len(spaces) < shown:
             here = max(1, across - row) if across - row > 0 else across
             for i in range(here):
-                x = x0 + (i - (here - 1) / 2) * wide + (row % 2) * 6
+                x = x0 + (i - (here - 1) / 2) * wide + (row % 2) * 6 + (0 if before is None else wide * 0.45)
                 spaces.append((max(wide / 2 + 20, min(self.w - wide / 2 - 20, x)), base - row * high))
             row += 1
         stay = [space for space in spaces if space[1] - high > 40][:shown] or spaces[:shown]
         step = min(110, 1500 / len(stay))
         for i, (x, y) in enumerate(stay):
-            name = self.put(thing, f"{thing.id}_c{i + 1}", at=(round(x), round(y)), k=k)
+            name = self.put(thing, f"{thing.id}_c{thing.copies + i + 1}", at=(round(x), round(y)), k=k)
             at = begin + 60 + i * step
             self.c.clip(f"{name}_hide", type="set", target=name, property="opacity", start_ms=0, value=0)
             self.clip(name, "opacity", max(at, 1), value=1)
@@ -425,7 +435,8 @@ class Scenery:
             self.clip(name, "position", at, 330, from_=[to[0], to[1] - round(y + 200)], to=to, easing="ease_in")
             self.clip(name, "rotation", at + 330, 160, keys=[(0, (-1) ** i * 7, "ease_out"), (1, (-1) ** i * (i % 3), "linear")])
         self.bump(begin + 60 + len(stay) * step + 300, 20)
-        thing.pile = min(y for _, y in stay) - high
+        thing.copies += len(stay)
+        thing.pile = min([y - high for _, y in stay] + ([before] if before is not None else []))
         if count > 3:
             self.write(thing, f"\u00d7 {count:,}", begin + min(900, len(stay) * step), "#FFD23F", thing.pile)
 
@@ -447,7 +458,7 @@ class Scenery:
         self.written = {**getattr(self, "written", {}), thing.id: name}
 
     def do_write(self, thing, params, begin):
-        self.write(thing, params["text"], begin, top=getattr(thing, "pile", None))
+        self.write(thing, params["text"], begin, top=thing.pile)
 
     def do_fly_to(self, thing, params, begin):
         to = params.get("to")
@@ -507,19 +518,23 @@ class Scenery:
         self.clip(name, "scale", begin, 520, keys=[(0, [0.2, 0.2], "ease_out"), (0.4, [1.15, 1.15], "ease_in_out"), (1, [0.95, 0.95], "linear")])
         self.clip(name, "opacity", begin + 620, 260, to=0)
         self.clip(self.name(thing.id), "opacity", begin + 130, value=0)
-        for i in range(1, MOST_COPIES + 1):  # The pile goes with it.
-            if any(each["id"] == f"{self.name(thing.id)}_c{i}" for each in self.c.objects):
-                self.clip(f"{self.name(thing.id)}_c{i}", "opacity", begin + 130, value=0)
-        thing.shown = False
+        for i in range(1, thing.copies + 1):  # The pile goes with it.
+            self.clip(f"{self.name(thing.id)}_c{i}", "opacity", begin + 130, value=0)
+        self.gone(thing, begin + 130)
         self.bump(begin, 34)
 
     def do_vanish(self, thing, params, begin):
         self.clip(self.name(thing.id), "scale", begin, 300, to=[0.3, 0.3], easing="ease_in")
         self.clip(self.name(thing.id), "opacity", begin + 80, 220, to=0)
-        for i in range(1, MOST_COPIES + 1):
-            if any(each["id"] == f"{self.name(thing.id)}_c{i}" for each in self.c.objects):
-                self.clip(f"{self.name(thing.id)}_c{i}", "opacity", begin + 20 * i, 160, to=0)
-        thing.shown = False
+        for i in range(1, thing.copies + 1):
+            self.clip(f"{self.name(thing.id)}_c{i}", "opacity", begin + min(700, 20 * i), 160, to=0)
+        self.gone(thing, begin + 200)
+
+    def gone(self, thing, begin):
+        thing.shown, thing.pile = False, None
+        words = getattr(self, "written", {}).pop(thing.id, None)
+        if words:
+            self.clip(words, "opacity", begin, value=0)
 
     def mark(self, thing, begin, shapes):
         self.show(thing, begin)
@@ -549,7 +564,7 @@ class Scenery:
             return
         name, how, length = each["name"], params.get("how", "react"), 900
         if how in ("fall", "shiver"):
-            keys = [(0, 0, "ease_in"), (0.35, -78 * each["side"], "ease_out"), (0.45, -70 * each["side"], "ease_in"), (0.55, -78 * each["side"], "linear"), (1, -78 * each["side"], "linear")] if how == "fall" else [(i / 10, 2.4 * (-1) ** i, "linear") for i in range(10)] + [(1, 0, "linear")]
+            keys = [(0, 0, "ease_in"), (0.35, 78 * each["side"], "ease_out"), (0.45, 70 * each["side"], "ease_in"), (0.55, 78 * each["side"], "linear"), (1, 78 * each["side"], "linear")] if how == "fall" else [(i / 10, 2.4 * (-1) ** i, "linear") for i in range(10)] + [(1, 0, "linear")]
             self.clip(name, "rotation", begin, length, keys=keys)
             if how == "fall":
                 self.bump(begin + 320, 22)

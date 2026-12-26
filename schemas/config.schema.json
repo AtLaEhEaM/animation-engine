@@ -158,6 +158,13 @@
           "minimum": 1,
           "maximum": 10
         },
+        "picture_minutes": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 240,
+          "default": 15,
+          "description": "How long the model may think about the pictures of one video, draw things itself and correct them. After that it answers at once."
+        },
         "secret_ref": {
           "type": "string",
           "minLength": 1

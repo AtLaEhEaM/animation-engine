@@ -18,6 +18,7 @@ To change settings, copy `config.example.json` to `config.json`. The most useful
 |---|---|
 | `llm.model_folder`, `llm.model_file` | Where the GGUF files are, and which one to use if there are several. Otherwise it is the largest. |
 | `llm.reasoning_effort` | `none`, or `low` to `high` to let the model think before it answers. Slower. |
+| `llm.picture_minutes` | How long the model may think about the pictures of one video, draw things itself and correct them. 15 if it is not set, 0 for quick pictures. |
 | `llm.context_tokens` | How much the model reads at once. Lower it if memory is short, but not below 12000. |
 | `tts.voices`, `tts.speeds` | Kokoro's stock voices for the two characters |
 | `tts.expressive` | Voices that act: they shout, whisper and sound sad or smug as the script says. `python` is the Python of an environment with the package `qwen-tts` and PyTorch, `model` the folder of Qwen3-TTS-12Hz-1.7B-CustomVoice (4.5 GB, Apache 2.0). They need about 4 GB of a graphics card, take turns with the language model, and need 3 to 4 s for each second of speech. Then choose one of `qw_aiden`, `qw_ryan`, `qw_dylan` and `qw_fu` on the Characters page |
@@ -55,9 +56,9 @@ The video is in `jobs\<job>\final\video.mp4`. What a model does not know it may 
 |---|---|
 | `brief/fact_sheet.json` | The model, from the documents |
 | `script/script.md`, `script.json`, `script_review.json` | The model. Code checks the length. |
-| `script/story_chunks.json` | Code groups the lines, the model picks the kind of picture |
+| `script/story_chunks.json` | Code groups the lines, the model invents one comparison for the video and a picture for each part |
 | `audio/` | Kokoro |
-| `storyboard/storyboard.json` | The model fills in the pictures, code plans shots, acting and sounds |
+| `storyboard/storyboard.json` | The model fills in the scenes and draws things that are not in the kit (`orchestrator/pictures`), code plans shots, acting and sounds |
 | `project.json`, `timeline/` | Code. An ordinary [animation project](animation.md). |
 | `previews/contact_sheet.png` | One picture for every second |
 | `reports/` | The checks, and what was used to make the video |

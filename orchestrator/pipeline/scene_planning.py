@@ -42,7 +42,7 @@ def design(ctx, chunk, lines, running, mistakes, sheet, attempt, budget):
         except ProviderError as error:
             if error.permanent:
                 raise
-            mistakes = [str(error)]
+            mistakes, last = getattr(error, "faults", None) or [str(error)], getattr(error, "answer", None)
             continue
         things, cast, beats = scenes.tidy(answer, running)
         wrong = scenes.faults(things, cast, beats, lines, chunk, running)

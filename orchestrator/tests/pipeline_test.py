@@ -92,11 +92,12 @@ def test_corrections(animator, folder):
         assert "language model alone" in warned[0]
 
         # One chunk anew: its picture is asked for again, the others are not.
-        before = len(studio.asked("illustrator"))
-        chunk = next(c["id"] for c in story if c["required_components"] != ["text"] and c["camera_note"] == "new picture")
+        drawn = lambda: studio.asked("scene designer")
+        before = len(drawn())
+        chunk = next(c["id"] for c in story if c["required_components"] == ["scene"] and c["camera_note"] == "new picture")
         studio.desk.regenerate(id, chunk, "Fewer boxes, please.")
         studio.wait(id)
-        new = studio.asked("illustrator")[before:]
+        new = drawn()[before:]
         going_on = 1
         for following in story[[c["id"] for c in story].index(chunk) + 1:]:
             if not following["camera_note"].startswith("goes on"):

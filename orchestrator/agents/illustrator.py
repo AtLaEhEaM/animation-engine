@@ -1,4 +1,6 @@
-"""Decides what is shown while the characters talk: one kind of picture for each chunk, then its content.
+"""Decides what is shown while the characters talk: a comparison that everybody can picture for each chunk, then its content.
+
+Most pictures are cartoon scenes (agents/scenes.py). Technical pictures are for the few parts where the real thing has to be seen.
 
 What a component is and can do comes from the capability manifest, so a new component of the engine can be used here
 without a change. Only its use is explained in USES, and sizes are left to the storyboard compiler.
@@ -13,8 +15,10 @@ from .doubts import doubts, numbers
 from .mend import mend
 from .researcher import as_text
 from .reviewer import WORDS_PER_SECOND
+from .scenes import SCENE
 
 USES = {
+    "scene": "a cartoon scene with a place, things, and the two characters if they do something in it. It can show anything that people can imagine",
     "code.window": "a few lines of real source code",
     "code.terminal": "a program that runs, its output or an error message",
     "diagram.flowchart": "steps, decisions, calls that lead to other calls, or parts of a system that send something to each other",
@@ -38,12 +42,17 @@ TEXT = {
     "example": {"props": {"lines": [{"text": "MEMORY", "color": "white"}, {"text": "LEAK", "color": "red"}]}}}
 
 
+TECHNICAL = 2  # So many pictures of a video may be code, diagrams or charts.
+WORDS = 1  # So many may be only huge words.
+
+
 def estimate(line):
     return round(len(line["text"].split()) / WORDS_PER_SECOND * 1000) + 100
 
 
 def split(lines, least=5, most=8):
-    """Cuts the lines into chunks of about 7 seconds, best where Balthazar starts something new."""
+    """Cuts the lines into chunks of about 7 seconds, best where a new part of the formula or a new moment begins."""
+    new = [i == 0 or "gauge" in line or (line.get("part") != lines[i - 1].get("part") if "part" in line else line["speaker"] == "balthazar") for i, line in enumerate(lines)]
     lengths, count, best = [estimate(line) for line in lines], len(lines), {(0, 0): (0.0, [])}
     for chunks in range(1, most + 1):
         for end in range(1, count + 1):
@@ -51,7 +60,7 @@ def split(lines, least=5, most=8):
                 if (chunks - 1, begin) not in best:
                     continue
                 seconds = sum(lengths[begin:end]) / 1000
-                cost = (seconds - 7) ** 2 + (30 * (seconds - 10) if seconds > 10 else 0) + (30 * (4 - seconds) if seconds < 4 else 0) + (0 if lines[begin]["speaker"] == "balthazar" or begin == 0 else 4)
+                cost = (seconds - 7) ** 2 + (30 * (seconds - 10) if seconds > 10 else 0) + (30 * (4 - seconds) if seconds < 4 else 0) + (0 if new[begin] else 4)
                 total = best[chunks - 1, begin][0] + cost
                 if (chunks, end) not in best or total < best[chunks, end][0]:
                     best[chunks, end] = (total, best[chunks - 1, begin][1] + [(begin, end)])
@@ -62,39 +71,68 @@ def split(lines, least=5, most=8):
 def available(components):
     """The manifest's components that a chunk can be built on, and big words."""
     known = {c["id"]: c for c in components if c["actions"] and c["id"] in USES}
-    return {**{name: known[name] for name in USES if name in known}, "text": TEXT}
+    return {"scene": SCENE, **{name: known[name] for name in USES if name in known}, "text": TEXT}
 
 
-def concepts(ask, sheet, script, components):
-    """story_chunks.json: which lines belong together, and what each part shows."""
+def concepts(ask, sheet, script, components, idea=None):
+    """story_chunks.json: which lines belong together, and what each part shows. `idea` is the writer's plan of the story."""
     parts, choices = split(script["lines"]), available(components)
-    listing = "\n\n".join(f"Part {i}:\n" + "\n".join(f"  {line['speaker'].upper()}: {line['text']}" for line in part) for i, part in enumerate(parts, 1))
-    prompt = f"""Plan the pictures of an animated lesson of about a minute. While the characters talk, the video cuts between them and one picture for each part.
+
+    def spoken(line):
+        gauge = line.get("gauge")
+        return f"  {line['speaker'].upper()}{' (' + line['part'] + ')' if 'part' in line else ''}: {line['text']}" + (f" [on screen: {gauge['clock']}, {gauge['count']:,} {gauge['unit']}]" if gauge else "")
+
+    listing = "\n\n".join(f"Part {i}:\n" + "\n".join(map(spoken, part)) for i, part in enumerate(parts, 1))
+    story = "" if not idea else "\nThe story behind it:\n" + "\n".join([f"- What he did: {idea['mistake']}", f"- What really happens: {idea['truth']}", *(f"- {step['clock']}: {step['happens']} Seen: {step['seen']}" for step in idea["steps"]), f"- The way out: {idea['fix']}", f"- The joke: {idea['joke']}"]) + "\n"
+    prompt = f"""Invent the pictures of a funny animated lesson of about a minute. Octavius, a clever octopus, explains something to Balthazar, a tired programmer. While they talk, the video cuts between them and one picture for each part.
 
 The facts:
 {as_text(sheet)}
-
+{story}
 The script, in {len(parts)} parts:
 {listing}
 
-Kinds of pictures:
-{chr(10).join(f"- {name}: {USES[name]}" for name in choices)}
+The best picture shows the idea as something from everyday life that everybody has seen, blown out of proportion. For example: phishing is Balthazar on a boat, who catches passwords in the ocean with a hook. A deadlock is two cars on a narrow bridge, and neither backs up. A cache is the coffee on the desk instead of the coffee in the shop across the town. A graph of numbers is boring, a man under ten thousand boxes is not.
 
-For each part give:
-- picture: exactly what is drawn, with real names and values from the script, and what moves in it. One or two sentences. Only things that the chosen kind can draw. The characters stand beside it: never mention them, what they do or how they feel.
-- kind: the kind of picture that explains this part best. Take "text" for at most two parts, best for the first or the last.
-- goes_on: true if this part goes on with the same picture as the part before, for example because the example is taken one step further. The kind must then be the same. Two or three parts on one picture explain better than a new picture each time."""
-    schema = obj(parts=many(obj(picture=text(300), kind=one_of(choices), goes_on={"type": "boolean"}), len(parts), len(parts)))
-    answer = ask("animation director", prompt, schema, "You plan clear, simple pictures for technical videos.")
-    for part, plan in zip(parts, answer["parts"]):  # A chart needs something to compare.
-        if plan["kind"] == "diagram.chart" and len(numbers(" ".join(line["text"] for line in part) + " " + as_text(sheet))) < 2:
-            plan["kind"] = "diagram.steps"
+First think about it:
+- What in everyday life behaves in the same way as the thing that is explained? Think of at least three comparisons that have nothing to do with computers, and test each: who is who in it, does it break in the same way, and does the way out work in it too?
+- Take the one that is funniest and right in every step. The whole video stays in its world, so that each picture builds on the one before and gets worse, until the way out solves it in the same world.
+
+Then answer:
+- world: the comparison in one or two sentences, and what each thing in it stands for.
+- parts: one picture for each part of the script, with
+  - picture: where it is, who and what is there, and what happens, in two or three sentences. Something moves, falls, breaks, is caught or explodes. Name what things stand for. No people except Balthazar and Octavius. The clock and the counter on the screen are drawn by themselves.
+  - kind: "scene" for nearly all parts. Another kind only where the viewer has to see the real thing, such as the line of code that is wrong, or the line that is right: at most {TECHNICAL} parts. The kinds are:
+{chr(10).join(f"    - {name}: {USES[name]}" for name in choices)}
+  - goes_on: true if the picture before simply goes on: same place, same things, and one more thing happens. Otherwise false, which is livelier."""
+    schema = obj(world=text(400), parts=many(obj(picture=text(420), kind=one_of(choices), goes_on={"type": "boolean"}), len(parts), len(parts)))
+    answer = ask("animation director", prompt, schema, "You are famous for comparisons that make people laugh and understand at the same moment.", think=True)
+    plans = sober(answer["parts"], parts, as_text(sheet))
     chunks = []
-    for number, (part, plan) in enumerate(zip(parts, answer["parts"]), 1):
-        goes_on = plan["goes_on"] and number > 1 and chunks[-1]["required_components"] == [plan["kind"]] and plan["kind"] != "text"
-        chunks.append({"id": f"chunk_{number:02}", "line_ids": [line["id"] for line in part], "estimated_duration_ms": max(1000, min(15000, sum(map(estimate, part)))), "visual_concept": plan["picture"],
+    for number, (part, plan) in enumerate(zip(parts, plans), 1):
+        goes_on = plan["goes_on"] and number > 1 and chunks[-1]["required_components"] == [plan["kind"]] and plan["kind"] != "text" and not (plan["kind"] == "scene" and chunks[-1]["camera_note"].startswith("goes on"))
+        concept = plan["picture"] + (f" (The comparison of the whole video: {answer['world']})" if plan["kind"] == "scene" else "")
+        chunks.append({"id": f"chunk_{number:02}", "line_ids": [line["id"] for line in part], "estimated_duration_ms": max(1000, min(15000, sum(map(estimate, part)))), "visual_concept": concept,
                        "preset": "concept_stage", "camera_note": "goes on with the picture before" if goes_on else "new picture", "required_assets": [], "required_components": [plan["kind"]], "transition": "cut" if goes_on else "zoom_through" if number == 2 else "wipe_left"})
     return {"schema_version": "1.0", "kind": "story_chunks", "script_revision": script["revision"], "chunks": chunks}
+
+
+def sober(plans, parts, facts):
+    """Turns pictures into scenes where the director took too many technical ones, or a chart that has nothing to compare."""
+    out, technical, words = [], 0, 0
+    for part, plan in zip(parts, plans):
+        kind = plan["kind"]
+        if kind == "diagram.chart" and len(numbers(" ".join(line["text"] for line in part) + " " + facts)) < 2:
+            kind = "scene"
+        if kind == "text":
+            words += 1
+            kind = kind if words <= WORDS else "scene"
+        elif kind != "scene":
+            same = plan["goes_on"] and out and out[-1]["kind"] == kind  # Going on with a picture is not another one.
+            technical += not same
+            kind = kind if technical <= TECHNICAL else "scene"
+        out.append({**plan, "kind": kind, "goes_on": plan["goes_on"] and kind == plan["kind"]})
+    return out
 
 
 def simple(schema, depth=0):

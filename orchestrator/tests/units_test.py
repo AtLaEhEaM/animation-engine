@@ -16,11 +16,12 @@ except ImportError as error:
     sys.exit(0)
 
 from orchestrator import config, control, engine, feedback
-from orchestrator.agents import doubts, illustrator, many, mend, obj, researcher, reviewer, stylist, text, writer
+from orchestrator.agents import doubts, illustrator, many, mend, obj, researcher, reviewer, scenes, stylist, text, writer
 from orchestrator.api import server, studio
 from orchestrator.assets import Library
 from orchestrator.documents import digest, file_digest, problems, read_json, slug, write_json
-from orchestrator.pipeline import build, pace, runner, stages
+from orchestrator.pictures import places, props, shapes
+from orchestrator.pipeline import build, pace, runner, scene_planning, stages
 from orchestrator.pipeline.runner import Record
 from orchestrator.providers import ProviderError, Unavailable, WrongAnswer, images, llm, local_model, research, tts
 
@@ -428,6 +429,77 @@ def test_words(folder):
     assert 5 <= len(parts) <= 8 and sum(parts, []) == said["lines"]
     words = illustrator.big_words({"id": "chunk_01"}, said["lines"][:3], illustrator.terms_of(sheet))
     assert words["component"] == "text" and words["beats"][0]["at"]["ref"] == "line_01"
+
+
+def test_drawing_kit(folder):
+    """Every ready thing and every place can be drawn, and all shapes are known."""
+    for name, prop in props.PROPS.items():
+        assert prop["parts"] and all(part["shape"] in shapes.SHAPES and part["color"] in shapes.COLORS for part in prop["parts"]), name
+        left, top, right, bottom = shapes.around(prop["parts"])
+        assert right - left > 10 and bottom - top > 10, name
+        assert all(shapes.draw(part, 2.0) for part in prop["parts"]), name
+        assert f"{name}" in props.listing()
+    for place in places.PLACES:
+        for time in places.SKIES:
+            for size in ((1920, 1080, 870), (1080, 1920, 1290)):
+                assert places.behind(place, *size, time, None, 7)[0], (place, time)
+
+
+def scene_answer():
+    return {"place": "ocean", "time": "day", "cast": [{"who": "balthazar", "spot": "left", "face": "smug", "holds": "Fishing rod", "on": ""}, {"who": "octopus", "spot": "right", "face": "happy", "holds": "", "on": ""}],
+            "things": [{"id": "The Password", "drawing": "key", "looks": "", "spot": "middle", "level": "ground", "size": "small", "label": "1234"}, {"id": "mail", "drawing": "envelope", "looks": "", "spot": "right", "level": "air", "size": "big", "label": ""}],
+            "beats": [{"action": "appear", "thing": "password", "line": "line_01", "word": "just"}, {"action": "fly_to", "thing": "the_password", "to": "Balthazar", "line": "line_01", "word": "password"}, {"action": "appear", "thing": "fishing_rod", "line": "line_01", "word": "just"},
+                      {"action": "fall_in", "thing": "mail", "line": "line_01", "word": "password"}, {"action": "fall_in", "thing": "mail", "line": "line_01", "word": "password"}]}
+
+
+def test_scenes(folder):
+    """What a small model gets nearly right is understood, and the rest is told to it exactly."""
+    lines, chunk = [{"id": "line_01", "speaker": "octopus", "text": "You just gave away your password."}], {"id": "chunk_01", "visual_concept": "Phishing"}
+    things, cast, beats = scenes.tidy(scene_answer())
+    assert [each["id"] for each in things] == ["the_password", "mail", "fishing_rod"] and cast[0]["holds"] == "fishing_rod", (things, cast)
+    assert [beat["action"] for beat in beats] == ["appear", "fly_to", "fall_in", "pile_up"], "what is in a hand does not appear, and what is there does not fall in again"
+    assert beats[1]["params"] == {"thing": "the_password", "to": "balthazar"}
+    assert not scenes.faults(things, cast, beats, lines, chunk)
+    visual = scene_planning.assemble(chunk, lines, None, things, cast, beats, scene_answer(), {})
+    assert [beat["at"]["word"] for beat in visual["beats"]] == [1, 5, 5, 5] and "1234" in scenes.told(visual, lines) and "flies to: balthazar" in scenes.told(visual, lines)
+
+    beats = [{"action": "shake", "line": "line_01", "word": "just", "params": {"thing": "mail"}}, {"action": "appear", "line": "line_01", "word": "just", "params": {"thing": "mail"}}, {"action": "burst", "line": "line_01", "word": "just", "params": {"thing": "mail"}},
+             {"action": "grow", "line": "line_01", "word": "just", "params": {"thing": "mail"}}, {"action": "tick", "line": "line_01", "word": "just", "params": {"thing": "whale"}}, {"action": "fly_to", "line": "line_01", "word": "just", "params": {"thing": "the_password", "to": "moon"}}]
+    wrong = scenes.faults(things, cast, beats, lines, chunk)
+    assert len(wrong) == 3 and "beat 4 (grow)" in wrong[0] and "whale" in wrong[1] and "moon" in wrong[2], wrong
+
+    # A scene that goes on knows what is still there.
+    more = {"beats": [{"action": "fall_in", "thing": "mail", "line": "line_01", "word": "just"}]}
+    assert scenes.tidy(more, visual)[2][0]["action"] == "pile_up"
+    gone = {**visual, "beats": visual["beats"] + [{"at": visual["beats"][0]["at"], "action": "burst", "params": {"thing": "mail"}}]}
+    assert scenes.tidy(more, gone)[2][0]["action"] == "fall_in"
+
+
+def test_own_drawings(folder):
+    """Code looks at what the model drew, and the better of its tries is kept."""
+    part = lambda shape, x, y, w, h, color: {"shape": shape, "x": x, "y": y, "w": w, "h": h, "turn": 0, "color": color}
+    good = [part("box", 50, 60, 80, 60, "red"), part("circle", 50, 60, 30, 30, "white")]
+    assert not scenes.flaws(good)
+    bad = [part("circle", 50, 60, 30, 30, "white"), part("box", 50, 60, 80, 40, "red"), part("circle", 50, 5, 8, 8, "blue")]
+    found = scenes.flaws(bad)
+    assert len(found) == 2 and "touches nothing" in found[0] and "down" in found[0] and "cannot be seen" in found[1] and "red box" in found[1], found
+    picture = scenes.as_letters(good).splitlines()
+    assert len(picture) == 25 and picture[15][25] == "B" and picture[15][8] == "A" and picture[0] == "." * 50
+    tries = [{"parts": bad}, {"parts": good}, {"parts": bad}]
+    prompts = []
+    ask = lambda role, prompt, schema, system="", think=False: prompts.append(prompt) or tries[len(prompts) - 1]
+    assert scenes.draw(ask, "a red box", "a scene") == [{k: v for k, v in each.items() if k != "turn"} for each in good] and len(prompts) == 2
+    assert "touches nothing" in prompts[1] and "Each letter" in prompts[1]
+
+
+def test_picture_plan(folder):
+    """The director's plan: mostly scenes, whatever the model prefers."""
+    part = [{"text": "Nothing to count here.", "speaker": "octopus"}]
+    plan = lambda *kinds: [{"picture": "x", "kind": kind, "goes_on": goes_on} for kind, goes_on in kinds]
+    out = illustrator.sober(plan(("text", False), ("diagram.chart", False), ("code.window", False), ("code.window", True), ("diagram.steps", False), ("diagram.table", False), ("text", False)), [part] * 7, "")
+    assert [each["kind"] for each in out] == ["text", "scene", "code.window", "code.window", "diagram.steps", "scene", "scene"], out
+    steps = [{"id": f"line_{i:02}", "speaker": "balthazar" if i % 3 == 0 else "octopus", "part": "step", "text": "one two three four five six", **({"gauge": {}} if i % 3 == 1 else {})} for i in range(1, 19)]
+    assert [part[0]["id"] for part in illustrator.split(steps)] == ["line_01", "line_04", "line_07", "line_10", "line_13", "line_16"], "a new moment is a new picture"
 
 
 def test_pace(folder):

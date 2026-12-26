@@ -230,11 +230,22 @@
  ],
  "animation director": [
   {
+   "world": "The search is digging in the desert for one chest. Every hole is one look.",
    "parts": [
     {
-     "picture": "The words nine hundred.",
-     "kind": "text",
+     "picture": "Balthazar stands before a mountain of books and one falls on him.",
+     "kind": "scene",
      "goes_on": false
+    },
+    {
+     "picture": "More and more books pile up on Balthazar.",
+     "kind": "scene",
+     "goes_on": false
+    },
+    {
+     "picture": "The pile bursts.",
+     "kind": "scene",
+     "goes_on": true
     },
     {
      "picture": "The sorted list with its middle.",
@@ -243,16 +254,6 @@
     },
     {
      "picture": "The left half goes away.",
-     "kind": "data.array",
-     "goes_on": true
-    },
-    {
-     "picture": "Thirty-one is found.",
-     "kind": "data.array",
-     "goes_on": true
-    },
-    {
-     "picture": "Thirty-one is found.",
      "kind": "data.array",
      "goes_on": true
     },
@@ -443,6 +444,184 @@
    ],
    "fix": "Look in the middle of the sorted list and throw away the half that cannot hold the name. Twenty looks are enough for a million names.",
    "joke": "Balthazar has grown a beard."
+  }
+ ],
+ "scene designer": [
+  {
+   "place": "desert",
+   "time": "day",
+   "cast": [
+    {
+     "who": "balthazar",
+     "spot": "left",
+     "face": "panicked",
+     "holds": "spade",
+     "on": ""
+    }
+   ],
+   "things": [
+    {
+     "id": "spade",
+     "drawing": "hammer",
+     "looks": "",
+     "spot": "left",
+     "level": "ground",
+     "size": "medium",
+     "label": ""
+    },
+    {
+     "id": "book",
+     "drawing": "book",
+     "looks": "",
+     "spot": "right",
+     "level": "ground",
+     "size": "big",
+     "label": "names"
+    },
+    {
+     "id": "digger",
+     "drawing": "draw_it_yourself",
+     "looks": "a small yellow digger with a shovel",
+     "spot": "middle",
+     "level": "ground",
+     "size": "big",
+     "label": ""
+    }
+   ],
+   "beats": [
+    {
+     "action": "pile_up",
+     "thing": "book",
+     "count": 1000000,
+     "line": "*",
+     "word": "million"
+    },
+    {
+     "action": "shake",
+     "thing": "digger",
+     "line": "*",
+     "word": "one"
+    },
+    {
+     "action": "act",
+     "who": "balthazar",
+     "how": "jump",
+     "line": "*",
+     "word": "one"
+    }
+   ]
+  }
+ ],
+ "picture critic": [
+  {
+   "understood": "Somebody has far too many books.",
+   "works": false,
+   "change": "Let more books fall."
+  },
+  {
+   "understood": "Somebody drowns in books.",
+   "works": true,
+   "change": ""
+  }
+ ],
+ "prop artist": [
+  {
+   "parts": [
+    {
+     "shape": "box",
+     "x": 45,
+     "y": 60,
+     "w": 60,
+     "h": 30,
+     "turn": 0,
+     "color": "yellow"
+    },
+    {
+     "shape": "box",
+     "x": 35,
+     "y": 38,
+     "w": 24,
+     "h": 24,
+     "turn": 0,
+     "color": "blue"
+    },
+    {
+     "shape": "circle",
+     "x": 28,
+     "y": 82,
+     "w": 20,
+     "h": 20,
+     "turn": 0,
+     "color": "black"
+    },
+    {
+     "shape": "circle",
+     "x": 62,
+     "y": 82,
+     "w": 20,
+     "h": 20,
+     "turn": 0,
+     "color": "black"
+    },
+    {
+     "shape": "stick",
+     "x": 95,
+     "y": 5,
+     "w": 8,
+     "h": 8,
+     "turn": 0,
+     "color": "grey"
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "shape": "box",
+     "x": 45,
+     "y": 60,
+     "w": 60,
+     "h": 30,
+     "turn": 0,
+     "color": "yellow"
+    },
+    {
+     "shape": "box",
+     "x": 35,
+     "y": 38,
+     "w": 24,
+     "h": 24,
+     "turn": 0,
+     "color": "blue"
+    },
+    {
+     "shape": "circle",
+     "x": 28,
+     "y": 82,
+     "w": 20,
+     "h": 20,
+     "turn": 0,
+     "color": "black"
+    },
+    {
+     "shape": "circle",
+     "x": 62,
+     "y": 82,
+     "w": 20,
+     "h": 20,
+     "turn": 0,
+     "color": "black"
+    },
+    {
+     "shape": "stick",
+     "x": 82,
+     "y": 50,
+     "w": 40,
+     "h": 8,
+     "turn": -30,
+     "color": "grey"
+    }
+   ]
   }
  ]
 }

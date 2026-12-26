@@ -167,7 +167,7 @@
                 "component": {
                   "type": "string",
                   "minLength": 1,
-                  "description": "A component from the capability manifest, or \"text\" for one or two lines of big words, with the props lines [{text, color}] and the action pop {line}."
+                  "description": "A component from the capability manifest, or \"text\" for one or two lines of big words, with the props lines [{text, color}] and the action pop {line}, or \"scene\" for a cartoon scene, whose props and actions are explained in orchestrator/pipeline/scenery.py."
                 },
                 "surface": {
                   "allOf": [

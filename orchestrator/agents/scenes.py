@@ -132,7 +132,7 @@ def tidy(answer, running=None):
         for person in cast:  # What is held is not stood on by the other one.
             if person.get("on") in held:
                 del person["on"]
-    beats = []
+    beats, here = [], seen({each["id"] for each in things}, running["beats"] if running else out["beats"], things, bool(running))
     for each in out["beats"]:
         params = {k: v for k, v in each.items() if k not in ("action", "line", "word")}
         for key in ("thing", "to"):
@@ -144,8 +144,23 @@ def tidy(answer, running=None):
                 params[key] = found or params[key]
         if each["action"] in FIRST_SEEN and any(person.get("holds") == params.get("thing") or person.get("on") == params.get("thing") for person in cast):
             continue  # It is in somebody's hand or under his feet from the start.
-        beats.append({"action": each["action"], "line": each["line"], "word": each["word"], "params": params})
+        action, thing = each["action"], params.get("thing")
+        if action in FIRST_SEEN and here.get(thing):  # What is there already cannot come in again.
+            action, params = {"appear": ("shake", {"thing": thing}), "fall_in": ("pile_up", {"thing": thing, "count": 3})}.get(action, (action, params))
+        if thing in here:
+            here[thing] = action not in ("burst", "vanish") and (here[thing] or action in FIRST_SEEN)
+        beats.append({"action": action, "line": each["line"], "word": each["word"], "params": params})
     return things, cast, beats
+
+
+def seen(ids, beats, things, after):
+    """Which things are there before the first beat, or after the last one."""
+    first, now = {}, {}
+    for beat in beats:
+        thing = beat["params"].get("thing") if "params" in beat else meant(beat["thing"], things) if "thing" in beat else None
+        first.setdefault(thing, beat["action"] not in FIRST_SEEN)
+        now[thing] = beat["action"] not in ("burst", "vanish")
+    return {id: (now if after else first).get(id, True) for id in ids}
 
 
 def meant(name, things):
@@ -170,7 +185,7 @@ def faults(things, cast, beats, lines, chunk, running=None):
     out, where = [], {"chunk": chunk["id"]}
     ids, people = {each["id"] for each in things}, {each["who"] for each in cast}
     texts = {line["id"]: line["text"] for line in lines}
-    there = {id: id not in {b["params"].get("thing") for b in beats if b["action"] in FIRST_SEEN} for id in ids} if not running else dict.fromkeys(ids, True)
+    there = seen(ids, running["beats"] if running else beats, things, bool(running))
     for number, beat in enumerate(beats, 1):
         place = {**where, "line": beat["line"], "says": texts.get(beat["line"]), "beat": number, "action": beat["action"]}
         params = beat["params"]
