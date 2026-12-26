@@ -4,21 +4,15 @@ import os, re, secrets, shutil, subprocess, threading, time, traceback
 
 from . import providers
 from .documents import problems, replace, schema
+from .drawings import Homework
 from .engine import Engine, EngineError
+from .errors import Missing, Refused
 from .providers.local_model import SERVER
-from .pipeline.runner import Record, Runner
+from .pipeline.runner import Record, Runner, Stopped
 from .pipeline.stages import REJECTED, REPAIRS, REVIEWS, STAGES
 from .store import Store
 
 ORDER = [stage.id for stage in STAGES]
-
-
-class Refused(Exception):
-    """The action is not possible. The message says why."""
-
-
-class Missing(Refused):
-    """There is no such job, file or chunk."""
 
 
 class Desk:
@@ -287,6 +281,7 @@ class Worker:
         made = providers.make(config)
         self.runner = Runner(store, config, self.engine, llm or made["llm"], tts or made["tts"], research or made["research"])
         self.thread, self.now, self.settings, self.lost = None, None, None, False
+        self.homework, self.looked = Homework(store), 0.0
 
     def start(self):
         """False if another process works on the jobs already."""
@@ -329,8 +324,23 @@ class Worker:
         if self.now:
             self.runner.run(self.now)
             self.now = None
-        else:
+        elif not self._homework():
             self.runner.stopping.wait(0.5)
+
+    def _homework(self):
+        """While no video waits, the model works on the library. It stops at once for a video or for new settings."""
+        try:
+            return self.homework.step(self.runner.llm, self.config["asset_library"], self._disturb)
+        except Stopped:
+            return True
+
+    def _disturb(self):
+        if self.runner.stopping.is_set() or self.settings:
+            raise Stopped("queued")
+        if time.monotonic() - self.looked >= 0.3:
+            self.looked = time.monotonic()
+            if self.store.rows("SELECT id FROM jobs WHERE state = 'queued' LIMIT 1"):
+                raise Stopped("queued")
 
     def stop(self):
         self.runner.stopping.set()

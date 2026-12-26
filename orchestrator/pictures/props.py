@@ -153,13 +153,14 @@ for own in (True, False):
 LONGEST = max(map(len, NAMES))
 
 
-def find(what, skip=()):
+def find(what, more={}):
     """The drawing of what these words name, or None. Never something that only comes close: a wrong picture is worse than
-    the word itself. The longest name counts, and of two the later, because a car engine is an engine."""
+    the word itself. The longest name counts, and of two the later, because a car engine is an engine. `more` has other
+    drawings by their words, such as the approved ones of drawings.py; what is found there is returned."""
     words = plain(what)
-    for length in range(min(LONGEST, len(words)), 0, -1):
+    for length in range(min(max([LONGEST, *map(len, more)]), len(words)), 0, -1):
         for begin in range(len(words) - length, -1, -1):
-            name = NAMES.get(tuple(words[begin:begin + length]))
-            if name and name not in skip:
-                return name
+            said = tuple(words[begin:begin + length])
+            if found := NAMES.get(said) or more.get(said):
+                return found
     return None

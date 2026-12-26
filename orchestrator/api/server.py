@@ -16,7 +16,7 @@ from ..documents import HOME, utc_now, write_json
 from . import model
 from .studio import add_routes
 
-OPEN_SECTIONS = ("llm", "tts", "research", "render", "limits", "approvals", "image_generation")  # What PATCH /config may change. Never which programs are started.
+OPEN_SECTIONS = ("llm", "tts", "research", "render", "limits", "approvals", "image_generation", "asset_library")  # What PATCH /config may change. Never which programs are started.
 
 
 def token(config):

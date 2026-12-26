@@ -19,6 +19,8 @@ To change settings, copy `config.example.json` to `config.json`. The most useful
 | `llm.model_folder`, `llm.model_file` | Where the GGUF files are, and which one to use if there are several. Otherwise it is the largest. |
 | `llm.reasoning_effort` | `low` to `high` lets the model think where it is worth the time, such as for facts, the story, the dialogue and the review. `none`: it never thinks, which is faster and worse. |
 | `llm.own_drawings` | `true` lets the model draw things that the kit does not have. Off if it is not set: small models draw badly, and the video then shows the word. |
+| `asset_library.draw_missing` | `false` stops the model from drawing, after a video, what the video had no drawing for. |
+| `asset_library.auto_review` | `false` lets no such drawing into the library before you approve it. |
 | `llm.picture_minutes` | How long the model may draw for one video, if it may. 15 if it is not set. |
 | `llm.context_tokens` | How much the model reads at once. Lower it if memory is short, but not below 12000: thoughts alone take up to 6000. |
 | `tts.voices`, `tts.speeds` | Kokoro's stock voices for the two characters |

@@ -534,6 +534,8 @@ Schema: `asset_manifest.schema.json`. Production art is PNG, sRGB, 8-bit with al
 
 **Import**, done by the orchestrator (`orchestrator/assets.py`): file lands in `assets/inbox/` → decode check → type, size and alpha check → name check → duplicate check (SHA-256, then a perceptual hash) → shown beside both characters → approval → copy into the library → manifest updated by writing a temporary file and renaming it. Failures stay in the inbox with a `<file>.report.json`. Rejected files move to `assets/inbox/rejected/`. Likeness to the reference is a score for a reviewer, not an automatic rejection.
 
+**Drawings by the model** (`orchestrator/drawings.py`). They are data for `pictures/shapes.py` and not files, so they live in the database, where an update of the engine keeps them, and not in the manifest. When a video has no drawing of something, its name is noted (`wanted`). While no job is queued, the worker has the model draw it (`agents/artist.py`), and stops at once for a new job. The model then judges the drawing (`waiting`): it gets only the shapes, and has to name the thing twice among five others. If it does, the drawing is `approved`; if not, a person decides. A person can reject any drawing, also an approved one, and then the thing is not drawn again unless a person asks. New videos find approved drawings by their name or other words, after the ready ones, and the storyboard holds a copy, so finished videos never change. `asset_library.draw_missing` and `asset_library.auto_review` (both on) turn these steps off. An agent in the model's place is not asked. The model makes no sounds.
+
 **Art needed.** For Balthazar: head, torso, two upper arms, two forearms, four hand poses, two upper legs, two lower legs, two feet, and separate eyes, brows and mouths, each with rounded, overlapping joints. For the octopus: greyscale body, eyes, brows and mouths, plus an optional tentacle texture. Image models rarely produce clean separated parts, so plan for one careful manual or semi-automatic cutting session per character. It is a one-time cost, and D12 keeps it off the critical path.
 
 ## 12. Audio and export
@@ -701,6 +703,8 @@ All routes start with `/api/v1` and return the envelope in `result.schema.json`.
 | `GET /assets`, `GET /assets/library`, `/assets/library/{id}/{version}` | What the engine offers; the manifest; a file |
 | `GET /assets/inbox`, `/assets/inbox/{id}/file`, `POST /assets/inbox?name=` | What waits for approval; a file; add one (the body is the file) |
 | `POST /assets/inbox/{id}/approve`, `/reject`, `POST /assets/generate` | Decide; have the image model draw one |
+| `GET /assets/drawings`, `/assets/drawings/{id}/picture`, `/assets/drawings/ready/{name}/picture` | What the model drew or shall draw, with the names of the ready drawings; one as SVG |
+| `POST /assets/drawings/{id}/approve`, `/reject`, `/again` | Put into the library, with `name` and `called`; take out; draw anew, with a `comment` |
 | `POST /jobs/{id}/open` | Opens the job's own folder on this computer |
 | `GET /doctor` | What is ready and what is missing |
 | `GET /config`, `PATCH /config` | Settings, never secret values. `paths` and addresses can only be changed in the file. |
@@ -711,7 +715,7 @@ The same actions are available as `python -m orchestrator job submit|list|show|l
 
 ### 13.5 Database
 
-SQLite in WAL mode. Tables: `jobs`, `stages` (one row per job and stage), `attempts`, `events` (append-only: time, severity, component, job, stage, message, data), `approvals`, `asset_reviews`, `schema_migrations`. On start, a stage left `running` by a dead process returns to `pending`, and its job goes on. An approval belongs to one version of the files: if they change, it is asked again. Job files remain the authority on content; the database records only status.
+SQLite in WAL mode. Tables: `jobs`, `stages` (one row per job and stage), `attempts`, `events` (append-only: time, severity, component, job, stage, message, data), `approvals`, `asset_reviews`, `drawings`, `schema_migrations`. On start, a stage left `running` by a dead process returns to `pending`, and its job goes on. An approval belongs to one version of the files: if they change, it is asked again. Job files remain the authority on content; the database records only status, and holds the drawings by the model.
 
 ### 13.6 Security
 
@@ -726,7 +730,7 @@ ASP.NET Core with Razor Pages and small plain JavaScript modules. It has no data
 | Videos (`/videos`) | All jobs, first those that wait for a person, then the queue, what stopped and what is finished; the computer's load |
 | A video (`/videos/{id}`) | Steps, the question at a checkpoint, player, script with its parts, contact sheet, files, log |
 | New video (`/new`) | The brief |
-| Characters, Assets, Publish, Settings | Below; the library and its inbox; section 14.1; the settings and what is missing |
+| Characters, Library (`/assets`), Publish, Settings | Below; the library and its inbox; section 14.1; the settings and what is missing |
 
 A stage shows its status and its `activity`, which tells "waiting for the model" from "rendering frames". Progress is shown only when a real count exists (frames, chunks, lines). Otherwise the page shows elapsed time.
 

@@ -104,7 +104,7 @@ def use(page, shot):
     expect(page.get_by_role("link", name="Binary search")).to_be_visible()
 
     # A picture goes into the library only after a yes.
-    page.get_by_role("link", name="Assets").click()
+    page.get_by_role("link", name="Library").click()
     page.locator("#pick").set_input_files({"name": "Coffee cup.png", "mimeType": "image/png", "buffer": picture()})
     name = page.get_by_label("Name in projects")
     expect(name).to_have_value("prop.coffee_cup")
@@ -112,6 +112,10 @@ def use(page, shot):
     shot("assets")
     page.get_by_role("button", name="Approve").click()
     expect(page.locator("#library")).to_contain_text("prop.coffee_cup")
+    page.get_by_role("tab", name="Sound effects").click()
+    expect(page.locator("#library")).to_contain_text("sfx.pop")
+    expect(page.locator("#library")).not_to_contain_text("prop.coffee_cup")
+    shot("sounds")
 
     # Settings are saved.
     page.get_by_role("link", name="Settings").click()
