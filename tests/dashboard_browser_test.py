@@ -1,9 +1,9 @@
 """Makes a video job in the packaged dashboard with a real browser: ordered, watched, paused, resumed and approved, and
 once more with the dashboard closed. A canned language model answers and a tone speaks. The stages that draw the video
-are left out, so this takes seconds; pipeline_test.py covers those.
+are left out, and it is only grey, so this takes seconds; pipeline_test.py covers those.
 
 Usage: python tests/dashboard_browser_test.py <folder with the package> [folder for screenshots]
-It saves settings and jobs there, so give it a copy. Needs Playwright with Chromium, and orchestrator/requirements.txt.
+It saves settings and jobs there, so give it a copy. Needs Playwright with Chromium, FFmpeg, and orchestrator/requirements.txt.
 """
 import json, os, re, subprocess, sys, time
 from pathlib import Path
@@ -26,8 +26,15 @@ def serve(home):
             time.sleep(0.4)  # So that there is time to press Pause.
             return super().generate_json(*given, **more)
 
-    keep = [stage.id for stage in stages.STAGES].index("scene_construction") + 1
-    del stages.STAGES[keep:]
+    def grey_video(ctx):
+        (ctx.out / "final").mkdir()
+        length = json.loads((ctx.job / "timeline/timeline.json").read_text("utf-8"))["duration_ms"] / 1000
+        subprocess.run([ctx.ffmpeg, "-v", "error", "-f", "lavfi", "-i", f"color=gray:s=108x192:r=30:d={length}", "-i", str(ctx.job / "audio/mix.wav"), "-c:v", "mpeg4", "-c:a", "aac", str(ctx.out / "final/video.mp4")], check=True)
+
+    names = [stage.id for stage in stages.STAGES]
+    kept = stages.STAGES[:names.index("scene_construction") + 1] + [stages.STAGES[names.index("audio_mix")], stages.STAGES[names.index("final_render")]]
+    kept[-1].run = grey_video
+    stages.STAGES[:] = kept
     settings = config.load(home / "config.json")
     desk = control.Desk(settings)
     worker = control.Worker(settings, desk.store, llm=Slow(json.loads(ANSWERS.read_text("utf-8"))))
@@ -119,6 +126,17 @@ def use(page, shot):
     page.get_by_role("link", name="Videos").click()
     page.get_by_role("link", name="Binary search").click()
     expect(page.locator("#about")).to_contain_text("Finished")
+    # The finished video can be saved with or without its effects and music.
+    sizes = {}
+    for sounds, music, name in ((True, True, "Binary search.mp4"), (True, False, "Binary search (without music).mp4"), (False, False, "Binary search (without sound effects or music).mp4")):
+        page.get_by_label("Sound effects").set_checked(sounds)
+        page.get_by_label("Background music").set_checked(music)
+        with page.expect_download(timeout=60000) as saved:
+            page.get_by_role("button", name="Download").click()
+        assert saved.value.suggested_filename == name, saved.value.suggested_filename
+        sizes[name] = Path(saved.value.path()).read_bytes()
+    assert len(set(sizes.values())) == 3 and all(data[4:8] == b"ftyp" for data in sizes.values())
+    shot("download")
     id = page.url.rsplit("/", 1)[1]
     folder = Path(sys.argv[1]).resolve() / "jobs" / id
     page.get_by_role("button", name="Delete", exact=True).click()

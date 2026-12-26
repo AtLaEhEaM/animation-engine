@@ -2,7 +2,7 @@
 
 A stage that cannot use what an earlier one made raises GoBack with the reasons, and the runner starts again there.
 """
-import os, re, shutil, subprocess
+import contextlib, os, re, shutil, subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -415,6 +415,9 @@ def preview_render(ctx):
 
 def final_render(ctx):
     ctx.llm.release()
+    for old in (ctx.job / "final").glob("video_without_*.mp4"):  # Made for a download from an earlier video.
+        with contextlib.suppress(OSError):  # Open in a player. The next download replaces it.
+            old.unlink()
     done = ctx.render("render.final", encoder=ctx.config["render"].get("video_encoder", "auto"))
     keep(ctx, done, "state/final_render.json")
 
