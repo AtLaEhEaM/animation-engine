@@ -79,7 +79,7 @@ def use(page, shot):
     page.wait_for_url(re.compile(r"/videos/job_"))
     expect(page.get_by_role("heading", name="Is the script right?")).to_be_visible(timeout=60000)
     expect(page.locator("#about")).to_contain_text("Keep it <b>short</b>.")
-    expect(page.locator("#parts")).to_contain_text("nine hundred names")
+    expect(page.locator("#parts")).to_contain_text("You just read a million names")
     shot("approve_script")
     page.get_by_role("button", name="No, do it again").click()
     expect(page.locator("#trouble")).to_contain_text("Say what should be different")

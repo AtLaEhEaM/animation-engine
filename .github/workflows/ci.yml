@@ -80,6 +80,15 @@ jobs:
         run: |
           cp -r package package_test
           python tests/dashboard_test.py package_test
+      # In a folder of its own, so that unpacking it anywhere does not scatter its files.
+      - run: mkdir download && cp -r package download/AnimationEngine
+        shell: bash
+      - uses: actions/upload-artifact@v7
+        with:
+          name: animator-windows-x64
+          path: download
+          retention-days: 30
+      # After the upload: a slip in this test must not cost the whole build.
       - name: Make a job in a browser
         shell: bash
         run: |
@@ -87,14 +96,6 @@ jobs:
           python -m playwright install chromium
           cp -r package package_browser
           python tests/dashboard_browser_test.py package_browser
-      # In a folder of its own, so that unpacking it anywhere does not scatter its files.
-      - run: mkdir download && mv package download/AnimationEngine
-        shell: bash
-      - uses: actions/upload-artifact@v7
-        with:
-          name: animator-windows-x64
-          path: download
-          retention-days: 30
 
   linux:
     runs-on: ubuntu-24.04
