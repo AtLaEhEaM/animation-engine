@@ -26,6 +26,7 @@ DIRECTED = {"fish", "shark", "car", "truck", "shopping_cart", "camera"}
 MOST_COPIES, MOST_SHAPES = 26, 330
 VOWELS = {"a": "open", "e": "small", "i": "wide", "o": "round", "u": "round", "y": "wide"}
 RISING = ("#FFFFFF", "#FFD23F", "#FF9F45", "#FF6B5D")
+QUIET = 1900  # So long nothing may happen, in ms.
 FIRST_SEEN = {"appear", "fall_in", "pile_up"}  # What they bring in is not there before.
 
 
@@ -44,7 +45,7 @@ class Thing:
         self.unit = unit
         self.side, self.at, self.parent, self.z = 1, (0, 0), None, 10
         self.now, self.scale, self.shown = (0, 0), 1.0, True
-        self.copies, self.pile = 0, None
+        self.copies, self.pile, self.spilled, self.close, self.base, self.edges = 0, None, 0, 1.0, 0, (0, 0)  # Of a pile.
         self.fit(1e9, 1e9)
 
     def fit(self, width, height):
@@ -72,9 +73,14 @@ class Scenery:
         self.props, self.beats, self.begin, self.until = visual["props"], beats, begin, until
         self.tall = compiler.board.get("format", "wide") == "vertical"
         self.w, self.h, self.ground = (1080, 1920, 1290) if self.tall else (1920, 1080, 870)
-        self.zoom = 0.9 if self.tall else 1.0
+        held = {each.get("holds") for each in self.props.get("cast", [])}
+        crowd = len(self.props.get("cast", [])) + sum(each.get("level", "ground") == "ground" and each["id"] not in held for each in self.props["things"])
+        self.zoom = (1.25 if crowd <= 2 else 1.08) if self.tall else 1.0
         self.place = self.props.get("place", "stage")
+        # A vertical picture has a lot of floor. The cast stands in front, and the things behind it, above the captions.
+        self.front = self.ground + (0 if not self.tall else 90 if self.place == "ocean" else 250)
         self.busy, self.count = {}, 0
+        self.words, self.held, self.mounts = [], {}, {}  # Big words: middle, half their width, size and when.
         drawings = self.props.get("drawings", {})
         self.things = {each["id"]: Thing(each, drawings.get(each["id"]), self.zoom, 1) for each in self.props["things"]}
         self.cast = {each["who"]: dict(each) for each in self.props.get("cast", [])}
@@ -130,12 +136,32 @@ class Scenery:
             self.put(thing)
         for who, each in self.cast.items():
             self.enter(who, each)
-        # A close look at something small keeps some of the scene in the picture.
-        near = {self.name(id): max(170, round((1080 / 1.7 - (thing.wide if self.tall else thing.high)) / 2)) for id, thing in self.things.items()}
-        for clip in self.c.clips:
-            if clip.get("action") == "focus" and clip["params"]["at"] in near:
-                clip["params"]["margin"] = near[clip["params"]["at"]]
         self.play()
+        self.close_looks()
+
+    def close_looks(self):
+        """A close look at something small keeps some of the scene in the picture, and never cuts through words."""
+        seen = {self.name(id): (*thing.middle(), thing.wide * thing.scale, thing.high * thing.scale, 1.35 if self.tall else 1.7) for id, thing in self.things.items()}
+        for who, each in self.cast.items():
+            wide, high = (v * SCALE[who] * self.zoom for v in BODY[who])
+            seen[self.name(who)] = (each["x"], each["y"] - (high / 2 if who == "balthazar" else 0), wide, high, 9)
+        for clip in self.c.clips:
+            if clip.get("action") != "focus" or clip["params"]["at"] not in seen:
+                continue
+            center, level, wide, high, closest = seen[clip["params"]["at"]]
+            margin = max(170, (1080 / closest - (wide if self.tall else high)) / 2)
+            labels = [(each.now[0], self.c.width_of(each.given["label"]) * 29) for each in self.things.values() if each.given.get("label") and each.shown and each.name != "sign"]
+            for x, half in sorted([(x, half) for x, _, half, _, begin in self.words if begin < clip["start_ms"] + 1500] + labels, key=lambda each: abs(each[0] - center)):
+                view = self.w * max(1 / 8, min(1, max((wide + 2 * margin) / self.w, (high + 2 * margin) / self.h))) / 2
+                middle = max(view, min(self.w - view, center))
+                if abs(x - middle) - half < view < (abs(x - middle) + half) / 0.86:
+                    margin = max(margin, (abs(x - center) + half) / 0.86 - wide / 2)
+            middle = level
+            for x, y, half, size, begin in self.words:
+                view = max(self.h / 8, min(self.h, high + 2 * margin)) / 2
+                if begin < clip["start_ms"] + 1500 and abs(x - center) < half + self.w * 0.2 and 0 < middle - y < view + size and (abs(middle - y) + size) / 0.86 > view:
+                    margin = max(margin, (middle - y + size) / 0.86 - high / 2)
+            clip["params"]["margin"] = round(min(1000, margin))
 
     def background(self):
         seed = sum(map(ord, self.id + self.place))
@@ -156,52 +182,63 @@ class Scenery:
     def arrange(self):
         """Gives everything its place. The cast comes first; things that would cover something move aside or get smaller."""
         taken = []
-        held = {each["holds"]: who for who, each in self.cast.items() if each.get("holds")}
+        held = self.held = {each["holds"]: who for who, each in self.cast.items() if each.get("holds")}
         if self.place == "ocean" and "balthazar" in self.cast and not self.cast["balthazar"].get("on"):  # Nobody stands on water.
             if "boat" not in self.things:
                 self.things["boat"] = Thing({"id": "boat", "drawing": "boat", "spot": self.cast["balthazar"]["spot"], "level": "ground", "size": "medium"}, None, self.zoom, 1)
             self.cast["balthazar"]["on"] = "boat"
-        riders = {each["on"]: who for who, each in self.cast.items() if each.get("on")}
+        self.mounts = riders = {each["on"]: who for who, each in self.cast.items() if each.get("on")}
         for who, each in self.cast.items():
             if not each.get("on"):
                 width, height = (v * SCALE[who] * self.zoom for v in BODY[who])
-                x = self.free(taken, SPOTS[each["spot"]] * self.w, self.ground - height / 2 - (60 if who == "octopus" else 0), width * 0.8, height)
+                x = self.free(taken, SPOTS[each["spot"]] * self.w, self.front - height / 2 - (60 if who == "octopus" else 0), width * 0.8, height)
                 each["x"] = x
         piles = {beat["params"].get("thing") for _, _, beat in self.beats if beat["action"] == "pile_up"}
+        flying = {beat["params"].get("thing") for _, _, beat in self.beats if beat["action"] == "fly_to"}
         order = sorted(self.things.values(), key=lambda thing: (thing.id not in riders, -thing.high))  # The large ones find it hardest.
         for thing in order:
             if thing.id in held:
                 continue
             # Close to the camera, a thing may be as large as a person. More would hide the rest.
-            thing.fit(self.w * (0.62 if thing.given.get("size") == "huge" else 0.44), (self.ground - 110) * (0.95 if thing.given.get("size") == "huge" else 0.7))
+            thing.fit(self.w * (0.62 if thing.given.get("size") == "huge" else 0.56 if self.tall else 0.44), (self.ground - 110) * (0.95 if thing.given.get("size") == "huge" else 0.7))
             sinks = 130 if self.place == "ocean" and thing.name in ("boat", "ship") else -40 if self.place == "ocean" and thing.rest == "swim" else 0
             x = SPOTS[thing.given["spot"]] * self.w
-            y = {"ground": self.ground + sinks - thing.high / 2, "air": self.ground * 0.5, "sky": self.ground * 0.24}[thing.level]
+            floor = (self.front if thing.id in riders else self.ground + (30 if self.tall else 0)) + sinks
+            y = {"ground": floor - thing.high / 2, "air": self.ground * 0.5, "sky": self.ground * 0.24}[thing.level]
             y = max(y, thing.high / 2 + 60)
             if thing.id in piles:
-                thing.fit(self.w * 0.16, self.h * 0.16)
-                y = self.ground + sinks - thing.high / 2 if thing.level == "ground" else y
+                thing.fit(self.w * (0.2 if self.tall else 0.16), self.h * 0.16)
+                y = floor - thing.high / 2 if thing.level == "ground" else y
             written = len(thing.given.get("label") or "") * 34 / thing.wide if thing.name != "sign" else 0
             aside = max(1, written, 3.2 if thing.id in piles else 0)  # A pile is wider than what it is made of, and so may a label be.
             for _ in range(4):
                 room = [box for box in taken if thing.id not in riders or box[4] != "cast"]
                 moved = self.free(room, x, y, thing.wide * aside, thing.high, keep=False)
+                if moved is None and self.tall and thing.level == "ground" and thing.id not in riders and thing.id not in piles:  # There is always room higher up.
+                    up = self.h * 0.36
+                    moved = self.free(room, x, up, thing.wide * aside, thing.high, keep=False)
+                    if moved is not None:
+                        thing.level, y = "air", up
+                        thing.fit(thing.wide, thing.high)
                 if moved is not None:
                     break
                 thing.fit(thing.wide * 0.82, thing.high * 0.82)
-                y = self.ground + sinks - thing.high / 2 if thing.level == "ground" else y
+                y = floor - thing.high / 2 if thing.level == "ground" else y
             x = moved if moved is not None else self.inside(x, thing.wide)
             taken.append((x, y, thing.wide * aside, thing.high, "thing"))
+            if thing.id in riders:  # And who stands on it.
+                width, height = (v * SCALE[riders[thing.id]] * self.zoom for v in BODY[riders[thing.id]])
+                taken.append((x, y - height / 2, width * 0.8, height, "cast"))
             thing.at = thing.now = (round(x), round(y + thing.high / 2 if thing.level == "ground" else y))
             thing.side = -1 if thing.name in DIRECTED and x > self.w / 2 else 1
-            thing.z = 5 if thing.given.get("size") == "huge" and thing.id not in riders else 50 if thing.rest == "swim" else 22 if thing.id in riders else 30
+            thing.z = 5 if thing.given.get("size") == "huge" and thing.id not in riders else 50 if thing.rest == "swim" else (52 if self.tall else 22) if thing.id in riders else 42 if thing.id in piles else 44 if thing.id in flying else 30
         for who, each in self.cast.items():
             if each.get("on"):
                 thing = self.things[each["on"]]
                 spot = thing.point("deck") if thing.points["deck"] else (thing.now[0], thing.top())
                 each["x"], each["y"], each["parent"] = spot[0], spot[1], thing
             else:
-                each["y"] = self.ground + 10
+                each["y"] = self.front + 10
             each["side"] = {"left": -1, "right": 1}.get(each.get("looks")) or (1 if each["x"] <= self.w / 2 else -1)
             if who == "octopus":
                 each["y"] -= FLOATS * self.zoom
@@ -242,13 +279,17 @@ class Scenery:
     def hand_over(self, thing, who):
         each = self.cast[who]
         thing.level = "air"
-        thing.fit(self.w * 0.5, 640 * self.zoom if thing.points["tip"] else 420 * self.zoom)
+        thing.fit(self.w * (0.34 if self.tall and len(self.cast) > 1 else 0.5), 640 * self.zoom if thing.points["tip"] else 420 * self.zoom)
         grip = thing.points["grip"] or ((thing.box[0] + thing.box[2]) / 2, thing.box[1] + (thing.box[3] - thing.box[1]) * 0.6)
         behind = grip[0] > thing.pivot[0] + (thing.box[2] - thing.box[0]) * 0.2  # Then it is turned round, so that it points away from the body.
-        thing.side, thing.rest, thing.parent, thing.z = each["side"] * (-1 if behind else 1), "still", each.get("parent"), 34 if who == "octopus" else 24
+        thing.side, thing.rest, thing.parent, thing.z = each["side"] * (-1 if behind else 1), "still", each.get("parent"), (34 if who == "octopus" else 24) + self.nearer(who)
         x, y = self.hand(who)
         thing.at = thing.now = (round(x - (grip[0] - thing.pivot[0]) * thing.k * thing.side), round(y - (grip[1] - thing.pivot[1]) * thing.k))
         thing.held = who
+
+    def nearer(self, who):
+        """What is added to the z of the cast, so that it is in front of the things in a vertical picture."""
+        return 30 if self.tall and not self.cast[who].get("parent") else 0
 
     def home(self, thing_or_none, z):
         """Fields that say to what an object belongs."""
@@ -313,7 +354,7 @@ class Scenery:
         each["name"], s = name, round(SCALE[who] * self.zoom, 3)
         each["parent"] = each.get("parent")
         position = self.local(each["parent"], (each["x"], each["y"]))
-        self.add(name, type="character", character=who, **self.home(each["parent"], 32 if who == "octopus" else 26), facing="right" if each["side"] > 0 else "left", expression=each.get("face", "neutral"),
+        self.add(name, type="character", character=who, **self.home(each["parent"], (32 if who == "octopus" else 26) + self.nearer(who)), facing="right" if each["side"] > 0 else "left", expression=each.get("face", "neutral"),
                  **({"mood": "purple"} if who == "octopus" else {}), transform={"position": position, "scale": [s, s]})
         arms = []
         if each.get("holds"):
@@ -367,7 +408,11 @@ class Scenery:
     def play(self):
         beats = [beat for _, _, beat in self.beats]
         times = self.c.moments(beats)
-        for (chunk, number, beat), begin in zip(self.beats, times):
+        first = {}
+        for beat in beats:
+            first.setdefault(beat.get("params", {}).get("thing"), beat["action"])
+        self.coming = {id for id, action in first.items() if action in FIRST_SEEN}  # Not there yet.
+        for (chunk, number, beat), begin, following in zip(self.beats, times, [*times[1:], self.until]):
             before = self.count
             params = beat.get("params", {})
             thing = self.things.get(params.get("thing"))
@@ -377,14 +422,47 @@ class Scenery:
                 getattr(self, "do_" + beat["action"])(thing, params, begin)
             for made in range(before + 1, self.count + 1):
                 self.c.origin[f"{self.id}_m{made:03}"] = (chunk, number)
-        first = {}
-        for beat in beats:
-            first.setdefault(beat.get("params", {}).get("thing"), beat["action"])
+            for i in range(1, int((following - begin - 600) // QUIET) + 1):
+                self.stir(thing, begin + i * QUIET)
         for id, action in first.items():
             if id in self.things and action in FIRST_SEEN:
                 self.c.clip(f"{self.name(id)}_hide", type="set", target=self.name(id), property="opacity", start_ms=0, value=0)
 
+    def stir(self, last, begin):
+        """Something small happens when nothing else does: a pile goes on growing, or a thing bounces."""
+        pile = next((each for each in self.things.values() if each.pile is not None and each.shown and each.copies < MOST_COPIES * 2), None)
+        if pile and pile.spilled < 5:
+            return self.spill(pile, begin)
+        there = [each for each in self.things.values() if each.shown and each.id not in self.held and not each.parent and each.id not in self.coming]
+        if there:
+            thing = last if last in there and self.count % 2 else there[self.count % len(there)]
+            k = thing.scale
+            self.clip(self.name(thing.id), "scale", begin, 420, keys=[(0, [k, k], "ease_out"), (0.3, [round(k * 1.1, 2), round(k * 0.88, 2)], "ease_out"), (0.65, [round(k * 0.95, 2), round(k * 1.1, 2)], "ease_in_out"), (1, [k, k], "linear")])
+
+    def spill(self, thing, begin):
+        """Three more fall beside the pile."""
+        thing.spilled += 1
+        first, last = thing.edges
+        for i in range(3):
+            side = 1 if (i + thing.spilled) % 2 else -1
+            out = (thing.spilled + 1) // 2
+            x = (last if side > 0 else first) + side * out * thing.wide * thing.close * (0.7 if i < 2 else 0.2)
+            y = thing.base - (thing.high * thing.close * 0.9 if i == 2 else 0)
+            self.drop(thing, (max(thing.wide / 2, min(self.w - thing.wide / 2, x)), y), begin + i * 150, thing.close)
+
+    def drop(self, thing, at, begin, k):
+        thing.copies += 1
+        i, (x, y) = thing.copies, at
+        name = self.put(thing, f"{thing.id}_c{i}", at=(round(x), round(y)), k=k)
+        self.c.clip(f"{name}_hide", type="set", target=name, property="opacity", start_ms=0, value=0)
+        self.clip(name, "opacity", max(begin, 1), value=1)
+        to = self.local(thing.parent, (x, y))
+        self.clip(name, "position", begin, 330, from_=[to[0], to[1] - round(y + 200)], to=to, easing="ease_in")
+        self.clip(name, "rotation", begin + 330, 160, keys=[(0, (-1) ** i * 7, "ease_out"), (1, (-1) ** i * (i % 3), "linear")])
+
     def show(self, thing, begin):
+        self.coming.discard(thing.id)
+
         if not thing.shown or not self.busy.get((self.name(thing.id), "opacity")):
             self.clip(self.name(thing.id), "opacity", max(begin, 1), value=1)
         thing.shown = True
@@ -426,16 +504,10 @@ class Scenery:
             row += 1
         stay = [space for space in spaces if space[1] - high > 40][:shown] or spaces[:shown]
         step = min(110, 1500 / len(stay))
-        for i, (x, y) in enumerate(stay):
-            name = self.put(thing, f"{thing.id}_c{thing.copies + i + 1}", at=(round(x), round(y)), k=k)
-            at = begin + 60 + i * step
-            self.c.clip(f"{name}_hide", type="set", target=name, property="opacity", start_ms=0, value=0)
-            self.clip(name, "opacity", max(at, 1), value=1)
-            to = self.local(thing.parent, (x, y))
-            self.clip(name, "position", at, 330, from_=[to[0], to[1] - round(y + 200)], to=to, easing="ease_in")
-            self.clip(name, "rotation", at + 330, 160, keys=[(0, (-1) ** i * 7, "ease_out"), (1, (-1) ** i * (i % 3), "linear")])
+        for i, at in enumerate(stay):
+            self.drop(thing, at, begin + 60 + i * step, k)
         self.bump(begin + 60 + len(stay) * step + 300, 20)
-        thing.copies += len(stay)
+        thing.close, thing.base, thing.edges = k, base if before is None else thing.base, (min(x for x, _ in stay), max(x for x, _ in stay))
         thing.pile = min([y - high for _, y in stay] + ([before] if before is not None else []))
         if count > 3:
             self.write(thing, f"\u00d7 {count:,}", begin + min(900, len(stay) * step), "#FFD23F", thing.pile)
@@ -447,7 +519,11 @@ class Scenery:
         half = self.c.width_of(text) * size / 2 + 14
         name = f"{self.name(thing.id)}_w{self.count}"
         x = self.safe(name, thing.now[0], half)
-        y = max(self.h * 0.085 + size * 0.7, (thing.top() if top is None else top) - size * (1.35 if thing.given.get("label") else 0.65))
+        over = thing.top() if top is None else top
+        if top is not None:  # Over what stands around the pile, too, or the words and the thing would hide each other.
+            over = min([over] + [each.top() for each in self.things.values() if each is not thing and each.shown and each.id not in self.held and each.id not in self.mounts and abs(each.now[0] - x) < half * 0.7 + each.wide * each.scale / 2 and each.middle()[1] + each.high * each.scale / 2 > top and each.top() > self.h * 0.3])
+        y = max(self.h * 0.15 + size * 0.7, over - size * (1.35 if thing.given.get("label") else 0.65))
+        self.words.append((x, y, half, size, begin))
         self.add(name, type="text", text=text, style="title", size=round(size), stages=[self.stage], layer="foreground", z=5, color=color, stroke=INK, stroke_width=round(size * 0.2), transform={"position": [round(x), round(y)], "rotation": -4})
         self.c.clip(f"{name}_hide", type="set", target=name, property="opacity", start_ms=0, value=0)
         self.clip(name, "opacity", max(begin, 1), value=1)
@@ -470,6 +546,9 @@ class Scenery:
         else:
             goal = (SPOTS.get(to, 0.5) * self.w, thing.middle()[1])
         self.show(thing, begin)
+        if thing.given.get("label") and thing.name != "sign":  # The label flies with it and stays in the picture.
+            half = self.c.width_of(thing.given["label"]) * 29 + 16
+            goal = (max(self.w * 0.1 + half, min(self.w * 0.9 - half, goal[0])), goal[1])
         goal = (goal[0], goal[1] + (thing.high * thing.scale / 2 if thing.level == "ground" else 0))
         start, end = self.local(thing.parent, thing.now), self.local(thing.parent, goal)
         far = math.dist(start, end)
