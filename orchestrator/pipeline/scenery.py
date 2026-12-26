@@ -73,6 +73,7 @@ class Thing:
 
 class Scenery:
     LABEL = 58  # The size of names.
+    CLOSEST = 1.35, 1.7  # How close the camera may come to a thing, vertical and wide.
     fades = True  # Whether an explosion clears away.
 
     def __init__(self, compiler, id, stage, visual, beats, begin, until):
@@ -85,6 +86,7 @@ class Scenery:
         self.zoom = (1.25 if crowd <= 2 else 1.08) if self.tall else 1.0
         self.place = self.props.get("place", "stage")
         self.metered = any(line.get("gauge") for line in self.c.lines)
+        self.low = self.h * (0.2 if self.metered else 0.15)  # Words stay below the clock and the counter.
         # A vertical picture has a lot of floor. The cast stands in front, and the things behind it, above the captions.
         self.front = self.ground + (0 if not self.tall else 90 if self.place == "ocean" else 250)
         self.busy, self.count = {}, 0
@@ -101,6 +103,10 @@ class Scenery:
     def add(self, id, **fields):
         self.c.objects.append({"id": id, **fields})
         self.c.origin[id] = self.id
+
+    def element(self, kind, id, of, wide, high, **more):
+        """Remembers what is shown, so that it can be measured how busy the picture is."""
+        self.c.elements.append({"id": id, "kind": kind, "of": of, "stage": self.stage, "wide": wide, "high": high, **more})
 
     def clip(self, target, property, begin, length=0, **fields):
         """A tween, keyframes or a set. Clips on one property of one object never overlap: a later one waits."""
@@ -149,7 +155,7 @@ class Scenery:
 
     def close_looks(self):
         """A close look at something small keeps some of the scene in the picture, and never cuts through words."""
-        seen = {self.name(id): (*thing.middle(), thing.wide * thing.scale, thing.high * thing.scale, 1.35 if self.tall else 1.7) for id, thing in self.things.items()}
+        seen = {self.name(id): (*thing.middle(), thing.wide * thing.scale, thing.high * thing.scale, self.CLOSEST[0 if self.tall else 1]) for id, thing in self.things.items()}
         for who, each in self.cast.items():
             wide, high = (v * SCALE[who] * self.zoom for v in BODY[who])
             seen[self.name(who)] = (each["x"], each["y"] - (high / 2 if who == "balthazar" else 0), wide, high, 9)
@@ -338,6 +344,8 @@ class Scenery:
         name = self.name(id or thing.id)
         self.add(name, type="group", **self.home(thing.parent, z or thing.z), transform={"position": self.local(thing.parent, at or thing.at)})
         self.add(name + "_in", type="group", parent=name, z=0, transform={"position": [0, 0], "scale": [thing.side, 1]})
+        if not getattr(thing, "held", None):
+            self.element("thing", name, thing.id, thing.wide * k, thing.high * k, lift=-thing.high * k / 2 if thing.level == "ground" else 0, behind=(z or thing.z) < 26)
         number = 0
         for place, part in enumerate(thing.parts):
             for shape in draw(part, thing.k * k, thing.pivot, 6 if thing.high * k > 120 else 4.5):
@@ -395,6 +403,7 @@ class Scenery:
             y = self.h * 0.085 + size * 0.6 - thing.at[1]
         ink = {"color": INK} if board else {"color": color or "#FFFFFF", "stroke": INK, "stroke_width": round(size * 0.24)}
         self.add(name, type="text", text=text, style="title", size=round(size), parent=self.name(thing.id), z=90, transform={"position": [round(x - thing.at[0]), round(y)]}, **ink)
+        self.element("words", name, thing.id, half * 2 - 32, size)
         return name
 
     # ---- The cast ----
@@ -406,6 +415,8 @@ class Scenery:
         position = self.local(each["parent"], (each["x"], each["y"]))
         self.add(name, type="character", character=who, **self.home(each["parent"], (32 if who == "octopus" else 26) + self.nearer(who)), facing="right" if each["side"] > 0 else "left", expression=each.get("face", "neutral"),
                  **({"mood": "purple"} if who == "octopus" else {}), transform={"position": position, "scale": [s, s]})
+        for kind, wide, high, lift in (("character", *BODY[who], -BODY[who][1] / 2 if who == "balthazar" else 0), ("face", 190 if who == "balthazar" else 220, 230, -445 if who == "balthazar" else -85)):
+            self.element(kind, name, who, wide, high, lift=lift)
         arms = []
         if each.get("holds"):
             if who == "balthazar":
@@ -611,10 +622,11 @@ class Scenery:
         over = thing.top() if top is None else top
         if top is not None:  # Over what stands around the pile, too, or the words and the thing would hide each other.
             over = min([over] + [each.top() for each in self.things.values() if each is not thing and each.shown and each.id not in self.held and each.id not in self.mounts and abs(each.now[0] - x) < half * 0.7 + each.wide * each.scale / 2 and each.middle()[1] + each.high * each.scale / 2 > top and each.top() > self.h * 0.3])
-        y = max(self.h * 0.15 + size * 0.7, over - size * (1.35 if thing.id in self.labelled else 0.65))
+        y = max(self.low + size * 0.7, over - size * (1.35 if thing.id in self.labelled else 0.65))
         x, y = self.beside(name, x, y, half, size, begin, thing)
         self.words.append((x, y, half, size, begin))
         self.add(name, type="text", text=text, style="title", size=round(size), stages=[self.stage], layer="foreground", z=5, color=color, stroke=INK, stroke_width=round(size * 0.2), transform={"position": [round(x), round(y)], "rotation": -4})
+        self.element("words", name, thing.id, half * 2 - 28, size)
         self.c.clip(f"{name}_hide", type="set", target=name, property="opacity", start_ms=0, value=0)
         self.clip(name, "opacity", max(begin, 1), value=1)
         self.clip(name, "scale", begin, 260, keys=[(0, [0.6, 0.6], "ease_out"), (0.6, [1.15, 1.15], "ease_in_out"), (1, [1, 1], "linear")])
@@ -645,7 +657,7 @@ class Scenery:
         names += [(x, (top + bottom) / 2, wide * 0.8, (bottom - top) / 2) for x, top, bottom, wide in self.faces()]
         for dx, dy in sorted(((dx, dy) for dx in range(-8, 9) for dy in range(-10, 5)), key=lambda to: math.hypot(to[0] * self.w * 0.05, to[1] * size * 0.5)):
             to = self.safe(name, x + dx * self.w * 0.05, half), y + dy * size * 0.5
-            if self.h * 0.15 + size * 0.7 <= to[1] <= self.ground and clear(*to):
+            if self.low + size * 0.7 <= to[1] <= self.ground and clear(*to):
                 return to
         return x, y
 
@@ -716,6 +728,7 @@ class Scenery:
         self.count += 1
         name = f"{self.name(thing.id)}_boom{self.count}"
         self.add(name, type="group", stages=[self.stage], layer="characters_front", z=70, transform={"position": [round(x), round(y)]})
+        self.element("thing", name, "the explosion", size, size)
         number = 0
         for part in kit.PROPS["explosion"]["parts"]:
             for shape in draw(part, size / 100):
@@ -839,6 +852,8 @@ def gauges(c):
     wide = 190 + max(max(map(c.width_of, texts)) * big, max(map(c.width_of, clocks)) * 50) + 40
     grown = 1.1 if tall else 1.0
     c.objects.append({"id": "gauge", "type": "group", "stages": stages, "layer": "overlay", "z": 20, "transform": {"position": [round((1080 if tall else 1920) / 2 - wide * grown / 2), 170 if tall else 60], "scale": [grown, grown]}})
+
+    c.elements.append({"id": "gauge", "kind": "panel", "of": "the counter", "stage": None, "wide": wide, "high": 152, "aside": wide / 2, "lift": 76})
 
     def inner(id, z, at, **fields):
         c.objects.append({"id": id, "parent": "gauge", "z": z, "transform": {"position": [round(v) for v in at]}, **fields})

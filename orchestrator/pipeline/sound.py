@@ -114,7 +114,7 @@ class SoundDesign:
                 self.add(Cue(cue.weight, *plays, name=cue.name))
         for who, cue in self.c.acted:
             shot = next((cut for cut in reversed(self.c.cuts) if cut["start_ms"] <= cue.begin), None) if cue else None
-            if shot and shot["stage"] in (*self.c.rooms.values(), "spotlight", "shock") and shot.get("subject", who) == who:
+            if shot and shot["stage"] in (*self.c.rooms.values(), "spotlight", "shock", "panic") and shot.get("subject", who) == who:
                 self.add(cue)
         return self.sfx(), music
 
@@ -151,7 +151,7 @@ class SoundDesign:
     def camera(self):
         """What the cut itself says: a shocked face, a jump closer, a wipe to the next picture, a world that goes grey."""
         for cut in self.c.cuts:
-            if cut["stage"] == "shock":
+            if cut["stage"] in ("shock", "panic"):
                 self.add(Cue(HUGE, (cut["start_ms"], "boom")))
             elif "transition_in" in cut:
                 self.add(Cue(SMALL, (cut["start_ms"] - 130, "swish_2")))

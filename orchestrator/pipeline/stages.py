@@ -6,17 +6,19 @@ import contextlib, os, re, shutil, subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ..agents import PROMPT_VERSION, director, illustrator, manner, researcher, reviewer, stylist, writer
+from ..agents import PROMPT_VERSION, director, illustrator, infographics, manner, researcher, reviewer, stylist, writer
 from ..documents import digest, file_digest, intact, problems, read_json, read_or_none, require, write_json
 from ..engine import EngineError
 from ..feedback import fault, of_engine
 from ..providers import ProviderError
 from ..providers.spoken import spoken_words
 from ..providers.tts import save_line
-from . import pace, qa, scene_planning
+from . import busyness, pace, qa, scene_planning
 from .build import PictureError, build
+from .compiler import Compiler
 
 REVIEWS = 3   # Rounds of writing and reviewing.
+CALMER = 2  # So often the model may plan another picture for a chunk that is too full.
 REPAIRS = 2   # How often quality assurance may send a chunk back.
 
 
@@ -254,6 +256,31 @@ def visual_planning(ctx):
             told = [of_engine(each, chunk=chunk["id"]) for each in getattr(error, "errors", [])[:5]] or [fault(f"it cannot be drawn: {type(error).__name__}: {error}", chunk=chunk["id"])]
             raise PictureError({chunk["id"]: told}, {}) from error
 
+    def scores(chunk, visual):
+        """How busy the shots of a chunk are with this picture in it."""
+        before, visuals[chunk["id"]] = visuals.get(chunk["id"]), visual
+        try:
+            planned = board()
+            made = Compiler(project_id(ctx), said, planned, alignments, actions, assets, terms=terms)
+            made.compile()
+            return busyness.measure(made, next(each for each in planned["chunks"] if each["id"] == chunk["id"]))
+        finally:
+            visuals[chunk["id"]] = before
+
+    def calm(chunk, visual):
+        """The picture made simpler by rules if it is too full, and what is still wrong with it."""
+        settled, shots = busyness.settle(visual, lambda each: scores(chunk, each))
+        if settled is not visual:
+            try:
+                attempt(chunk, settled)
+                ctx.log(f"{chunk['id']} was too busy or too empty, so code made it simpler: {busyness.summary(shots)}.")
+            except PictureError:
+                attempt(chunk, visual)
+                settled, shots = visual, scores(chunk, visual)
+        measured[chunk["id"]] = shots
+        return settled, busyness.wrong(shots)
+
+    actions, measured = ctx.engine.capabilities("actions"), {}
     for number, chunk in enumerate(story["chunks"], 1):
         ctx.progress(number - 1, len(story["chunks"]), "chunks")
         spoken = [lines[id] for id in chunk["line_ids"]]
@@ -264,6 +291,7 @@ def visual_planning(ctx):
         if found:
             try:
                 attempt(chunk, found)
+                measured[chunk["id"]] = scores(chunk, found)
                 continue
             except PictureError:
                 pass
@@ -272,8 +300,12 @@ def visual_planning(ctx):
         if component["id"] == "scene" and asked["times"] < REPAIRS:
             if mistakes:  # Something was wrong with it, or a person wants another one.
                 try:
-                    [again] = illustrator.shows(ctx.ask, sheet, [spoken], {"scene": component}, None, mistakes, chunk["shows"])
-                    chunk = {**chunk, "shows": {key: value for key, value in again.items() if key != "kind"}}
+                    if chunk.get("info"):
+                        parts = [[lines[id] for id in each["line_ids"]] for each in story["chunks"]]
+                        chunk = {**chunk, "info": infographics.design(ctx.ask, sheet, said, parts, read_or_none(ctx.job / "script/plan.json"), number - 1, mistakes)[number - 1]}
+                    else:
+                        [again] = illustrator.shows(ctx.ask, sheet, [spoken], {"scene": component}, None, mistakes, chunk["shows"])
+                        chunk = {**chunk, "shows": {key: value for key, value in again.items() if key != "kind"}}
                 except ProviderError as error:
                     if error.permanent:
                         raise
@@ -283,9 +315,38 @@ def visual_planning(ctx):
                     ctx.log(f"There is no drawing of {chunk['shows']['what']} for {chunk['id']}, so it shows the word.")
                     found = scene_planning.word_card(chunk, spoken, terms, illustrator.big_words)
                 attempt(chunk, found)
+                found, bad = calm(chunk, found)
+                for _ in range(0 if chunk.get("info") else CALMER):  # Rules did not help, so the model thinks of something else.
+                    if not bad:
+                        break
+                    kept_state = dict(vars(planner))
+                    try:
+                        [again] = illustrator.shows(ctx.ask, sheet, [spoken], {"scene": component}, None, busyness.told(chunk["id"], bad), chunk["shows"])
+                        other = planner.visual({**chunk, "shows": {key: value for key, value in again.items() if key != "kind"}}, spoken)
+                        if not other:
+                            continue
+                        attempt(chunk, other)
+                        other, left = calm(chunk, other)
+                        if busyness.off_by(left) < busyness.off_by(bad):
+                            found, bad = other, left
+                    except (PictureError, ProviderError) as error:
+                        if getattr(error, "permanent", False):
+                            raise
+                    finally:
+                        vars(planner).update(kept_state)
+                attempt(chunk, found)
+                measured[chunk["id"]] = scores(chunk, found)
+                if bad:
+                    ctx.log(f"{chunk['id']} is still not calm enough: {' '.join(busyness.told(chunk['id'], bad))}")
             except PictureError as error:
                 ctx.log(f"The picture of {chunk['id']} does not work: {error}")
                 found = None
+                if chunk.get("info"):  # Then it shows its thing instead.
+                    with contextlib.suppress(PictureError):
+                        plain = planner.visual({key: value for key, value in chunk.items() if key != "info"}, spoken)
+                        if plain:
+                            attempt(chunk, plain)
+                            found = plain
         for turn in range(ctx.attempts if component["id"] != "scene" and asked["times"] < REPAIRS else 0):
             ctx.check()
             try:
@@ -298,13 +359,18 @@ def visual_planning(ctx):
             try:
                 attempt(chunk, visual)
                 found = visual
+                measured[chunk["id"]] = scores(chunk, visual)
+                bad = busyness.wrong(measured[chunk["id"]])
+                if bad and turn + 1 < ctx.attempts:
+                    mistakes, last = busyness.told(chunk["id"], bad), ctx.last_answer
+                    continue
                 break
             except PictureError as error:
                 mine = error.mistakes.get(chunk["id"]) or [str(error)]
                 ctx.log(f"The picture of {chunk['id']} does not work yet: {' '.join(mine[:3])}")
                 mistakes, last = mine, ctx.last_answer
                 if turn + 1 == ctx.attempts:
-                    found = salvage(chunk, visual, error, attempt)
+                    found = salvage(chunk, visual, error, attempt) or found
         if not found and component["id"] not in ("scene", "diagram.steps") and "diagram.steps" in kinds and asked["times"] < REPAIRS:
             # A list is the simplest picture that still explains something.
             plan, last, mistakes = {**chunk, "visual_concept": f"The two to four main points of what is said, as a short list, each a phrase of two to five words. Each point appears when it is said. ({chunk['visual_concept']})"}, None, []
@@ -325,7 +391,9 @@ def visual_planning(ctx):
             found = scene_planning.word_card(chunk, spoken, terms, illustrator.big_words)
             attempt(chunk, found)
             ctx.warn(f"No diagram worked for {chunk['id']}, so it shows its most important words instead.")
+        visuals[chunk["id"]] = found
         write_json(kept, found)
+    ctx.log(f"How busy the pictures are: {busyness.summary(sum(measured.values(), []))}.", {"shots": [{key: value for key, value in each.items() if key in ("shot", "kind", "score", "at_ms")} for each in sum(measured.values(), [])]})
     final = board()
     final["chunks"] = [{k: v for k, v in chunk.items() if k != "effects" or v} for chunk in final["chunks"]]
     write_json(ctx.out / "storyboard/storyboard.json", require(final, "storyboard"))

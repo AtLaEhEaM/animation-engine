@@ -384,6 +384,13 @@ def stuck(text, least=3):
 ASKS = re.compile(r"^(?:so,? )?(?:i |do i |should i |can i |how do i |what do i |wait|but i )", re.I)  # Balthazar asks like this.
 
 
+def asked_for(text):
+    """The thing in "What the hell is a file stream?", or None."""
+    found = re.search(r"\bwh(?:at|o)(?:'s| (?:the \w+ |exactly )?(?:is|are)) (?:an? |the )?([\w'+# -]{3,40})\?", text, re.I)
+    words = [word for word in found[1].split() if word.lower() not in ("this", "that", "it", "going", "happening", "wrong", "on", "even", "with")] if found else []
+    return " ".join(words) if 0 < len(words) <= 3 else None
+
+
 def faults(document, topic="", idea=None, facts=""):
     """What code can see. The writer has to mend these before anybody reviews the script."""
     out, lines, words = [], document["lines"], document["word_count"]
@@ -432,6 +439,15 @@ def faults(document, topic="", idea=None, facts=""):
             out.append(fault("the time and the count were announced in the line before", **here, fix="leave them out and say only what happens and why"))
         elif told and "gauge" not in line and counted(line["text"], told["unit"]):
             out.append(fault(f"it gives another number of {told['unit']} than the {told['count']:,} that were just announced", **here, fix="leave the number out and say only what happens and why"))
+        asked = asked_for(line["text"]) if line["speaker"] == "balthazar" and place + 1 < len(lines) else None
+        if asked and not any(said_in(asked, each["text"]) for each in lines[place + 1:place + 4] if each["speaker"] == "octopus"):
+            following = next((each for each in lines[place + 1:place + 4] if each["speaker"] == "octopus" and "gauge" not in each), None)
+            if following:
+                out.append(fault(f'Balthazar has just asked what {asked} is, and nobody answers', line=following["id"], says=following["text"], fix=f'say here in one simple sentence what it is, with the words "{asked}"'))
+        clock = re.search(r"\b(?:second|minute|hour|day|week|month|year) \d[\d,]*\b", line["text"], re.I)
+        announced = [each["gauge"]["clock"].lower() for each in lines[:place + 1] if each.get("gauge")]
+        if clock and announced and "gauge" not in line and clock[0].lower() != announced[-1]:
+            out.append(fault(f"the clock already stands at {announced[-1]}", **here, wrote=clock[0], fix="leave the time out"))
         begin = (line["speaker"], *re.findall(r"[a-z0-9']+", line["text"].lower())[:3])
         begins.setdefault(begin, []).append(line["id"])
         if len(begins[begin]) == 3 and "gauge" not in line:

@@ -5,9 +5,12 @@ Times that belong to a spoken word stay references to that word. Cuts are absolu
 import re
 
 from ..agents.illustrator import clean_word, key_word
+from ..pictures.props import PROPS
+from ..pictures.shapes import draw
 from . import places
-from .moves import FADE, MOVES
+from .moves import FADE, MOVES, panic
 from .pace import GRID, LONGEST, SHORTEST, plan
+from .infographic import LAYOUTS, Infographic
 from .scenery import Scenery, gauges
 from .showing import Showing
 from .sound import SoundDesign, of_chart, of_move, of_part, of_words
@@ -23,10 +26,12 @@ CHART_MS = 2200
 WAIST = {"balthazar": -415, "octopus": -25}  # What the middle of the picture shows, from the mark.
 FACE = {"balthazar": -505, "octopus": -50}
 CLOSE = {"wide": 1.55, "vertical": 1.95}
+PANIC = 1.08  # The same for a panic, where both hands are at his head.
 PUNCH = 1.25  # How much closer the camera jumps on a strong word.
 SWAY = {"studio_wide": 40, "studio_medium": 55, "character_closeup": 34, "monitor_closeup": 20}  # How far the camera goes to either side during a shot, which is what shows the depth.
 CAPTION = 84  # The size of the captions.
-SPECIAL = {"spotlight": ("rays", 1), "shock": ("lines", 3)}  # Stages for one character: what moves behind, and how fast.
+SPECIAL = {"spotlight": ("rays", 1), "shock": ("lines", 3), "panic": ("lines", 4)}  # Stages for one character: what moves behind, and how fast.
+BLAZE = ["#7A0F12", "#B5201A", "#E0481C"]  # What a panic looks like, in every colour scheme.
 
 
 def winner(props):
@@ -172,6 +177,7 @@ class Compiler:
         self.look = storyboard.get("look", {}).get("colors", {})
         self.draws = []  # Charts: when, how long, and their props.
         self.clips, self.objects, self.stages, self.origin = [], [], [], {}
+        self.elements = []  # What the scenes show, for pipeline/busyness.py: id, kind, of, stage and size.
         self.happened, self.acted, self.punches, self.counted = [], [], [], []  # For the sounds: (stage, cue), (character, cue), when the camera jumps closer, and (ms, level) of the counter.
         self.tall = storyboard.get("format") == "vertical"
         self.rooms = {}  # The stage of each place.
@@ -243,7 +249,7 @@ class Compiler:
             if shot.get("transition", "cut") != "cut":
                 out["transition_in"] = {"type": shot["transition"], "duration_ms": min(300, stop - ms - 100)}
             self.cuts.append(out)
-            shocked = shot["stage"] == "shock"
+            shocked = shot["stage"] in ("shock", "panic")
             self.clip(f"{shot['id']}_wobble", type="action", target="camera", action="wobble", start_ms=ms, duration_ms=stop - ms, params={"amplitude": 20, "frequency": 1.6, "tilt": 1.2} if shocked else {"amplitude": 8})
             focus = shot.get("focus")
             if focus and f"{shot['id']}_focus" not in self.dropped:
@@ -319,7 +325,11 @@ class Compiler:
             sway, push = sway / 2, 1 + (push - 1) / 2
         views = [(ms, middle, zoom, -sway)]
         punch = round(self.time(shot["punch"])) if "punch" in shot else None
-        if shot["stage"] == "shock":
+        if shot["stage"] == "panic":  # Far enough away for his arms, and the explosion around him.
+            zoom *= PANIC if self.tall else PANIC * 0.86
+            middle = [self.view(shot, ms)[0][0], middle[1] + (30 if self.tall else -45)]
+            views = [(ms, middle, zoom * 0.72, 0), (min(ms + 260, stop - 50), middle, zoom, 0), (stop, middle, zoom * 1.1, 0)]
+        elif shot["stage"] == "shock":
             middle = [middle[0], middle[1] + 30]
             views = [(ms, middle, zoom * 0.8, 0), (min(ms + 380, stop - 50), middle, zoom * 1.03, 0), (stop, middle, zoom * 1.08, 0)]
         elif punch and ms + 350 <= punch <= stop - 350:
@@ -362,13 +372,15 @@ class Compiler:
                     begin = self.starts[chunk["line_ids"][0]] if chunk is not self.board["chunks"][0] else 0
                     if self.free(who, "run_to" if who == "balthazar" else "float_to", begin, begin + 900):
                         self.clip(f"{chunk['id']}_{who}_enter", type="action", target=who, action="run_to" if who == "balthazar" else "float_to", start_ms=begin, duration_ms=900, params={"mark": end})
-                for i, beat in enumerate(part["beats"], 1):
+                for i, beat in sorted(enumerate(part["beats"], 1), key=lambda each: each[1].get("action") != "panic"):  # A panic must not wait for his hands.
                     self.act(f"{chunk['id']}_{who}_{i}", who, beat)
         looks = {line["speaker"]: line for line in reversed(self.lines)}
         special = [name for name in SPECIAL if any(cut["stage"] == name for cut in self.cuts)]
         for name in special:
             self.stages.append({"id": name, "environment": "concept_stage"})
-            self.backdrop(name, *SPECIAL[name], bright=True)
+            self.backdrop(name, *SPECIAL[name], **({"colors": BLAZE} if name == "panic" else {"bright": True}))
+            if name == "panic":
+                self.explosions(name)
         gone = None
         for cut in self.cuts:  # A shot of one character shows that one only, not a hand of the other at the side.
             alone = cut["stage"] in special or cut["preset"] == "character_closeup"
@@ -392,6 +404,8 @@ class Compiler:
         if "action" not in beat:
             return
         action, params = beat["action"], dict(beat.get("params", {}))
+        if action == "panic":
+            return self.perform(id, who, panic(min(params.get("ms", 1500), self.end - 60 - begin)), action, beat["at"], begin)
         if action in MOVES[who]:
             return self.perform(id, who, MOVES[who][action], action, beat["at"], begin)
         length = ACTS.get(action, 1200)
@@ -436,6 +450,26 @@ class Compiler:
         self.objects.append({"id": stage + "_bg", "type": "component", "component": "backdrop.pattern", "stages": [stage], "layer": "background", "z": 1, "transform": {"position": [960, 540] if wide else [540, 960]},
                              "props": {"pattern": pattern, "speed": speed, **({} if wide else {"width": 1188, "height": 2112}), **more}})
 
+    def explosions(self, stage):
+        """Behind a character who panics, one explosion after another bursts out of the middle."""
+        around_him = [540, 1000] if self.tall else [960, 480]
+        size = 1700
+        for number, cut in enumerate(cut for cut in self.cuts if cut["stage"] == stage):
+            stop = next((each["start_ms"] for each in self.cuts if each["start_ms"] > cut["start_ms"]), self.end)
+            x = self.view(cut, cut["start_ms"])[0][0]
+            name = f"{stage}_boom_{number}"
+            self.objects.append({"id": name, "type": "group", "stages": [stage], "layer": "background", "z": 10 + number, "transform": {"position": [round(x), around_him[1]]}})
+            for i, shape in enumerate(shape for part in PROPS["explosion"]["parts"] for shape in draw(part, size / 100, ink=9)):
+                self.objects.append({"id": f"{name}_{i}", "parent": name, "z": i, **shape})
+            self.clip(f"{name}_on", type="set", target=name, property="visible", start_ms=cut["start_ms"], value=True)
+            if cut["start_ms"] > 0:
+                self.clip(f"{name}_off", type="set", target=name, property="visible", start_ms=0, value=False)
+            steps = max(2, int((stop - cut["start_ms"] - 40) // 240))
+            rows = [{"offset_ms": i * 240, "value": [0.35, 0.35] if not i else [1.08, 1.08] if i % 2 else [0.94, 0.94], "easing": "ease_out" if not i else "ease_in_out"} for i in range(steps + 1)]
+            if cut["start_ms"] + steps * 240 < self.end:
+                rows[-1].pop("easing")
+                self.clip(f"{name}_pulse", type="keyframes", target=name, property="scale", start_ms=cut["start_ms"], keys=rows)
+
     def on_screen(self, name, spans):
         """The monitor shows something for these times, but not behind a face, where it would be cut off."""
         changes, shown = {}, True
@@ -466,7 +500,7 @@ class Compiler:
             if clear and each["visual"]["props"].get("place", "stage") == "stage":
                 self.backdrop(stage, each["background"], **({"colors": other} if other else {}))
             if each["visual"]["component"] == "scene":
-                (Showing if clear else Scenery)(self, id, stage, each["visual"], each["beats"], each["from"], each["until"]).build()
+                (Infographic if each["visual"]["props"].get("layout") in LAYOUTS else Showing if clear else Scenery)(self, id, stage, each["visual"], each["beats"], each["from"], each["until"]).build()
                 titles.append((each["from"], each["until"]))
                 continue
             self.backdrop(stage, each["background"], **({"colors": other} if other else {}))

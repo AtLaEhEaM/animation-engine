@@ -12,7 +12,7 @@ from ..documents import slug
 from ..feedback import block
 from ..pictures import places
 from ..providers import ProviderError
-from . import many, obj, one_of, text
+from . import infographics, many, obj, one_of, text
 from .doubts import doubts, numbers
 from .mend import mend
 from .researcher import as_text
@@ -86,13 +86,15 @@ def concepts(ask, sheet, script, components, idea=None):
     technical = programming(sheet["topic"])
     kinds = choices if technical else {"scene": choices["scene"]}
     answer = shows(ask, sheet, parts, kinds, idea)
+    explained = infographics.design(ask, sheet, script, parts, idea)
+    answer = [{**plan, "kind": "scene"} if place in explained else plan for place, plan in enumerate(answer)]
     plans = sober(answer, parts, as_text(sheet))
     chunks = []
     for number, (part, plan) in enumerate(zip(parts, plans), 1):
-        kind = plan["kind"]
-        chunks.append({"id": f"chunk_{number:02}", "line_ids": [line["id"] for line in part], "estimated_duration_ms": max(1000, min(15000, sum(map(estimate, part)))), "visual_concept": in_words(plan),
+        kind, info = plan["kind"], explained.get(number - 1)
+        chunks.append({"id": f"chunk_{number:02}", "line_ids": [line["id"] for line in part], "estimated_duration_ms": max(1000, min(15000, sum(map(estimate, part)))), "visual_concept": infographics.in_words(info) if info else in_words(plan),
                        "preset": "concept_stage", "camera_note": "new picture", "required_assets": [], "required_components": [kind], "transition": "zoom_through" if number == 2 else "wipe_left" if number % 3 == 0 else "cut",
-                       **({"shows": {key: value for key, value in plan.items() if key != "kind"}} if kind == "scene" else {})})
+                       **({"shows": {key: value for key, value in plan.items() if key != "kind"}} if kind == "scene" else {}), **({"info": info} if info else {})})
     return {"schema_version": "1.0", "kind": "story_chunks", "script_revision": script["revision"], "chunks": chunks}
 
 

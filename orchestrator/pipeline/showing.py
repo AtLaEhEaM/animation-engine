@@ -21,14 +21,15 @@ def home(names):
 
 
 class Showing(Scenery):
+    CLOSEST = 1.12, 1.4  # Nearer, the name of the thing would lie under the captions.
     fades = False  # After an explosion the picture would be empty.
 
     def __init__(self, *given):
         super().__init__(*given)
         self.layout, self.count_of = self.props["layout"], self.props.get("count", 1)
-        self.middle_x, self.middle_y = (self.w / 2, 760) if self.tall else (self.w / 2, 420)
+        self.middle_x, self.middle_y = (self.w / 2, 740) if self.tall else (self.w / 2, 420)
         self.LABEL = 118 if self.tall else 84
-        self.room = (900, 800) if self.tall else (1300, 520)
+        self.room = (900, 740) if self.tall else (1300, 520)
 
     def background(self):
         if self.place != "stage":
@@ -92,6 +93,7 @@ class Showing(Scenery):
         if size:
             y = max(y for _, y in self.grid) + thing.high / 2 + size * 0.8
             self.add(name, type="text", text=text, style="title", size=round(size), stages=[self.stage], layer="foreground", z=4, color="#FFFFFF", stroke=INK, stroke_width=round(size * 0.24), transform={"position": [round(self.middle_x), round(y)]})
+            self.element("words", name, thing.id, self.c.width_of(text) * size, size)
         return name
 
     def do_pile_up(self, thing, params, begin):
@@ -110,4 +112,4 @@ class Showing(Scenery):
         return landed
 
     def size(self, thing, begin, factor):
-        super().size(thing, begin, 1.16 if factor > 1 else factor)
+        super().size(thing, begin, 1.08 if factor > 1 else factor)

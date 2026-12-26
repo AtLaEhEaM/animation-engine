@@ -168,6 +168,8 @@ class LocalLlm(LlmProvider):
             answer = parse(text)
         except ValueError as error:
             raise WrongAnswer(role, [fault(f"it is not JSON: {error}", wrote=text[-120:] or "nothing", fix="answer with one JSON object and nothing else")]) from None
+        if role == "infographic designer":
+            answer["infographics"] = answer["infographics"][:schema["properties"]["infographics"]["minItems"]]
         return checked(role, answer, schema)
 
     def _temperature(self, think):

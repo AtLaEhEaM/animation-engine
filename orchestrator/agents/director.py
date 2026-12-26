@@ -4,11 +4,11 @@ What the rules are after (project note on the reference Short): a cut every one 
 music; faces for feelings, pictures for facts, and back to the same few set-ups; the listener reacts; the camera
 never rests. The storyboard it writes is an ordinary file, so a person or a better model can change any of it.
 """
-import copy
+import copy, re
 
 from ..pipeline.moves import MOVES
 from ..pipeline.pace import GRID
-from .acting import Actor, punchy
+from .acting import SWEAR, Actor, punchy
 
 OTHER = {"balthazar": "octopus", "octopus": "balthazar"}
 REACTIONS = {"surprised": ("surprised", "panicked", "shocked"), "annoyed": ("angry", "annoyed", "exhausted"), "confused": ("confused", "worried"), "delighted": ("excited", "happy", "satisfied", "smug")}
@@ -17,11 +17,25 @@ CLOSE_PARTS = {"memory.stack_heap": "id", "diagram.flowchart": "node", "diagram.
 SHOCKED = ("shocked", "panicked", "surprised")
 AWAY = 4000  # After so long without a face, in ms, the next line begins with one.
 REACTIONS_MOST, PUNCHES_MOST = 7, 6  # Shots of the listener, and jumps of the camera, in one video.
+FULL = 0.5  # This share of the video shows pictures without the characters.
+PANICS, PANIC = 2, 3200  # So many outbursts fill the picture, each for so long at most, in ms.
 SHORT, LONG = 750, 2500  # A shot should stay within these, in ms.
 
 
 def snap(ms):
     return round(ms / GRID) * GRID
+
+
+def outbursts(lines):
+    """The lines that Balthazar screams alone in the picture, his hands at his head: the loudest one of every video, and one more."""
+    def loud(line):
+        text = line["text"]
+        return 3 * bool(re.search(r"\bwh(?:at|y|o|ere) the (?:hell|fuck)", text, re.I)) + 2 * (line["expression"] in SHOCKED) + ("!" in text) + bool(re.search(rf"\b(?:{SWEAR})\b", text, re.I)) + (line.get("part") == "consequence")
+    found = []
+    for number, line in sorted(enumerate(lines), key=lambda each: (-loud(each[1]), each[0])):
+        if line["speaker"] == "balthazar" and number < len(lines) - 1 and loud(line) >= (4 if found else 1) and all(abs(number - other) > 3 for other in found) and len(found) < PANICS:
+            found.append(number)
+    return {lines[number]["id"] for number in found}
 
 
 def reaction(expression):
@@ -41,6 +55,8 @@ class Director:
         self.cuts = 0
         self.actor, self.answered, self.punched, self.last_answer = Actor(), 0, 0, None
         self.mark = "left_near_monitor"  # Where Balthazar is.
+        self.outbursts = outbursts(script["lines"])
+        self.full = 0           # So long only pictures were seen, in ms.
         self.away = None        # Since when only pictures were shown.
 
     def at(self, line, ms):
@@ -171,24 +187,31 @@ class Director:
             if out and ms - out[-1]["ms"] < GRID * 2:
                 return False
             line = next((each for each in reversed(ids) if self.starts[each] <= ms + GRID // 2), ids[0])
+            if out and out[-1]["stage"] == id:
+                self.full += ms - out[-1]["ms"]
             out.append({"ms": ms, "line": line, **shot})
             return True
 
         def scene(ms, focus=None):
             new = id not in self.seen
+            if not focus and out and out[-1]["stage"] == id and "focus" not in out[-1]:  # It is there already.
+                return
             if cut(ms, stage=id, preset="concept_stage", **({"transition": chunk.get("transition", "cut")} if new and number else {}), **({"focus": f"{id}#{focus}"} if focus else {})):
                 self.seen.add(id)
 
         def face(ms, who):
             return cut(ms, stage="studio", preset="character_closeup", subject=who)
 
+        # The picture alone, unless it is one in which the characters are. Then it does not count.
+        clear, listed = not visual["props"].get("cast"), visual["props"].get("layout") in ("steps", "comparison", "facts")
+        behind = lambda ms: clear and self.full + (ms - out[-1]["ms"] if out and out[-1]["stage"] == id else 0) < FULL * (ms - 3000)
         beats = [self.time(beat["at"]) for beat in visual["beats"]]
         busy = lambda low, high: any(low <= ms < high for ms in beats)
         spans = []  # Who talks, from when to when. Lines of one speaker after another are one.
         for place, line in enumerate(ids):
             start, stop = self.starts[line] if number or place else 0, self.starts[ids[place + 1]] if place + 1 < len(ids) else ending
             who = self.lines[line]["speaker"]
-            if spans and spans[-1][0] == who:
+            if spans and spans[-1][0] == who and line not in self.outbursts and ids[place - 1] not in self.outbursts:
                 spans[-1][2] = stop
             else:
                 spans.append([who, start, stop])
@@ -205,45 +228,52 @@ class Director:
         for who, start, stop in spans:
             if who == "balthazar":
                 self.cuts += 1
-                face(start, who)
-                both = {"stage": "studio", "preset": "studio_medium"}
-                while stop - out[-1]["ms"] > LONG + 400:  # Then both of them, the picture once more, and his face again.
-                    since = out[-1]["ms"]
-                    at = since + min((stop - since) // 2, LONG - 200)
-                    if out[-1]["stage"] == "studio" and out[-1]["preset"] == "studio_medium":
-                        scene(at) if id in self.seen else face(at, "octopus")
-                    elif out[-1]["stage"] == id or out[-1].get("subject") == "octopus":
-                        face(at, who)
-                    else:
-                        cut(at, **both) if self.cuts % 2 or id not in self.seen else scene(at)
-                    self.cuts += 1
-                    if out[-1]["ms"] <= since:
-                        break
+                shouted = next((line for line in ids if line in self.outbursts and start <= self.starts[line] + GRID and self.starts[line] < stop), None)
+                if shouted:
+                    cut(start, stage="panic", preset="character_closeup", subject=who)
+                    until_then = min(stop, start + PANIC)
+                else:
+                    face(start, who)
+                    until_then = start + (1450 if behind(stop) or listed else LONG)
+                if id in self.seen or clear and not listed:  # He goes on talking, and the picture is seen again.
+                    if stop - until_then >= SHORT:
+                        scene(until_then)
+                        while stop - out[-1]["ms"] > LONG + 1500 and not listed:
+                            since = out[-1]["ms"]
+                            face(since + 2000, who) if out[-1]["stage"] == id else scene(since + 1450)
+                            if out[-1]["ms"] <= since:
+                                break
+                elif stop - until_then >= SHORT:
+                    cut(until_then, stage="studio", preset="studio_medium")
                 continue
             new = id not in self.seen
             scene(start)
             if new:
                 self.hold(visual, out[-1]["ms"], until)
                 beats = [self.time(beat["at"]) for beat in visual["beats"]]
-            while stop - out[-1]["ms"] > LONG + 700:
+            while stop - out[-1]["ms"] > LONG + 700 and not listed:  # An infographic stays until it has been read.
                 since = out[-1]["ms"]
                 at = since + 2000
                 if out[-1]["stage"] != id:
-                    scene(since + 1500)
-                elif not busy(at - 900, at + 1700) and stop - at > 1200:
+                    scene(since + 1450)
+                elif not busy(at - 1100, at + 1700) and stop - at > 1200:
                     looks += 1
-                    if looks % 2 or visual["props"].get("layout") != "one":
+                    if visual["props"].get("layout") == "one" and (looks % 2 or behind(stop)) and "focus" not in out[-1]:
+                        scene(at, "thing")
+                    elif not behind(stop):
                         face(at, "octopus")
                     else:
-                        scene(at, "thing")
+                        break
                 else:  # Something happens, so the picture stays until it has been seen.
-                    free = next((ms for ms in range(at, stop - 1200, GRID) if not busy(ms - 700, ms + 1500)), None)
-                    if free is None or not face(free, "octopus"):
+                    free = next((ms for ms in range(at, stop - 1200, GRID) if not busy(ms - 1100, ms + 1500)), None)
+                    if behind(stop) or free is None or not face(free, "octopus"):
                         break
                 if out[-1]["ms"] <= since:
                     break
         if final and ending < until:
             cut(ending, stage="studio", preset="studio_wide")
+        if out[-1]["stage"] == id:
+            self.full += until - out[-1]["ms"]
         return self.finished(chunk, out, until)
 
     def hold(self, visual, begin, until):
@@ -259,7 +289,7 @@ class Director:
         for each, following in zip(out, [*out[1:], {"ms": until}]):
             self.punch(each, following["ms"])
         for each in out:  # Every fourth face, and every shock, gets a bright background instead of the room.
-            if each["preset"] == "character_closeup":
+            if each["preset"] == "character_closeup" and each["stage"] != "panic":
                 said = self.lines[each["line"]]
                 self.faces += 1
                 if said["expression"] in SHOCKED and said["speaker"] == each["subject"] and self.shocks < 3:
@@ -311,14 +341,20 @@ class Director:
             if "mood" in said:
                 face["mood"] = said["mood"]
             beats[who].append(face)
+            screams = next((shot["ms"] for shot in self.last_shots if shot["line"] == line and shot["stage"] == "panic"), None)
+            if screams is not None:
+                stop = min([shot["ms"] for shot in self.last_shots if shot["ms"] > screams] + [begin + length + 200])
+                face["expression"] = "panicked"
+                beats[who].append({"at": self.at(line, screams), "action": "panic", "params": {"ms": round(stop - screams + 100)}})
+                said = {**said, "actions": []}
             for action in said["actions"][:1]:
                 params = {"react": {"kind": reaction(said["expression"])}, "point": {"at": "main_monitor"}, "look_at": {"at": listener}, "explain": {"line": line}}.get(action, {})
                 beats[who].append({"at": self.at(line, begin + (0 if action == "explain" else 150)), "action": action, **({"params": params} if params else {})})
             busy = {"point": 1600, "think": 1600, "wave": 1500, "react": 1200, "jump": 1000}.get(said["actions"][0], MOVES[who].get(said["actions"][0], {}).get("ms", 0)) if said["actions"] else 0
             shown = {shot["stage"] for shot in self.last_shots if shot["line"] == line}
             asked = 0 if said["actions"][:1] in ([], ["explain"]) else max(busy, 1300) + 200
-            added = self.actor.moves(said, self.words[line], "studio" in shown, asked)
-            if who == "balthazar" and not asked and length > 1800 and (not added or added[0][0] > 1500):
+            added = self.actor.moves(said, self.words[line], "studio" in shown, asked) if screams is None else []
+            if who == "balthazar" and screams is None and not asked and length > 1800 and (not added or added[0][0] > 1500):
                 beats[who].append({"at": self.at(line, begin + 100), "action": "gesture", "params": {"energy": 0.8}})
             beats[who] += [{"at": self.at(line, begin + ms), **move} for ms, move in added]
             if who == "octopus" and length > busy + 1000 and said["actions"][:1] != ["explain"]:
@@ -357,7 +393,7 @@ class Director:
             said = self.lines[shot["start_ref"]["ref"]]
             if said["speaker"] != shot["subject"]:
                 continue
-            kind = "speed_lines" if said["expression"] in SHOCKED else "grey_world" if said["expression"] == "angry" or said.get("mood") == "red" else None
+            kind = "speed_lines" if said["expression"] in SHOCKED or shot["stage"] == "panic" else "grey_world" if said["expression"] == "angry" or said.get("mood") == "red" else None
             if not kind or self.used[kind] >= (3 if kind == "speed_lines" else 2):
                 continue
             self.used[kind] += 1

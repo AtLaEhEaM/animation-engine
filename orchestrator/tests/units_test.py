@@ -16,12 +16,12 @@ except ImportError as error:
     sys.exit(0)
 
 from orchestrator import config, control, engine, feedback
-from orchestrator.agents import artist, doubts, illustrator, many, mend, obj, researcher, reviewer, stylist, subject, text, writer
+from orchestrator.agents import artist, doubts, illustrator, infographics, many, mend, obj, researcher, reviewer, stylist, subject, text, writer
 from orchestrator.api import server, studio
 from orchestrator.assets import Library
 from orchestrator.documents import digest, file_digest, problems, read_json, slug, write_json
 from orchestrator.pictures import places, props, shapes
-from orchestrator.pipeline import build, pace, runner, scene_planning, sound, stages
+from orchestrator.pipeline import build, busyness, infographic, moves, pace, runner, scene_planning, sound, stages
 from orchestrator.pipeline.runner import Record
 from orchestrator.providers import ProviderError, Unavailable, WrongAnswer, images, llm, local_model, research, tts
 
@@ -605,6 +605,64 @@ def test_clear_pictures(folder):
     assert [each["text"] for each in card["props"]["lines"]] == ["OCTANE", "RATING"] and card["beats"][0]["at"]["ref"] == "b"
     drawn = scene_planning.Planner(sheet, {"lines": lines}, lambda what, said: [{"shape": "circle", "x": 50, "y": 50, "w": 90, "h": 90, "color": "red"}])
     assert visual(shown("octane rating"), drawn)["props"]["drawings"]["thing"], "a model that may draw does so"
+
+
+def test_infographics(folder):
+    """Every video has two, with numbers that are facts, also if the model gives nothing useful."""
+    line = lambda id, who, text, part="step", **more: {"id": id, "speaker": who, "text": text, "part": part, **more}
+    parts = [[line(f"line_{i}", "octopus", text), line(f"line_{i}b", "balthazar", "Damn!")] for i, text in enumerate(("You did it.", "It explodes.", "Eight pistons move.", "A crankshaft turns 90 degrees and 8 pistons follow.", "Oil helps.", "Remember the pistons and the crankshaft."))]
+    assert infographics.chosen(parts) == [3, 5] and infographics.chosen(parts[:3]) == []
+    sheet = {**ANSWERS["researcher"][0], "topic": "V8", "central_idea": "Eight cylinders at 90 degrees."}
+    script = {"lines": sum(parts, [])}
+    item = lambda name, value="", says="": {"what": name, "name": name, "value": value, "says": says}
+    good = {"title": "The V8.", "kind": "facts", "items": [item("Pistons", "8"), item("Crankshaft", "turns", "")]}
+    wrong = {"title": "Power", "kind": "comparison", "items": [item("Pistons", "777 hp"), item("Crankshaft")]}
+    asked, idea = [], {"steps": [{"thing": thing} for thing in ("piston", "crankshaft", "oil")]}
+    ask = lambda role, prompt, schema, system="": asked.append(prompt) or {"infographics": [good, wrong]}
+    made = infographics.design(ask, sheet, script, parts, idea)
+    assert len(asked) == 2 and "777" in asked[1] and list(made) == [3, 5]
+    assert made[3]["title"] == "The V8" and made[3]["items"][1] == item("Crankshaft", "", "turns"), "a value has a number"
+    assert [each["name"] for each in made[5]["items"]] == ["piston", "crankshaft", "oil"], "the plan of the story has one"
+    climbing = [line("a", "octopus", "Now.", gauge={"clock": f"hour {n}", "count": n * 1000, "unit": "cups"}) for n in (1, 5)]
+    assert [each["value"] for each in infographics.from_plan(sheet, {"lines": climbing}, None, False)["items"]] == ["1,000", "5,000"]
+    visual = infographic.planned({"id": "chunk_04", "info": made[3]}, parts[3][:1])
+    assert visual["props"]["layout"] == "facts" and [beat["at"]["word"] for beat in visual["beats"]] == [0, 1]
+    assert infographic.amounts(["1,000", "5,000"]) == [1000, 5000] and infographic.amounts(["8", "90 degrees"]) is None and infographic.amounts(["8", None]) is None
+
+
+def test_outbursts(folder):
+    """The loudest line of Balthazar fills the picture with him, and hardly any other does."""
+    from orchestrator.agents.director import outbursts
+    said = lambda *texts: [{"id": f"line_{i}", "speaker": "balthazar" if i % 2 else "octopus", "expression": "panicked" if "!" in text else "neutral", "text": text} for i, text in enumerate(texts)]
+    assert outbursts(said("You did it.", "Me?", "It burns.", "What the hell is a file stream?!", "A pipe.", "Oh, nice.", "Yes.", "Fine.", "Bye.")) == {"line_3"}
+    assert not outbursts(said("One.", "Two.", "Three.", "Four.", "Five."))
+    held = moves.panic(2600)
+    assert held["ms"] == 2600 and held["clips"]["#hand_left"][-1]["offset_ms"] == 2600 and all(a["offset_ms"] < b["offset_ms"] for keys in held["clips"].values() for a, b in zip(keys, keys[1:]))
+    lines = [{"id": "line_1", "speaker": "balthazar", "text": "What the hell is a FileStream?!", "expression": "panicked"}, {"id": "line_2", "speaker": "octopus", "text": "Your screen melts.", "expression": "neutral"}]
+    assert writer.asked_for(lines[0]["text"]) == "FileStream" and not writer.asked_for("What the hell is this?") and not writer.asked_for("What is going on?")
+    assert "nobody answers" in " ".join(writer.faults({"lines": lines + lines[1:], "word_count": 120}))
+
+
+def test_busyness(folder):
+    """A messy picture is found and made simpler, a clear one is left alone, and an outburst may be loud."""
+    thing = lambda id, x, y, wide, high, kind="thing", **more: {"id": id, "kind": kind, "of": id, "stage": "s_v", "wide": wide, "high": high, "at": (x, y), **more}
+    def made(visual):
+        shown = [each["id"] for each in visual["props"]["things"]]
+        everything = [thing("engine", 540, 800, 700, 600), thing("name", 540, 1150, 300, 60, "words"), thing("fire", 540, 900, 900, 900), *(thing(f"extra_{i}", 100 + 90 * i, 300, 80, 80) for i in range(7))]
+        elements = [each for each in everything if each["id"] in shown or each["id"] == "name" and "engine" in shown]
+        return SimpleNamespace(elements=[{**each, "of": "engine" if each["id"] == "name" else each["of"]} for each in elements], objects=[{"id": each["id"], "transform": {"position": list(each["at"])}} for each in elements], clips=[{"type": "set", "target": "fire", "property": "opacity", "start_ms": 1500, "value": 1}, {"type": "set", "target": "fire", "property": "opacity", "start_ms": 0, "value": 0}],
+                               time=lambda ref: 1000, tall=True, end=4000, cuts=[{"id": "shot_1", "stage": "s_v", "start_ms": 0}, {"id": "shot_2", "stage": "panic", "start_ms": 3000}])
+    shots = [{"id": "shot_1", "stage": "v"}, {"id": "shot_2", "stage": "panic"}]
+    picture = lambda *ids: {"id": "v", "component": "scene", "props": {"layout": "one", "things": [{"id": id} for id in ids]}, "beats": [{"at": {"ref": "l", "word": 2}, "action": "appear", "params": {"thing": ids[0]}}]}
+    look = lambda visual: busyness.measure(made(visual), {"visuals": [visual], "shots": shots})
+    clear = picture("engine")
+    assert not busyness.wrong(look(clear)) and busyness.settle(clear, look)[0] is clear and look(clear)[1]["kind"] == "reaction"
+    messy = look(picture("engine", "fire", *(f"extra_{i}" for i in range(7))))
+    assert messy[0]["score"] > 60 and messy[0]["hidden"][0][2]["id"] == "fire" and messy[0]["at_ms"] >= 1500, messy
+    assert "too full" in busyness.told("chunk_01", busyness.wrong(messy))[0]
+    settled, after = busyness.settle(picture("engine", "fire", *(f"extra_{i}" for i in range(7))), look)
+    assert not busyness.wrong(after) and "engine" in [each["id"] for each in settled["props"]["things"]] and "fire" not in [each["id"] for each in settled["props"]["things"]]
+    assert look(picture("fire"))[0]["empty"], "at first there is nothing"
 
 
 def test_opening(folder):

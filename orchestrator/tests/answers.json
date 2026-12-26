@@ -663,5 +663,53 @@
     }
    ]
   }
+ ],
+ "infographic designer": [
+  {
+   "infographics": [
+    {
+     "title": "Half every time",
+     "kind": "steps",
+     "items": [
+      {
+       "what": "book",
+       "name": "whole book",
+       "value": "",
+       "says": ""
+      },
+      {
+       "what": "scissors",
+       "name": "cut in half",
+       "value": "",
+       "says": "throw one half away"
+      },
+      {
+       "what": "question mark",
+       "name": "one name left",
+       "value": "",
+       "says": ""
+      }
+     ]
+    },
+    {
+     "title": "Remember this",
+     "kind": "comparison",
+     "items": [
+      {
+       "what": "snail",
+       "name": "One by one",
+       "value": "",
+       "says": "reads every name"
+      },
+      {
+       "what": "rocket",
+       "name": "Binary search",
+       "value": "",
+       "says": "halves the pages"
+      }
+     ]
+    }
+   ]
+  }
  ]
 }

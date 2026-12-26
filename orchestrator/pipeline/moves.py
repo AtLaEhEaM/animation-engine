@@ -32,6 +32,7 @@ def arm(side, *steps):
 
 FACE_R = (*reach("right", 30, -532), 150)
 HEAD_L, HEAD_R = (*reach("left", 104, -590, -1), 0), (*reach("right", -84, -590), 0)
+GRIP_L, GRIP_R = (*reach("left", 92, -560, -1), 0), (*reach("right", -100, -545, -1), 0)  # Both hands at the sides of his head, elbows out.
 CHEST = (*reach("right", 6, -395), 60)
 UP_L, UP_R, REST_L, REST_R = (-146, -16, 0), (146, 16, 0), (-8, -10, 0), (6, -8, 0)
 # The gesture below an arm's joints makes room for it: what he holds is put away. It ends FADE before the move, so that nothing of it is seen.
@@ -69,4 +70,17 @@ MOVES = {
         "lean_in": {"ms": 1500, "apex": 320, "with": [], "clips": {"#body": keys((0, 0), (130, -5), (340, 13), (1250, 11), (1500, 0)), "scale": keys((0, (1, 1)), (340, (1.1, 1.1)), (1250, (1.1, 1.1)), (1500, (1, 1)))}},
         "shake_head": {"ms": 1000, "apex": 160, "with": [], "clips": {"#body": keys((0, 0), (160, -12), (340, 12), (520, -11), (700, 9), (1000, 0))}},
         "nod": {"ms": 800, "apex": 200, "with": [], "clips": {"scale": keys((0, (1, 1)), (90, (0.98, 1.03)), (220, (1.06, 0.91)), (380, (0.99, 1.02)), (540, (1.05, 0.93)), (800, (1, 1))), "#body": keys((0, 0), (220, 5), (380, 0), (540, 4), (800, 0))}}}}
+
+
+def panic(ms):
+    """He grabs his head and shakes until the shot is over, which is how long this move lasts."""
+    end = max(1300, ms)
+    shaking = range(340, end - 200, 110)
+    return {"ms": end, "apex": 200, "with": BOTH, "clips": {
+        **arm("left", (0, *REST_L), (200, *GRIP_L), (end - 100, *GRIP_L), (end, *REST_L)), **arm("right", (0, *REST_R), (200, *GRIP_R), (end - 100, *GRIP_R), (end, *REST_R)),
+        "#torso": keys((0, 0), (90, 6), (230, -8), *((at, -8 + 3 * (-1) ** i) for i, at in enumerate(shaking)), (end, 0)),
+        "#head": keys((0, 0), (90, 6), (230, -12), *((at + 40, -10 + 5 * (-1) ** i) for i, at in enumerate(shaking)), (end, 0)),
+        "scale": keys((0, (1, 1)), (100, (1.05, 0.94)), (240, (0.95, 1.06)), (end - 150, (0.97, 1.04)), (end, (1, 1)))}}
+
+
 NAMES = {who: list(moves) for who, moves in MOVES.items()}

@@ -6,6 +6,7 @@ from ..agents.doubts import numbers
 from ..agents.illustrator import HAPPENS, find_word
 from ..pictures import props as kit
 from ..providers import ProviderError
+from . import infographic
 from .showing import ROWS, home
 
 NOT_SEEN = {"question_mark", "arrow", "star", "heart", "hand", "key", "eye", "table", "wave", "leaf", "film", "flag", "map", "sign", "tap", "trap", "wall", "button", "road", "door", "fire", "person", "machine", "bank", "chip", "plant", "net", "pipe", "monster", "bug", "window", "crown", "cloud", "scales", "shield", "shelf", "bridge", "mirror", "trap", "horse", "wheel", "box", "book", "server", "king"}  # Or they mean something else, such as the banks of an engine.  # In a spoken line these words hardly ever mean the thing.
@@ -67,6 +68,9 @@ class Planner:
     def visual(self, chunk, lines):
         """The visual of the storyboard, or None if there is no drawing of anything that is talked about: then the words are shown."""
         self.number += 1
+        if chunk.get("info"):
+            self.before = None
+            return infographic.planned(chunk, octavius(lines))
         shows, seen, said = chunk["shows"], octavius(lines), " ".join(line["text"] for line in lines)
         label, count = shows["label"].strip(), shows["how_many"]
         first = self.drawing(shows["what"], said)
