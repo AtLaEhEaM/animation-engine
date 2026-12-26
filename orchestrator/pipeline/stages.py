@@ -100,15 +100,15 @@ def research(ctx):
     sheets, mistakes = [], doubted
     for turn in range(ctx.attempts):
         sheet = researcher.fact_sheet(ctx.ask, brief, documents, ctx.llm.name, mistakes)
-        wrong = researcher.wrong_names(sheet, brief["topic"])
+        wrong = [*researcher.wrong_names(sheet, brief["topic"]), *researcher.made_up(sheet, documents)]
         sheets.append((len(wrong), turn, sheet))
         if not wrong:
             break
-        ctx.log(f"Fact sheet {turn + 1} is not about the topic: {' '.join(wrong)}")
+        ctx.log(f"Fact sheet {turn + 1} does not hold yet: {' '.join(wrong)}")
         mistakes = [*doubted, *wrong]
     wrong, _, sheet = min(sheets, key=lambda each: each[:2])
     if wrong:
-        ctx.warn(f"The fact sheet still uses {wrong} names that do not belong to the topic. Check the facts of this video.")
+        ctx.warn(f"{wrong} places of the fact sheet are doubtful: names that belong to something else, or numbers that are in no document. Check the facts of this video.")
     write_json(ctx.out / "brief/fact_sheet.json", require(sheet, "fact_sheet"))
 
 
@@ -121,10 +121,10 @@ def script(ctx):
     planned = ctx.job / "script/plan.json"
     idea = read_json(planned) if previous and planned.exists() else story_idea(ctx, brief, sheet)
     write_json(ctx.out / "script/plan.json", idea)
-    drafts = []
+    drafts, facts = [], f"{researcher.as_text(sheet)} {brief.get('notes', '')}"
     for turn in range(ctx.attempts + 2):  # Mending a few lines is quick.
         draft = writer.script(ctx.ask, brief, sheet, cast, revision, idea, previous, changes)
-        wrong = writer.faults(draft, brief["topic"], idea)
+        wrong = writer.faults(draft, brief["topic"], idea, facts)
         if draft["lines"] and draft["lines"][-1]["speaker"] and not problems(draft, "script"):
             drafts.append((len(wrong), turn, draft))
         if not wrong:
@@ -132,7 +132,7 @@ def script(ctx):
         ctx.log(f"Draft {turn + 1} is not good enough yet: {' '.join(wrong)}")
         # Of a script that only got worse, the better one is mended again.
         best = min(drafts, key=lambda d: (d[0], -d[1])) if drafts else (0, 0, draft)
-        previous, changes = best[2], writer.faults(best[2], brief["topic"], idea) or wrong
+        previous, changes = best[2], writer.faults(best[2], brief["topic"], idea, facts) or wrong
     if not drafts:
         raise StageError("The writer did not come up with a script that can be used.")
     best = min(drafts, key=lambda d: d[:2])[2]

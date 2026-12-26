@@ -135,7 +135,7 @@ CALLED = {  # Other words for the things above.
     "explosion": "explosions, explode, bang, blast, boom, detonation", "bomb": "bombs, dynamite, threat", "gear": "cog, mechanism", "machine": "machinery, device", "robot": "ai, robots, bot, artificial intelligence, automation", "trash_can": "bin, garbage, rubbish, trash, waste",
     "coffee": "caffeine, tea, espresso", "book": "books, library, textbook, knowledge", "key": "keys, access", "padlock": "lock, security, encryption, secure", "shield": "protection, defence, defense, firewall, immune system", "skull": "death, poison, danger, dead", "ghost": "ghosts, spirit",
     "trophy": "trophies, prize, victory", "light_bulb": "idea, bulb, invention", "rocket": "rockets, spaceship, spacecraft, launch", "pizza": "slice, lunch", "magnet": "magnetism, magnetic field", "scales": "balance, scale", "ladder": "ladders",
-    "car": "taxi, cars on the road", "chicken": "hen", "hammer": "tool, tools, repair", "camera": "photo, picture, photograph", "boat": "rowing boat", "ship": "sailing ship, vessel", "fish": "fishes", "bottle": "bottles"}
+    "car": "taxi, cars on the road", "chicken": "hen", "hammer": "tool, tools, repair", "camera": "photo, picture, photograph", "boat": "rowing boat, speedboat, motorboat", "ship": "sailing ship, vessel", "fish": "fishes", "bottle": "bottles"}
 
 
 def plain(words):

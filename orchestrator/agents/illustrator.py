@@ -46,7 +46,7 @@ TEXT = {
 
 SCENE = {"id": "scene", "description": "One clear thing.", "props_schema": obj(), "actions": [{"name": "appear"}], "example": {"props": {}}}
 HAPPENS = {  # What the model may let happen, in its words, and the action of the engine.
-    "pops up": "appear", "falls in": "fall_in", "shakes": "shake", "grows": "grow", "shrinks": "shrink", "explodes": "burst", "goes to the other one": "fly_to", "is wrong, crossed out": "cross_out", "is right, ticked": "tick"}
+    "pops up": "appear", "falls in": "fall_in", "shakes": "shake", "grows": "grow", "explodes": "burst", "goes to the other one": "fly_to", "is wrong, crossed out": "cross_out", "is right, ticked": "tick"}
 TECHNICAL = 2  # So many pictures of a video may be code, diagrams or charts.
 WORDS = 1  # So many may be only huge words.
 
@@ -131,8 +131,8 @@ Rules:
 - Each part shows something else than the part before, or something else happens to it.
 
 For each part:{choice}
-- what: the thing to see, as you would order the drawing: one to three words, a solid thing with a shape, such as "V8 engine", "crankshaft", "heart" or "banknote". Never an idea such as power, smoothness or danger.
-- how_many: 1 for nearly all. The exact number where the number is the point, such as 8 for eight cylinders. A large number for a heap that buries everything.
+- what: the thing to see, as you would order the drawing: one to three words, a solid thing with a shape, such as "V8 engine", "crankshaft", "heart" or "banknote". Never an idea or a layout such as power, V-shape or danger: then take the thing that has it.
+- how_many: 1 for nearly all, also for a thing that has many parts. The exact number where the number is the point, such as 8 for eight cylinders. A large number for a heap that buries everything.
 - beside: a second thing, only if the part compares two things or something goes from one to the other. Else empty.
 - label: what is written under the thing: its name or the one number that counts, at most 14 letters. beside_label: the same for the second thing, else empty.
 - happens: what the thing does.

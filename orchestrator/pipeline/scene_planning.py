@@ -8,7 +8,8 @@ from ..pictures import props as kit
 from ..providers import ProviderError
 from .showing import ROWS, home
 
-NOT_SEEN = {"question_mark", "arrow", "star", "heart", "hand", "key", "eye", "table", "wave", "leaf", "film", "flag", "map", "sign", "tap", "trap", "wall", "button", "road", "door", "fire", "person", "machine"}  # In a spoken line these words hardly ever mean the thing.
+NOT_SEEN = {"question_mark", "arrow", "star", "heart", "hand", "key", "eye", "table", "wave", "leaf", "film", "flag", "map", "sign", "tap", "trap", "wall", "button", "road", "door", "fire", "person", "machine", "bank", "chip", "plant", "net", "pipe", "monster", "bug", "window", "crown", "cloud", "scales", "shield", "shelf", "bridge", "mirror", "trap", "horse", "wheel", "box", "book", "server", "king"}  # Or they mean something else, such as the banks of an engine.  # In a spoken line these words hardly ever mean the thing.
+EXPLODES = re.compile(r"\b(?:explo\w*|blow\w*|blew|burst\w*|bang\w*|boom\w*|crash\w*|bomb\w*|detonat\w*)\b", re.I)
 WITH_HIM = 2  # So many pictures may have Balthazar in them.
 
 
@@ -47,7 +48,7 @@ class Planner:
         self.topic, self.counters = sheet["topic"], counts(script["lines"])
         self.known = numbers(" ".join([line["text"] for line in script["lines"]] + [sheet["central_idea"], *sheet["examples"], *(concept["definition"] for concept in sheet["concepts"])]))
         self.drawer, self.drawn = drawer, {}  # What the model drew itself, by its name.
-        self.before, self.with_him = None, 0
+        self.before, self.with_him, self.number = None, 0, 0
 
     def drawing(self, what, said):
         """The name of a ready drawing, or parts that the model drew, or None."""
@@ -65,6 +66,7 @@ class Planner:
 
     def visual(self, chunk, lines):
         """The visual of the storyboard, or None if there is no drawing of anything that is talked about: then the words are shown."""
+        self.number += 1
         shows, seen, said = chunk["shows"], octavius(lines), " ".join(line["text"] for line in lines)
         label, count = shows["label"].strip(), shows["how_many"]
         first = self.drawing(shows["what"], said)
@@ -83,7 +85,11 @@ class Planner:
         if count > ROWS and gauge:
             count = gauge["count"]  # One picture shows one number.
         action = HAPPENS[shows["happens"]]
-        him = shows["balthazar"] and self.with_him < WITH_HIM and isinstance(first, str)
+        him = shows["balthazar"] and shows["place"] != "stage" and self.number > 2 and self.with_him < WITH_HIM and isinstance(first, str)  # The real thing comes first.
+        if action == "burst" and not (EXPLODES.search(said) or lines[-1].get("part") == "consequence"):  # Small models let everything explode.
+            action = "shake"
+        if count <= ROWS and (first == kit.find(self.topic) or float(count) not in self.known):
+            count = 1
         drawings, things = {}, []
         for id, drawing, name in (("thing", first, label), ("other", second if count == 1 and not him else None, shows["beside_label"].strip())):
             if drawing:

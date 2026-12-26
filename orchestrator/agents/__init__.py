@@ -3,7 +3,7 @@
 PROMPT_VERSION is part of the input hash of every stage that asks the model, so changing a prompt makes old results
 out of date. Raise it with every change.
 """
-PROMPT_VERSION = 15
+PROMPT_VERSION = 16
 
 CHANNEL = """You work for a channel of short, funny animated videos that explain anything to curious people: cars, the body, money, space, computers.
 Two characters talk:

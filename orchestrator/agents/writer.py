@@ -99,7 +99,7 @@ def plan(ask, brief, sheet, previous=None, wrong=()):
 - rate, per: how many of them come in one second, minute, hour or day in a busy real case. A number that is possible{"" if programming(brief["topic"]) else ", and that stands in the facts"}.
 - growth: why the mistake brings so many of them, one true sentence.
 - steps: three or four moments, each later than the one before. number and time: when it is, for example 1 and minute. The last is at least {CLIMB} times as late as the first. How many there are by then is calculated from the rate, so do not write numbers. happens: what is true at that moment and why, one short sentence of plain fact, with a new fact in every step, so that all steps together explain the whole thing. seen: what the heap or the crowd does to Balthazar at that moment, big and funny."""
-    facts = """- steps: four or five facts, in the order in which one leads to the next. Together they are the answer. thing: the one real part or thing that this step is about, one to three words, such as a part of a machine or an organ. A different one in every step. happens: what it does and what follows from that, one short sentence of plain fact, with its real number if there is one. seen: how that brings Balthazar one step closer to the disaster, big and funny. Invent no numbers, no times and no statistics."""
+    facts = """- steps: four or five facts, in the order in which one leads to the next. Together they are the answer. thing: the one real part or thing that this step is about, one to three words, such as a part of a machine or an organ. A different one in every step. happens: what it does and what follows from that, one whole sentence that somebody who never heard of it understands, with its real number if there is one. seen: how that brings Balthazar one step closer to the disaster, big and funny. Invent no numbers, no times and no statistics."""
     prompt = f"""{CHANNEL}
 
 Every video follows one formula:
@@ -119,10 +119,10 @@ The facts:
 
 - answer: the answer to the topic, as one tells a friend, in one or two short sentences. If the topic asks what something is, say what it is, what it is made of and why that matters.
 - must_say: two to four words or names without which nobody understands the answer, copied from the answer. They are heard in the video.
-- mistake: the one concrete thing that people do wrong with this, or do without knowing better. An action, not an opinion. If the topic only asks what something is, it is what somebody does who has no idea what it is. If it is an attack, it is what the victim does.
+- mistake: the one concrete thing that people do wrong with this, or do without knowing better. Something he does with his hands, not something he thinks. If the topic only asks what something is, he buys, uses or breaks one and has no idea what is inside, for example. If it is an attack, it is what the victim does.
 - truth: what this really leads to. One sentence.
-- statement: the accusation, at most 10 words. It begins with "You just", names the action from the mistake, and sounds like a crime.
-- consequence: at most 10 words, with fucking, damn or shit inside the sentence, the way people really talk. A wild exaggeration of the truth, about a thing or a person that everybody can picture: something burns, explodes, drowns, gets buried, robbed or fired. Not a technical term.
+- statement: the accusation, at most 10 words. It begins with "You just", names the action from the mistake, and sounds like a crime. Never "You just thought" or "You just assumed".
+- consequence: something terrible for him, at most 10 words, with fucking, damn or shit inside the sentence, the way people really talk. A wild exaggeration of the truth, about a thing or a person that everybody can picture: something burns, explodes, drowns, gets buried, robbed or fired. Not a technical term.
 {heap if clocked else facts}
 - fix: what exactly to do instead, and why that works. One or two sentences with the actual name of the thing to use.
 - joke: a silly detail that belongs to this story and can come back at the end. One sentence.
@@ -133,13 +133,25 @@ Only the exaggeration in statement, consequence, seen and joke is invented. Mist
     if previous:
         prompt += block(wrong, previous)
     counting = dict(counter=text(30), rate={"type": "integer", "minimum": 1, "maximum": 1000000}, per=one_of(TIMES), growth=text(200), steps=many(obj(number={"type": "integer", "minimum": 1, "maximum": 999}, time=one_of(TIMES), happens=text(200), seen=text(160)), 3, 4))
-    schema = obj(pitches=many(obj(statement=text(90), consequence=text(90)), 3, 3), answer=text(260), must_say=many(text(24), 2, 4), mistake=text(160), truth=text(200), statement=text(90), consequence=text(90),
+    schema = obj(pitches=many(obj(statement=text(130), consequence=text(130)), 3, 3), answer=text(260), must_say=many(text(24), 2, 4), mistake=text(160), truth=text(200), statement=text(130), consequence=text(130),
                  **(counting if clocked else {"steps": many(obj(thing=text(30), happens=text(200), seen=text(160)), 4, 5)}), fix=text(260), joke=text(160))
     answer = ask("story editor", prompt, schema, "You invent absurd, funny stories that teach something true.", think=True)
+    answer.update({name: answer[name].rstrip(" *,") for name in ("statement", "consequence")})
     if not clocked:
-        return answer
+        return {**answer, "must_say": keys(answer)}
     many_by = lambda step: answer["rate"] * step["number"] * TIMES[step["time"]] / TIMES[answer["per"]]
     return {**answer, "steps": [{"clock": clock(step), "count": rounded(many_by(step)), **step} for step in answer["steps"]]}
+
+
+def keys(idea):
+    """The words that have to be heard: those that the model names, and every number of the answer with what it counts,
+    such as eight cylinders, because without them nobody has learned what it is."""
+    found = [f"{number} {thing}" for number, thing in re.findall(r"\b(\d+|two|three|four|five|six|seven|eight|nine|ten|twelve)[- ]([a-z]{3,})", idea["answer"], re.I)]
+    out = []
+    for each in [*found, *idea["must_say"]]:
+        if not any(said_in(each, other) for other in out):
+            out.append(each)
+    return out[:5]
 
 
 def clock(step):
@@ -173,6 +185,8 @@ def flaws(idea, sheet=None):
         out += [fault("this is not in the answer", field="must_say", wrote=each, fix="copy the words from the answer") for each in idea["must_say"] if not said_in(each, idea["answer"])]
     if not idea["statement"].lower().startswith("you"):
         out.append(fault("the accusation is not about what he did", field="statement", wrote=idea["statement"], fix='begin with "You just"'))
+    if re.match(r"you(?: just|'ve just)? (?:thought|assumed|believed|think|assume|believe|said|claimed)\b", idea["statement"], re.I):
+        out.append(fault("this is an opinion, and nobody can see it", field="statement", wrote=idea["statement"], fix="accuse him of something that he did with his hands"))
     if not SWEARING.search(idea["consequence"]):
         out.append(fault("the consequence is too polite", field="consequence", wrote=idea["consequence"], fix="say it with fucking, damn or shit in the middle of the sentence, for example before the thing that explodes"))
     foreign = re.findall(r"[^\u0000-\u024f\u2000-\u22ff]+", " ".join([*(value for value in idea.values() if isinstance(value, str)), *(step[key] for step in idea["steps"] for key in ("happens", "seen"))]))
@@ -267,7 +281,8 @@ The form:
 {"- These words are heard in what Octavius says: " + ", ".join(idea["must_say"]) + "." if idea.get("must_say") else ""}
 
 Rules:
-- Every line has 5 to 12 words. It is a short video, so leave out everything that is not needed. Every line is complete and ends with a full stop, a question mark or an exclamation mark.
+- {"Every line has 5 to 12 words." if climbs(idea) else "What Octavius explains in a step has 10 to 18 words, every other line 5 to 12."} It is a short video, so leave out everything that is not needed. Every line is a whole sentence with a verb, and ends with a full stop, a question mark or an exclamation mark. Never a heading with a colon, never a list of keywords.
+- The viewer has never heard of any of this. Octavius says what a thing is and what it does before he uses its name for anything else.
 - They swear like friends who have worked all night, in three to six lines, never at a group of people. The swear word stands inside the sentence, as in "what the hell is", "a fucking" thing, "holy shit, that is" or "your damn" thing, and never alone at the end.
 - They talk to each other: Octavius says "you" to Balthazar and never tells about him.
 - Present tense. Short sentences. Dry humour. Concrete things that can be seen and drawn, with their actual names and numbers. No greeting, no introduction, no "Exactly!", and no line that only repeats what was just said.
@@ -324,7 +339,7 @@ What is true here: {idea.get('answer', "")} {idea['mistake']} {idea['truth']} {i
 Some lines are not good enough. Write a new text for each of them, and only for them:
 {bullets(" ".join(said) for said in wrong.values())}
 
-Each new line has 5 to 12 words, is a complete sentence, says something new, fits between the lines around it and sounds like that speaker. Octavius says "you" to Balthazar. Write only what is spoken, without the name of the speaker."""
+Each new line has 5 to {12 if climbs(idea) else 16} words, is a whole sentence with a verb and without a colon, says something new, fits between the lines around it and sounds like that speaker. Octavius says "you" to Balthazar. Write only what is spoken, without the name of the speaker."""
     answer = ask("script doctor", prompt, obj(**{id: text(160, 3) for id in wrong}), "You make single lines of dialogue shorter, truer and funnier.", think=True)
     lines = [{**line, "text": clean(SPEAKER.sub("", answer[line["id"]])) or line["text"]} if line["id"] in answer else line for line in document["lines"]]
     return {**document, "revision": revision, "word_count": count_words(lines), "lines": lines}
@@ -369,13 +384,14 @@ def stuck(text, least=3):
 ASKS = re.compile(r"^(?:so,? )?(?:i |do i |should i |can i |how do i |what do i |wait|but i )", re.I)  # Balthazar asks like this.
 
 
-def faults(document, topic="", idea=None):
+def faults(document, topic="", idea=None, facts=""):
     """What code can see. The writer has to mend these before anybody reviews the script."""
     out, lines, words = [], document["lines"], document["word_count"]
     if words < LEAST:
         out.append(fault("the script is too short", measured=f"It has only {words} words", allowed=ASKED, fix=f"add {125 - words} words by adding lines to the steps"))
     if words > MOST:
         out += shorter(document, words - MOST + 10)
+    known = numbers(f"{facts} {topic} {idea if climbs(idea or {}) else ''}") if facts else None
     spoken = " ".join(line["text"] for line in lines if line["speaker"] == "octopus")
     missing = [each for each in (idea or {}).get("must_say", []) if not said_in(each, spoken)]
     places = [line for line in lines if line["speaker"] == "octopus" and line.get("part") in ("step", "fix", "lesson") and "gauge" not in line]
@@ -397,6 +413,11 @@ def faults(document, topic="", idea=None):
             out.append(fault("the swear word stands alone at the end, and nobody talks like that", **here, fix="put it inside the sentence, or leave it out"))
         if line["speaker"] == "octopus" and line.get("part") in ("fix", "lesson") and (ASKS.match(line["text"]) and line["text"].rstrip().endswith("?")):
             out.append(fault("Balthazar would say this, but it is Octavius who speaks", **here, fix="let him explain it, with certainty"))
+        if "gauge" not in line and re.match(r"[^.!?:]{2,40}: ", line["text"]):
+            out.append(fault("this is a heading with keywords, and nobody talks like that", **here, fix="say it as a whole sentence with a verb, which somebody understands who never heard of it"))
+        made_up = sorted(value for value in numbers(line["text"]) - known if value > 12) if known and "gauge" not in line else []
+        if made_up:
+            out.append(fault("this number is not in the facts", **here, wrote=", ".join(f"{value:g}" for value in made_up), fix="leave the number out"))
         if stuck(line["text"]):
             out.append(fault("it says the same words again and again", **here, fix="say it once, and add something new"))
         if line["speaker"] == "balthazar" and OCTOPUS.search(line["text"]):

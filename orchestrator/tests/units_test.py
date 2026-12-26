@@ -437,7 +437,7 @@ def test_notes_of_a_video(folder):
     desk = control.Desk(settings(folder))
     refuses(control.Refused, lambda: desk.submit("Stacks", notes="x" * 6001))
     assert "notes" not in desk.submit("Stacks", notes="  ")["brief"]
-    given, read = desk.submit("Stacks", notes=" A stack grows down. ")["brief"], []
+    given, read = desk.submit("Stacks", notes=" A stack grows down. 19, 25, 31, 47. ")["brief"], []
     others = [{"title": t, "location": t, "text": t} for t in ("a", "b")]
     ctx = SimpleNamespace(brief=given, job=folder, out=folder, attempts=3, notes=lambda stage: {}, warn=read.append, log=lambda text, data: read.append(data["documents"]), llm=SimpleNamespace(name="fake"),
                           research=SimpleNamespace(documents=lambda topic: (others, [])), ask=lambda role, prompt, *rest, **more: read.append(prompt) or json.loads(json.dumps(ANSWERS).replace("model_knowledge", "source_1"))["researcher"][0])
@@ -445,6 +445,8 @@ def test_notes_of_a_video(folder):
     stages.topic(ctx)
     stages.research(ctx)
     assert read[0] == ["brief/brief.json", "a"] and "A stack grows down." in read[1]
+    odd = researcher.made_up({**ANSWERS["researcher"][0], "topic": "Stacks"}, [{"text": "3, 8, 12, 19 and 25."}])
+    assert len(odd) == 1 and "examples 1" in odd[0] and "31, 47" in odd[0] and not researcher.made_up({**ANSWERS["researcher"][0], "topic": "Stacks"}, [])
 
 
 def test_facts_about_the_topic(folder):
@@ -582,22 +584,27 @@ def test_clear_pictures(folder):
     planner = lambda: scene_planning.Planner(sheet, {"lines": lines})
     visual = lambda shows, plan=None: (plan or planner()).visual({"id": "chunk_01", "shows": shows}, lines)
     one = visual(shown("piston", label="piston", happens="explodes", moment="crankshaft"))
-    assert one["props"]["layout"] == "one" and [(beat["action"], beat["at"]["ref"], beat["at"]["word"]) for beat in one["beats"]] == [("appear", "b", 0), ("burst", "b", 4)]
+    assert one["beats"][1]["action"] == "shake", "nobody speaks of an explosion"
+    one = visual(shown("piston", label="piston", happens="is wrong, crossed out", moment="crankshaft"))
+    assert one["props"]["layout"] == "one" and [(beat["action"], beat["at"]["ref"], beat["at"]["word"]) for beat in one["beats"]] == [("appear", "b", 0), ("cross_out", "b", 4)]
     eight = visual(shown("piston", how_many=8))
     assert (eight["props"]["layout"], eight["props"]["count"]) == ("many", 8)
     assert visual(shown("piston", how_many=70))["beats"][0]["params"]["count"] == 3000, "one picture shows one number"
     two = visual(shown("inline engine", beside="V8 engine", happens="goes to the other one", moment="push"))
     assert two["props"]["layout"] == "two" and [each["drawing"] for each in two["props"]["things"]] == ["inline_engine", "v8_engine"] and two["beats"][-1]["params"] == {"thing": "thing", "to": "other"}
-    him = visual(shown("password", balthazar=True, place="ocean", happens="goes to the other one"))
+    later = planner()
+    later.number = 2
+    him = visual(shown("password", balthazar=True, place="ocean", happens="goes to the other one"), later)
+    assert "layout" in visual(shown("password", balthazar=True, place="ocean"))["props"], "at first the thing itself is shown"
     assert him["props"]["cast"][0]["holds"] == "rod" and "layout" not in him["props"]
-    assert visual(shown("firing order"))["props"]["things"][0]["drawing"] == "piston", "it is talked about"
+    assert visual(shown("octane rating"))["props"]["things"][0]["drawing"] == "piston", "it is talked about"
     lines[1]["text"] = "Torque comes early and stays flat."
     again = planner()
-    assert visual(shown("firing order"), again)["props"]["things"][0]["drawing"] == "v8_engine" and visual(shown("firing order"), again) is None
-    card = scene_planning.word_card({"id": "chunk_01", "shows": shown("firing order")}, lines, set(), illustrator.big_words)
-    assert [each["text"] for each in card["props"]["lines"]] == ["FIRING", "ORDER"] and card["beats"][0]["at"]["ref"] == "b"
+    assert visual(shown("octane rating"), again)["props"]["things"][0]["drawing"] == "v8_engine" and visual(shown("octane rating"), again) is None
+    card = scene_planning.word_card({"id": "chunk_01", "shows": shown("octane rating")}, lines, set(), illustrator.big_words)
+    assert [each["text"] for each in card["props"]["lines"]] == ["OCTANE", "RATING"] and card["beats"][0]["at"]["ref"] == "b"
     drawn = scene_planning.Planner(sheet, {"lines": lines}, lambda what, said: [{"shape": "circle", "x": 50, "y": 50, "w": 90, "h": 90, "color": "red"}])
-    assert visual(shown("firing order"), drawn)["props"]["drawings"]["thing"], "a model that may draw does so"
+    assert visual(shown("octane rating"), drawn)["props"]["drawings"]["thing"], "a model that may draw does so"
 
 
 def test_opening(folder):
@@ -656,13 +663,16 @@ def test_any_subject(folder):
     idea = {"answer": "A V8 is an engine with eight cylinders in a V.", "must_say": ["eight cylinders", "V"], "statement": "You just called it a big engine.", "consequence": "It will eat your damn wallet.", "steps": steps, "fix": "Count.", "joke": "Hungry.", "mistake": "m", "truth": "t"}
     sheet = {"topic": "what is a v8 engine", "central_idea": "Eight cylinders.", "concepts": [], "examples": [], "misconceptions": [], "distinctions": [], "claims_to_avoid": []}
     ask = lambda role, prompt, schema, system="", think=False: prompts.append((prompt, schema)) or idea
-    assert writer.plan(ask, {"topic": sheet["topic"], "audience": "x", "details": []}, sheet) == idea and "rate" not in prompts[0][1]["properties"] and "counter climbs" not in prompts[0][0]
+    assert writer.plan(ask, {"topic": sheet["topic"], "audience": "x", "details": []}, sheet) == {**idea, "must_say": ["eight cylinders", "V"]} and "rate" not in prompts[0][1]["properties"] and "counter climbs" not in prompts[0][0]
     assert not writer.flaws(idea, sheet) and not writer.climbs(idea) and "crankshaft: It moves." in writer.as_idea(idea)
     assert "same thing" in writer.flaws({**idea, "steps": [steps[0], *steps[:3]]}, sheet)[0] and "not in the answer" in writer.flaws({**idea, "must_say": ["turbo"]}, sheet)[0]
     line = lambda id, who, part, text: {"id": id, "speaker": who, "part": part, "text": text, "annotation": "x"}
     script = {"word_count": 120, "lines": [line("line_01", "octopus", "step", "Your damn engine has a V shape."), line("line_02", "balthazar", "step", "A shit shape!"), line("line_03", "octopus", "fix", "So I just replace the crankshaft?")]}
     found = " ".join(writer.faults(script, sheet["topic"], idea))
     assert '"eight cylinders"' in found and 'says "V"' not in found and "Balthazar would say this" in found, found
+    script["lines"][0]["text"], script["lines"][1]["text"] = "V layout: eight cylinders, one shape.", "Shit, 30 mpg?"
+    found = " ".join(writer.faults(script, sheet["topic"], idea, "Eight cylinders."))
+    assert "heading with keywords" in found and "You wrote: 30" in found and "opinion" in writer.flaws({**idea, "statement": "You just thought it was loud."}, sheet)[0], found
 
 
 def test_sound(folder):

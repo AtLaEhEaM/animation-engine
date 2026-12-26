@@ -206,9 +206,19 @@ class Director:
             if who == "balthazar":
                 self.cuts += 1
                 face(start, who)
-                if stop - start > LONG + 400:
-                    middle = start + min((stop - start) // 2, LONG)
-                    cut(middle, **({"stage": "studio", "preset": "studio_medium"} if self.cuts % 2 else {"stage": "studio", "preset": "character_closeup", "subject": "octopus"}))
+                both = {"stage": "studio", "preset": "studio_medium"}
+                while stop - out[-1]["ms"] > LONG + 400:  # Then both of them, the picture once more, and his face again.
+                    since = out[-1]["ms"]
+                    at = since + min((stop - since) // 2, LONG - 200)
+                    if out[-1]["stage"] == "studio" and out[-1]["preset"] == "studio_medium":
+                        scene(at) if id in self.seen else face(at, "octopus")
+                    elif out[-1]["stage"] == id or out[-1].get("subject") == "octopus":
+                        face(at, who)
+                    else:
+                        cut(at, **both) if self.cuts % 2 or id not in self.seen else scene(at)
+                    self.cuts += 1
+                    if out[-1]["ms"] <= since:
+                        break
                 continue
             new = id not in self.seen
             scene(start)
