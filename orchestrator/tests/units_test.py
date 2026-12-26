@@ -15,14 +15,14 @@ except ImportError as error:
     print(f"skipped: {error}")
     sys.exit(0)
 
-from orchestrator import config, control
-from orchestrator.agents import illustrator, mend, obj, researcher, reviewer, stylist, text, writer
+from orchestrator import config, control, engine, feedback
+from orchestrator.agents import illustrator, many, mend, obj, researcher, reviewer, stylist, text, writer
 from orchestrator.api import server, studio
 from orchestrator.assets import Library
 from orchestrator.documents import digest, file_digest, problems, read_json, slug, write_json
-from orchestrator.pipeline import pace, stages
+from orchestrator.pipeline import build, pace, runner, stages
 from orchestrator.pipeline.runner import Record
-from orchestrator.providers import ProviderError, images, llm, local_model, research, tts
+from orchestrator.providers import ProviderError, Unavailable, WrongAnswer, images, llm, local_model, research, tts
 
 ANSWERS = read_json(ROOT / "orchestrator/tests/answers.json")
 
@@ -70,7 +70,7 @@ def test_language_model(folder):
     assert path == "/api/chat" and body["options"]["num_ctx"] == 9000 and body["options"]["seed"] == 1003 and body["think"] is False and body["messages"][0]["role"] == "system"
     assert "description" not in body["format"]["properties"]["name"] and len(beats) >= 2
     assert model.generate_json("writer", "", shape) == {"name": "heap"}
-    refuses(ProviderError, lambda: model.generate_json("writer", "", shape), "wrong form")
+    refuses(ProviderError, lambda: model.generate_json("writer", "", shape), "name is missing")
     refuses(ProviderError, lambda: model.generate_json("writer", "", shape), "cut off")
     refuses(ProviderError, lambda: model.generate_json("writer", "", shape), "not JSON")
     model.release()
@@ -664,6 +664,234 @@ def test_studio_routes(folder):
     assert web.post("/api/v1/jobs/..%2f..%2f/open", headers=key).status_code == 404
     assert {check["name"] for check in web.get("/api/v1/doctor").json()["data"]["checks"]} >= {"engine"}
     worker.stop(), desk.store.close()
+
+
+class Quick(control.Worker):
+    """A worker whose pipeline is a single stage that the test writes, without waiting between the tries."""
+
+    def __init__(self, made, desk, run, **stage):
+        super().__init__(made, desk.store, engine=NoEngine(), llm=llm.FakeLlm(ANSWERS))
+        self.stages, stages.STAGES[:] = list(stages.STAGES), [stages.Stage("topic", run, **stage)]
+        self.pauses, runner.PAUSES = runner.PAUSES, (0, 0)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        stages.STAGES[:], runner.PAUSES = self.stages, self.pauses
+
+    def do(self, desk):
+        id = desk.submit("Stacks")["id"]
+        return id, self.runner.run(id)
+
+
+class NoEngine:
+    def close(self):
+        pass
+
+
+def test_patience(folder):
+    """A server that is away, or a full disk, is waited for. That does not use up attempts, and the job can be stopped meanwhile."""
+    made, tries = settings(folder), []
+    desk = control.Desk(made)
+    messages = lambda id: [e["message"] for e in desk.store.events(0, id)]
+    results = lambda id: [row["result"] for row in desk.store.rows("SELECT result FROM attempts WHERE job = ? ORDER BY number", id)]
+
+    def asks(ctx):
+        def server():
+            tries.append(1)
+            if len(tries) < 3:
+                raise Unavailable("No language model answers.")
+        ctx.patiently(server)
+        write_json(ctx.out / "brief/brief.json", {})
+
+    rest, runner.Context.rest = runner.Context.rest, lambda ctx, seconds: ctx.check(pause=True)
+    try:
+        with Quick(made, desk, asks) as worker:
+            id, state = worker.do(desk)
+            assert state == "completed" and results(id) == ["completed"] and len(tries) == 3
+            assert sum("waits for up to 30 minutes" in m for m in messages(id)) == 1 and "It goes on." in messages(id)
+            made.document["limits"]["wait_for_services_s"] = 0
+            tries.clear()
+            id, state = worker.do(desk)
+            assert state == "failed" and results(id) == ["failed"], "after waiting, more attempts make no sense"
+            made.document["limits"]["wait_for_services_s"] = 1800
+            free, runner.shutil.disk_usage = runner.shutil.disk_usage, lambda path: tries.append(1) or type("Disk", (), {"free": 5 if len(tries) < 3 else 1 << 40})
+            try:
+                tries.clear()
+                id, state = worker.do(desk)
+                assert state == "completed" and any("disk is almost full" in m for m in messages(id))
+            finally:
+                runner.shutil.disk_usage = free
+
+        def away(ctx):
+            desk.store.set_job(ctx.id, wish="cancel")
+            ctx.looked = 0
+            ctx.patiently(lambda: (_ for _ in ()).throw(Unavailable("Away.")))
+        with Quick(made, desk, away) as worker:
+            assert worker.do(desk)[1] == "cancelled"
+    finally:
+        runner.Context.rest = rest
+        desk.store.close()
+
+
+def test_mishaps(folder):
+    """Unexpected errors are tried again, damaged files are made again, and a job that crashes everything is stopped."""
+    made, tries = settings(folder), []
+    desk = control.Desk(made)
+    results = lambda id: [row["result"] for row in desk.store.rows("SELECT result FROM attempts WHERE job = ? ORDER BY number", id)]
+
+    def stumbles(ctx):
+        tries.append(1)
+        if len(tries) == 1:
+            raise KeyError("odd answer")
+        write_json(ctx.out / "brief/brief.json", {"try": len(tries)})
+    with Quick(made, desk, stumbles) as worker:
+        id, state = worker.do(desk)
+        root, brief = made.jobs / id, made.jobs / id / "brief/brief.json"
+        assert state == "completed" and results(id) == ["failed", "completed"]
+        assert worker.runner.run(id) == "completed" and len(tries) == 2, "nothing to do"
+        write_json(brief, {"by": "hand"})
+        assert worker.runner.run(id) == "completed" and len(tries) == 2, "a change by hand is no damage"
+        for damage in (lambda: brief.write_bytes(bytes(40)), lambda: brief.write_bytes(b""), lambda: (root / "state/stages/topic.json").write_bytes(bytes(99)), lambda: (root / "state/stages/topic.json").write_text("{")):
+            before = len(tries)
+            damage()
+            (root / "state/notes.json").write_bytes(b"")
+            assert worker.runner.run(id) == "completed" and len(tries) == before + 1 and read_json(brief) == {"try": before + 1}
+
+        def crash(id, wish=None):
+            desk.store.set_job(id, state="running", current_stage="topic", wish=wish)
+            desk.store.run("INSERT INTO attempts (job, stage, attempt, started_at) VALUES (?, 'topic', 1, 'now')", id)
+            desk.store.recover()
+            return desk.job(id)["state"]
+        assert [crash(id) for _ in range(5)] == ["queued"] * 4 + ["failed"]
+        assert "5 times in a row" in desk.job(id)["stages"][0]["errors"][0]["message"]
+        assert crash(id, "cancel") == "cancelled" and crash(id, "pause") == "paused", "what was asked for just before the crash still counts"
+
+        # The database cannot be used for a moment, for example because the disk is full. The worker goes on afterwards.
+        desk.resume(id)
+        next_job, broken = desk.store.next_job, [1]
+
+        def flaky():
+            if broken:
+                broken.pop()
+                raise sqlite3.OperationalError("database or disk is full")
+            return next_job()
+        desk.store.next_job = flaky
+        assert worker.start()
+        until = time.monotonic() + 20
+        while desk.job(id)["state"] != "completed":
+            assert time.monotonic() < until and worker.thread.is_alive(), desk.job(id)["state"]
+            time.sleep(0.05)
+        worker.stop()
+    desk.store.close()
+
+
+ENGINE = """
+import json, sys, time
+for line in sys.stdin:
+    asked = json.loads(line)
+    say = lambda **what: print(json.dumps(what), flush=True)
+    method, name = asked["method"], asked["params"].get("project")
+    if method == "hang":
+        time.sleep(60)
+    elif method == "garbage":
+        print("{half", flush=True)
+        time.sleep(60)
+    elif method.startswith("render."):
+        say(id=asked["id"], result={"ok": True, "data": {"started": True}, "render_id": "r1"})
+        for i in range(8 if name == "slow" else 1):  # Slow, but every picture is a sign of life.
+            time.sleep(0.6)
+            say(method="render.progress", params={"render_id": "r1", "frames_done": i, "frames_total": 8})
+        if name == "stuck":
+            time.sleep(60)
+        say(method="render.finished", params={"render_id": "r1", "ok": True})
+    else:
+        say(id=asked["id"], result={"ok": True, "data": {}})
+"""
+
+
+def test_hanging_engine(folder):
+    """An engine that says nothing for too long is replaced. A slow one is not."""
+    (folder / "engine.py").write_text(ENGINE)
+    own = engine.Engine("x", folder)
+    own.command, before, engine.SILENCE = [sys.executable, str(folder / "engine.py")], engine.SILENCE, 2
+    try:
+        assert own.render("render.preview", project="slow")["ok"], "longer than the limit in all, but never silent"
+        first = own.process
+        refuses(ConnectionError, lambda: own.render("render.preview", project="stuck"), "said nothing")
+        assert first.poll() is not None
+        assert own.do("engine.info")["ok"] and own.process is not first, "a new one starts by itself"
+        refuses(ConnectionError, lambda: own.call("hang"), "said nothing")
+        refuses(ConnectionError, lambda: own.call("garbage"), "stopped unexpectedly")
+        assert own.do("engine.info")["ok"]
+    finally:
+        engine.SILENCE = before
+        own.close()
+
+
+def test_silent_model(folder):
+    """A model that thinks for long is left alone as long as something comes. Cancelling does not wait for its first word."""
+    class Enough(BaseException):
+        pass
+
+    def slowly():
+        for word in ("a", "b", "c"):
+            time.sleep(0.7)
+            yield word
+    beats = []
+    assert list(llm.in_background(slowly(), lambda: beats.append(1))) == ["a", "b", "c"] and len(beats) >= 3
+
+    def never():
+        time.sleep(5)
+        yield "late"
+
+    def enough():
+        raise Enough
+    begun = time.monotonic()
+    try:
+        list(llm.in_background(never(), enough))
+        raise AssertionError("it did not stop")
+    except Enough:
+        assert time.monotonic() - begun < 2
+    model = llm.LocalLlm({"endpoint": "http://127.0.0.1:1/v1", "model": "small", "timeout_s": 5})
+    refuses(Unavailable, lambda: model.generate_json("writer", "", obj(name=text(60))), "No language model answers")
+
+
+def test_feedback(folder):
+    """The model is told the place, the value, the limit and what to do."""
+    said = feedback.fault("the caption is too close to the edge", chunk="chunk_03", line="line_07", says="New takes a box.", beat=2, action="pop", field="props.text", at_ms=21400, wrote="ALLOCATION", measured="38 px", allowed="at least 60 px", fix="use at most 8 letters")
+    assert said == 'chunk_03, line_07 ("New takes a box."), beat 2 (pop), props.text, 21.4 s into the video: the caption is too close to the edge. You wrote: ALLOCATION. Measured: 38 px. Allowed: at least 60 px. Do this: use at most 8 letters.'
+    shape = obj(title=text(5), beats=many({"anyOf": [obj(action={"const": "pop"}, n={"type": "integer", "maximum": 3}), obj(action={"const": "draw"})]}, 1, 3))
+    wrong = feedback.of_schema({"title": "Too long", "beats": [{"action": "pop", "n": 9}, {"action": "fly"}]}, shape)
+    assert wrong == ["beats[0].n: the number is too large. You wrote: 9. Allowed: at most 3.", "beats[1].action: this value does not exist. You wrote: fly. Allowed: pop, draw.", "title: the text is too long. You wrote: Too long. Measured: 8 letters. Allowed: at most 5 letters."], wrong
+    assert feedback.of_schema({"title": "Fine", "beats": [{"action": "draw"}]}, shape) == []
+    told = feedback.block(wrong * 2, {"title": "Too long"})
+    assert told.count("beats[0].n") == 1 and '{"title": "Too long"}' in told and "x" * 4000 not in feedback.block(wrong, "x" * 4000)
+    place = build.spot({"pointer": "/clips/5/params/cells/1"}, "params", {"cells": [3, 12]})
+    assert place == {"field": "params.cells[1]", "wrote": 12}
+    assert build.spot({"pointer": "/clips/5"}, "params", {"from": 99}) == {"wrote": {"from": 99}}
+    # An answer in the wrong form is asked for again at once, with the places. What a stage could not use is told to its next attempt.
+    made, prompts = settings(folder), []
+    desk = control.Desk(made)
+
+    def answer(role, prompt, *_, **__):
+        prompts.append(prompt)
+        if len(prompts) in (1, 4):
+            raise WrongAnswer(role, wrong, {"title": "Too long"})
+        return {"title": "Fine"}
+
+    def asks(ctx):
+        ctx.ask("writer", "Write.", shape)
+        assert ctx.last_answer == {"title": "Fine"}
+        if len(prompts) == 2:
+            raise stages.StageError("It has 60 words, but needs 100.")
+        write_json(ctx.out / "brief/brief.json", {})
+    with Quick(made, desk, asks, model=True) as worker:
+        worker.runner.llm.generate_json = answer
+        assert worker.do(desk)[1] == "completed" and len(prompts) == 3
+        assert "Too long" in prompts[1] and "beats[1].action" in prompts[1] and "60 words" in prompts[2] and "beats[1]" not in prompts[2]
+    desk.store.close()
 
 
 def test_live_events(folder):

@@ -3,8 +3,8 @@ import json, queue, re, threading
 
 import httpx
 
-from ..documents import problems
-from . import NoAnswer, ProviderError, Unavailable
+from ..feedback import fault, of_schema
+from . import NoAnswer, ProviderError, Unavailable, WrongAnswer
 
 NOT_IN_GRAMMARS = ("description", "default", "examples", "title", "$schema", "$id")
 
@@ -25,6 +25,17 @@ def parse(text):
     if begin < 0:
         raise ValueError("The answer has no JSON object.")
     return json.JSONDecoder().raw_decode(text[begin:])[0]
+
+
+def checked(role, answer, schema):
+    wrong = of_schema(answer, schema)
+    if wrong:
+        raise WrongAnswer(role, wrong, answer)
+    return answer
+
+
+class CutOff(Exception):
+    pass
 
 
 def in_background(items, waiting):
@@ -140,6 +151,8 @@ class LocalLlm(LlmProvider):
             for piece in in_background(self._stream(messages, bare(schema), attempt), waiting):
                 check()
                 text += piece
+        except CutOff:
+            raise WrongAnswer(role, [fault("the answer was cut off, because it was too long", measured=f"more than {self.most} tokens with everything that was thought", fix="think less, and write shorter texts and fewer items")]) from None
         except httpx.ConnectError:
             raise Unavailable(f"No language model answers at {self.endpoint}.") from None
         except httpx.TimeoutException:
@@ -149,11 +162,8 @@ class LocalLlm(LlmProvider):
         try:
             answer = parse(text)
         except ValueError as error:
-            raise ProviderError(f"The {role} answered with something that is not JSON ({error}). It ended with: {text[-120:]!r}") from None
-        wrong = problems(answer, schema)
-        if wrong:
-            raise ProviderError(f"The {role}'s answer has the wrong form: " + "; ".join(wrong))
-        return answer
+            raise WrongAnswer(role, [fault(f"it is not JSON: {error}", wrote=text[-120:] or "nothing", fix="answer with one JSON object and nothing else")]) from None
+        return checked(role, answer, schema)
 
     def _extras(self):
         """What a server with an OpenAI-compatible endpoint is asked besides."""
@@ -185,11 +195,11 @@ class LocalLlm(LlmProvider):
                 if "message" in part:
                     yield part["message"].get("content") or ""
                     if part.get("done_reason") == "length":
-                        raise ProviderError("The answer was cut off, because it was too long.")
+                        raise CutOff
                 elif part.get("choices"):
                     yield part["choices"][0].get("delta", {}).get("content") or ""
                     if part["choices"][0].get("finish_reason") == "length":
-                        raise ProviderError("The answer was cut off, because it was too long.")
+                        raise CutOff
 
     def release(self):
         if self.ollama:
@@ -223,7 +233,4 @@ class FakeLlm(LlmProvider):
             answer = json.loads(json.dumps(answer[min(sum(r == role for r, _ in self.asked), len(answer)) - 1]))
         if role == "animation director":
             answer["parts"] = answer["parts"][:schema["properties"]["parts"]["minItems"]]
-        wrong = problems(answer, schema)
-        if wrong:
-            raise ProviderError(f"The {role}'s answer has the wrong form: " + "; ".join(wrong))
-        return answer
+        return checked(role, answer, schema)

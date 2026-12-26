@@ -14,7 +14,8 @@ from pathlib import Path
 from ..agents import PROMPT_VERSION
 from ..documents import digest, file_digest, intact, read_json, read_or_none, replace, settle, utc_now, write_json
 from ..engine import EngineError
-from ..providers import ProviderError, Unavailable
+from ..feedback import block
+from ..providers import ProviderError, Unavailable, WrongAnswer
 from . import stages as all_stages
 from .stages import CHECKPOINTS, GoBack, StageError
 
@@ -88,6 +89,8 @@ class Context:
         self.out = self.job / OUT
         self.stage, self.asked, self.looked, self.told = None, 0, 0.0, 0.0
         self.written, self.warned = [], []
+        self.failed = None  # Why the attempt before this one failed: faults and the answer. The next question tells the model.
+        self.last_answer = None
 
     def begin(self, stage):
         shutil.rmtree(self.out, ignore_errors=True)
@@ -184,11 +187,21 @@ class Context:
                 self.activity("model_generating")
             self.check()
 
+        def answered(prompt, attempt):
+            return self.patiently(lambda: self.llm.generate_json(role, prompt, schema, system, check, attempt, self.check))
+
+        attempt = self.asked + 100 * self.notes(self.stage).get("again", 0)
+        told, self.failed = prompt + block(*self.failed) if self.failed else prompt, None
         try:
-            attempt = self.asked + 100 * self.notes(self.stage).get("again", 0)
-            answer = self.patiently(lambda: self.llm.generate_json(role, prompt, schema, system, check, attempt, self.check))
+            try:
+                answer = answered(told, attempt)
+            except WrongAnswer as error:  # Once more at once, with the exact places. What fails again is for the stage.
+                self.log(f"The answer of the {role} has mistakes. It is told which and asked again. " + " ".join(error.faults), {"model": self.llm.name, "prompt": told, "answer": error.answer}, "warning", "model")
+                told, speaking = prompt + block(error.faults, error.answer), False
+                answer = answered(told, attempt + 50)
         finally:
             self.activity("engine_executing")
+        prompt, self.last_answer = told, answer
         self.log(f"The {role} answered in {time.monotonic() - begun:.0f} seconds.", {"model": self.llm.name, "prompt": prompt, "answer": answer}, component="model")
         return answer
 
@@ -240,8 +253,7 @@ class Runner:
         number = 0
         while number < len(all_stages.STAGES):
             stage = all_stages.STAGES[number]
-            ctx.stage = stage.id
-            ctx.looked = 0
+            ctx.stage, ctx.looked, ctx.failed = stage.id, 0, None
             ctx.check(pause=True)
             hash = self.input_hash(ctx, stage)
             record = ctx.record.stage(stage.id)
@@ -327,6 +339,8 @@ class Runner:
                 ctx.log(message, None if isinstance(error, (StageError, ProviderError)) else {"trace": traceback.format_exc()}, "error" if final else "warning")
                 if final:
                     raise
+                if stage.model and isinstance(error, (StageError, WrongAnswer)):
+                    ctx.failed = (error.faults, error.answer) if isinstance(error, WrongAnswer) else ([message], None)
                 if not isinstance(error, (StageError, ProviderError, EngineError)):
                     pause = PAUSES[min(attempt, len(PAUSES)) - 1]
             finally:

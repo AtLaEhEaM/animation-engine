@@ -9,6 +9,7 @@ from pathlib import Path
 from ..agents import PROMPT_VERSION, director, illustrator, manner, researcher, reviewer, stylist, writer
 from ..documents import digest, file_digest, intact, problems, read_json, read_or_none, require, write_json
 from ..engine import EngineError
+from ..feedback import fault, of_engine
 from ..providers import ProviderError
 from ..providers.tts import save_line
 from . import pace, qa
@@ -205,7 +206,8 @@ def visual_planning(ctx):
         try:
             build(ctx.engine, folder, project_id(ctx), said, board(), alignments, assets, terms, ctx.check)
         except (EngineError, ArithmeticError, LookupError, TypeError, ValueError) as error:  # One picture must not end the job.
-            raise PictureError({chunk["id"]: [f"It cannot be drawn: {error}"]}, {}) from error
+            told = [of_engine(each, chunk=chunk["id"]) for each in getattr(error, "errors", [])[:5]] or [fault(f"it cannot be drawn: {type(error).__name__}: {error}", chunk=chunk["id"])]
+            raise PictureError({chunk["id"]: told}, {}) from error
 
     for number, chunk in enumerate(story["chunks"], 1):
         ctx.progress(number - 1, len(story["chunks"]), "chunks")
@@ -224,16 +226,16 @@ def visual_planning(ctx):
                 continue
             except PictureError:
                 pass
-        mistakes, found = list(asked["mistakes"]), None
+        mistakes, last, found = list(asked["mistakes"]), None, None
         component = kinds[chunk["required_components"][0]]
         for turn in range(ctx.attempts if asked["times"] < REPAIRS else 0):
             ctx.check()
             try:
-                visual = illustrator.picture(ctx.ask, component, chunk, spoken, running, mistakes, sheet)
+                visual = illustrator.picture(ctx.ask, component, chunk, spoken, running, mistakes, sheet, last)
             except ProviderError as error:
                 if error.permanent:
                     raise
-                mistakes = [str(error)]
+                mistakes, last = getattr(error, "faults", None) or [str(error)], getattr(error, "answer", None) or ctx.last_answer
                 continue
             try:
                 attempt(chunk, visual)
@@ -242,21 +244,22 @@ def visual_planning(ctx):
             except PictureError as error:
                 mine = error.mistakes.get(chunk["id"]) or [str(error)]
                 ctx.log(f"The picture of {chunk['id']} does not work yet: {' '.join(mine[:3])}")
-                mistakes = mine[:5]
+                mistakes, last = mine, ctx.last_answer
                 if turn + 1 == ctx.attempts:
                     found = salvage(chunk, visual, error, attempt)
         if not found and component["id"] != "diagram.steps" and "diagram.steps" in kinds and asked["times"] < REPAIRS:
             # A list is the simplest picture that still explains something.
-            plan, mistakes = {**chunk, "visual_concept": f"The two to four main points of what is said, as a short list, each a phrase of two to five words. Each point appears when it is said. ({chunk['visual_concept']})"}, []
+            plan, last, mistakes = {**chunk, "visual_concept": f"The two to four main points of what is said, as a short list, each a phrase of two to five words. Each point appears when it is said. ({chunk['visual_concept']})"}, None, []
             for _ in range(2):
                 listed = None
                 try:
-                    listed = illustrator.picture(ctx.ask, kinds["diagram.steps"], plan, spoken, None, mistakes, sheet)
+                    listed = illustrator.picture(ctx.ask, kinds["diagram.steps"], plan, spoken, None, mistakes, sheet, last)
                     attempt(chunk, listed)
                     found = listed
                 except (PictureError, ProviderError) as error:
                     ctx.log(f"The list for {chunk['id']} does not work either: {error}")
-                    found, mistakes = salvage(chunk, listed, error, attempt) if listed and isinstance(error, PictureError) else None, [str(error)]
+                    found, mistakes = salvage(chunk, listed, error, attempt) if listed and isinstance(error, PictureError) else None, getattr(error, "faults", None) or getattr(error, "mistakes", {}).get(chunk["id"]) or [str(error)]
+                    last = getattr(error, "answer", None) or ctx.last_answer
                 if found:
                     ctx.log(f"{chunk['id']} shows a list instead.")
                     break
@@ -412,6 +415,22 @@ def judge(ctx, stage, scale):
     return qa.report(checks, video, made["warnings"])
 
 
+FIXES = {"no_frozen_picture": "add a beat on a word that is said at this time, or spread the beats over the lines", "text_size": "use fewer items and shorter texts, so that everything can be larger",
+         "safe_area": "use fewer items and shorter texts, so that the picture gets smaller", "nothing_covered": "use fewer items, so that the picture leaves room for the characters"}
+
+
+def seen_in_video(ctx, check):
+    """A failed check of the finished pictures, in the words that go back to the model: when, during which line and in which shot."""
+    warned = next((w for w in read_json(ctx.job / "state/preview_render.json")["warnings"] if w["message"] == check.get("measured")), {})
+    at, where = warned.get("time_ms"), {}
+    if at is not None:
+        resolved = read_json(ctx.job / "timeline/resolved.json")
+        line = next((l for l in resolved["audio"]["dialogue"] if l["start_ms"] <= at < l["end_ms"]), None)
+        shot = next((s for s in reversed(resolved["shots"]) if s["start_ms"] <= at), None)
+        where = {"at_ms": at, **({"line": line["id"], "says": line["text"]} if line else {}), **({"shot": shot["id"]} if shot else {})}
+    return fault(str(check.get("measured")), chunk=check["chunk_id"], fix=FIXES.get(check["id"]), **where)
+
+
 def preview_qa(ctx):
     found = require(judge(ctx, "preview_render", 0.5), "qa_report")
     write_json(ctx.out / "reports/preview_qa.json", found)
@@ -422,7 +441,7 @@ def preview_qa(ctx):
     blamed = {}
     for check in failed:
         if check["group"] == "animation" and "chunk_id" in check or check["id"] == "no_frozen_picture":
-            blamed.setdefault(check["chunk_id"], []).append(str(check.get("measured")))
+            blamed.setdefault(check["chunk_id"], []).append(seen_in_video(ctx, check))
     if len(failed) == sum(map(len, blamed.values())):
         raise GoBack("visual_planning", [said], redo_notes(ctx, blamed))
     raise StageError("The preview does not pass: " + said, permanent=True)

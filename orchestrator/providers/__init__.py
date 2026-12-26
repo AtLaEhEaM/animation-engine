@@ -16,6 +16,14 @@ class Unavailable(ProviderError):
     """The provider cannot be reached now. The question was fine, so it is worth waiting and asking again."""
 
 
+class WrongAnswer(ProviderError):
+    """The model answered, but not in a form that can be used. `faults` say what is wrong where (feedback.py), `answer` is what it wrote."""
+
+    def __init__(self, role, faults, answer=None):
+        super().__init__(f"The answer of the {role} cannot be used. " + " ".join(faults[:4]))
+        self.role, self.faults, self.answer = role, list(faults), answer
+
+
 class NoAnswer(ProviderError):
     """The provider took the question and then said nothing for so long that it must be stuck."""
 
