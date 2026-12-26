@@ -703,6 +703,8 @@ All routes start with `/api/v1` and return the envelope in `result.schema.json`.
 | `POST /assets/inbox/{id}/approve`, `/reject`, `POST /assets/generate` | Decide; have the image model draw one |
 | `POST /jobs/{id}/open` | Opens the job's own folder on this computer |
 | `GET /doctor` | What is ready and what is missing |
+| `GET /prompts` | Everything the language model is told, read from the source of the program: for each role its step, `system` and `prompt` as pieces and as text, whether a person changed it, and the `last` text that was sent |
+| `POST /prompts`, `POST /prompts/reset` | Change the `system` and `prompt` of a `role`; go back to the built-in ones |
 | `GET /config`, `PATCH /config` | Settings, never secret values. `paths` and addresses can only be changed in the file. |
 | `GET /model`, `POST /model/start`, `/model/stop` | The language model: `state` (`ready`, `starting`, `stopped`, `missing`, `failed`), a `message` for people, folder and files; load it now or free its memory |
 | `GET /system` | CPU, memory, GPU, disk, active model requests |
@@ -726,6 +728,7 @@ ASP.NET Core with Razor Pages and small plain JavaScript modules. It has no data
 | Videos (`/videos`) | All jobs, first those that wait for a person, then the queue, what stopped and what is finished; the computer's load |
 | A video (`/videos/{id}`) | Steps, the question at a checkpoint, player, script with its parts, contact sheet, files, log |
 | New video (`/new`) | The brief |
+| System prompts (`/prompts`) | What the language model is told at each step, to read and to change. Changes are kept in `settings/prompts.json`, which an update must keep. Only what the built-in prompt fills in can be filled in; if a change cannot be used, the built-in prompt is, with a warning |
 | Characters, Assets, Publish, Settings | Below; the library and its inbox; section 14.1; the settings and what is missing |
 
 A stage shows its status and its `activity`, which tells "waiting for the model" from "rendering frames". Progress is shown only when a real count exists (frames, chunks, lines). Otherwise the page shows elapsed time.

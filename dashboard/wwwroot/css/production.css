@@ -121,3 +121,20 @@ dialog h2 { margin-top: 0; }
 dialog p { margin: 8px 0 16px; }
 button.danger { border-color: var(--bad); color: var(--bad); }
 #download { margin-top: 10px; }
+
+mark { background: none; color: var(--accent); font-weight: 600; }
+.prompts { display: grid; gap: 16px; margin-top: 20px; }
+.prompts > * { min-width: 0; margin: 0; }
+.prompts h2 { font-size: 18px; margin: 0 0 4px; }
+.prompts h3 { font-size: 14px; margin: 16px 0 6px; }
+.prompts pre { margin: 0; padding: 14px; background: var(--ground); border-radius: 6px; font: inherit; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.prompts details { margin: 14px 0; }
+.prompts details p { margin: 8px 0; }
+.branch { display: block; margin: 6px 0; padding: 6px 0 6px 12px; border-left: 2px solid var(--accent); }
+.when { display: block; color: var(--quiet); font-size: 13px; }
+.prompts textarea { width: 100%; font: inherit; line-height: 1.55; }
+.prompts .row { margin: 12px 0; }
+.prompts .row:first-child { margin: 0 0 4px; }
+.prompts .row h2 { margin: 0; }
+.jump { margin-top: 16px; gap: 6px 18px; }
+.prompts mark { padding: 0 5px; border-radius: 4px; background: color-mix(in srgb, var(--accent) 14%, transparent); }

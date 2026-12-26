@@ -5,6 +5,7 @@ from fastapi import Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict
 
+from .. import prompts
 from ..assets import LIMIT, Library
 from ..control import Refused, doctor
 from ..documents import utc_now
@@ -37,6 +38,16 @@ class Wish(BaseModel):
     transparent: bool = True
 
 
+class Role(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    role: str
+
+
+class Prompt(Role):
+    system: str
+    prompt: str
+
+
 def show_folder(path):
     """Opens a folder in the file manager. The path is always one that this program made."""
     if os.name == "nt":
@@ -59,6 +70,26 @@ def add_routes(app, desk, worker, envelope):
         except OSError as error:
             raise Refused(f"The folder could not be opened: {error}") from None
         return envelope(request, {"folder": str(folder)}, id)
+
+    @app.get("/api/v1/prompts", name="prompts")
+    def all_prompts(request: Request):
+        return envelope(request, prompts.catalog(desk.store, desk.config))
+
+    @app.post("/api/v1/prompts", name="prompts.change")
+    def change_prompt(request: Request, body: Prompt):
+        try:
+            prompts.change(desk.config, body.role, body.system, body.prompt)
+        except ValueError as error:
+            raise Refused(str(error)) from None
+        return envelope(request, prompts.catalog(desk.store, desk.config))
+
+    @app.post("/api/v1/prompts/reset", name="prompts.reset")
+    def reset_prompt(request: Request, body: Role):
+        try:
+            prompts.reset(desk.config, body.role)
+        except ValueError as error:
+            raise Refused(str(error)) from None
+        return envelope(request, prompts.catalog(desk.store, desk.config))
 
     @app.get("/api/v1/doctor", name="doctor")
     def health(request: Request):

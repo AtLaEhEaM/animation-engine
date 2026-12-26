@@ -14,7 +14,7 @@ except ImportError as error:
     print(f"skipped: {error}")
     sys.exit(0)
 
-from orchestrator import config, control
+from orchestrator import config, control, prompts
 from orchestrator.documents import file_digest, problems, read_json, write_json
 from orchestrator.pipeline import qa, stages
 from orchestrator.providers.llm import FakeLlm
@@ -114,6 +114,27 @@ def test_corrections(animator, folder):
         studio.desk.retry(id, "scene_construction")
         studio.wait(id)
         assert "By hand" in (studio.folder(id) / "project.json").read_text("utf-8") and len(studio.llm.asked) == count
+
+
+def test_changed_prompts(animator, folder):
+    """A line that a person adds to a prompt reaches the model in every role, and nothing else changes."""
+    before = prompts.file_of
+    prompts.file_of = lambda config: folder / "prompts.json"
+    try:
+        said = {}
+        for added in ("", "\nThink of the whales."):
+            with Studio(animator, folder / ("changed" if added else "builtin")) as studio:
+                if added:
+                    for each in prompts.questions():
+                        prompts.change(studio.config, each["role"], prompts.as_text(each["system"]), prompts.as_text(each["prompt"]) + added)
+                id = studio.desk.submit("Binary search")["id"]
+                studio.wait(id)
+                assert not [e for e in studio.store.events(0, id, severity="warning") if "changed prompt" in e["message"]]
+                said[added] = studio.llm.asked
+        old, new = said.values()
+        assert len(old) == len(new) > 5 and all(role == other and text.replace(added, "", 1) == first and added in text for (role, first), (other, text) in zip(old, new))
+    finally:
+        prompts.file_of = before
 
 
 def test_bad_pictures(animator, folder):
@@ -234,7 +255,7 @@ def main():
             time.sleep(600)
     has_ffmpeg = bool(shutil.which("ffmpeg")) or any((ROOT / "tools/ffmpeg/bin").glob("ffmpeg*"))
     assert has_ffmpeg or not os.environ.get("AE_REQUIRE_FFMPEG"), "FFmpeg is missing"
-    tests = {"corrections": test_corrections, "bad pictures": test_bad_pictures, "limits": test_limits, "approvals": test_approvals,
+    tests = {"corrections": test_corrections, "changed prompts": test_changed_prompts, "bad pictures": test_bad_pictures, "limits": test_limits, "approvals": test_approvals,
              "kill and resume": lambda a, f: test_kill_and_resume(a, f, "scene_construction", [("voice", 0), ("visual_planning", 2), ("timeline", 0)]), **({"video": test_video} if has_ffmpeg else {})}
     only = sys.argv[2:]
     for name, test in tests.items():

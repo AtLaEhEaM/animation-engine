@@ -8,9 +8,10 @@ written with the hashes of what went in and what came out. A stage with a record
 skipped, so a job that is started again does only what is missing. Changing a file by hand, for example the
 storyboard, makes the stages after it run again.
 """
-import json, shutil, threading, time, traceback
+import json, shutil, sys, threading, time, traceback
 from pathlib import Path
 
+from .. import prompts
 from ..agents import PROMPT_VERSION
 from ..documents import digest, file_digest, intact, read_json, read_or_none, replace, settle, utc_now, write_json
 from ..engine import EngineError
@@ -177,6 +178,9 @@ class Context:
 
     def ask(self, role, prompt, schema, system="", think=False):
         """The checked answer of the model. `think` is for questions that are worth the time."""
+        system, prompt, problem = prompts.told(self.config, role, system, prompt, sys._getframe(1))  # As a person changed it.
+        if problem:
+            self.warn(f"The changed prompt of the {role} cannot be used, so the built-in one is: {problem}")
         self.asked += 1
         self.activity("waiting_for_model")
         begun, speaking = time.monotonic(), False
