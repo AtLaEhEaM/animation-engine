@@ -1,21 +1,35 @@
 name: Linux release
 
-# A tag such as linux-v0.1.0 builds the Linux download and puts it on the releases page, with the text file that installs it.
+# A new version in tools/linux-version.txt builds the Linux download and puts it on the releases page under that tag,
+# with the text file that installs it. Nothing happens if there is such a release already, as after a merge.
 on:
   push:
-    tags: ["linux-v*"]
+    paths: [tools/linux-version.txt]
 
 permissions:
   contents: write
 
 jobs:
+  new:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(cat tools/linux-version.txt)
+          gh release view "$version" >/dev/null 2>&1 || echo "version=$version" >>"$GITHUB_OUTPUT"
+
   linux:
+    needs: new
+    if: needs.new.outputs.version
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
@@ -42,4 +56,5 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" release/* --verify-tag --latest --title "Animation Engine for Linux ($GITHUB_REF_NAME)" --notes-file documentation/linux.md
+          VERSION: ${{ needs.new.outputs.version }}
+        run: gh release create "$VERSION" release/* --target "$GITHUB_SHA" --latest --title "Animation Engine for Linux ($VERSION)" --notes-file documentation/linux.md

@@ -8,7 +8,7 @@ mkdir -p "$out/AnimationEngine/engine/bin"
 in=$out/AnimationEngine
 strip -o "$in/engine/bin/animator" engine/bin/animator
 git archive HEAD templates assets examples schemas documentation orchestrator tools README.md SPEC.md AGENTS.md config.example.json start-dashboard.sh start-video-service.sh animation-engine | tar -x -C "$in"
-{ git describe --tags --always; git rev-parse HEAD; } >"$in/version.txt"
+{ cat tools/linux-version.txt; git rev-parse HEAD; } >"$in/version.txt"
 dotnet publish dashboard -c Release -r linux-x64 --self-contained -p:PublishSingleFile=true -p:DebugType=none -o "$in/dashboard/app"
 tar -czf "$out/$name" -C "$out" AnimationEngine
 rm -rf "$in"
