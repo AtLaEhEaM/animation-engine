@@ -267,8 +267,8 @@ class Runner:
             self.store.event(f"The job failed: {error}", id, ctx.stage, "error", data=None if isinstance(error, StageError) else {"trace": traceback.format_exc()})
         if ctx.stage and state != "completed":
             self.store.run("UPDATE stages SET status = ?, activity = ? WHERE job = ? AND status = 'running'", {"failed": "failed", "cancelled": "cancelled"}.get(state, "pending"), "none", id)
+        shutil.rmtree(ctx.out, ignore_errors=True)  # Before anybody hears that the job has ended.
         self.store.set_job(id, state=state, wish=None)
-        shutil.rmtree(ctx.out, ignore_errors=True)
         return state
 
     def stages(self, ctx, job):
