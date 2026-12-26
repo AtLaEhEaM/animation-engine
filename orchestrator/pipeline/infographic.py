@@ -16,13 +16,16 @@ CARDS = ("#2F6BFF", "#D83A7C", "#0E9F6E", "#E0701A")  # White and yellow words c
 EDGE = 30
 
 
-def planned(chunk, seen):
-    """The visual for what the model or the plan wants to show. `seen` are the lines during which it is on the screen."""
+def planned(chunk, seen, find=kit.find):
+    """The visual for what the model or the plan wants to show. `seen` are the lines during which it is on the screen, and `find`
+    gives the name of a drawing for some words, or its parts."""
     info = chunk["info"]
-    things, words = [], [(line, i) for line in seen for i in range(len(line["text"].split()))]
+    things, drawings, words = [], {}, [(line, i) for line in seen for i in range(len(line["text"].split()))]
     for item in info["items"]:
-        found = kit.find(item["what"]) or kit.find(item["name"])
-        things.append({"id": f"card_{len(things) + 1}", **({"drawing": found} if found else {}), **{key: item[key] for key in ("name", "value", "says") if item[key]}})
+        found, id = find(item["what"]) or kit.find(item["name"]), f"card_{len(things) + 1}"
+        if found and not isinstance(found, str):
+            drawings[id], found = found, "own"
+        things.append({"id": id, **({"drawing": found} if found else {}), **{key: item[key] for key in ("name", "value", "says") if item[key]}})
     beats, before = [], -1
     for number, thing in enumerate(things):  # Each comes when it is named, or when its turn is.
         turn = round(len(words) * 0.7 * number / len(things))
@@ -31,7 +34,7 @@ def planned(chunk, seen):
         before = min(len(words) - 1, max(before + 1, turn if named is None else named))
         line, word = words[before]
         beats.append({"at": {"ref": line["id"], "edge": "start", "word": word}, "action": "appear", "params": {"thing": thing["id"]}})
-    return {"id": "v_" + chunk["id"], "component": "scene", "surface": "main_monitor#screen", "props": {"layout": info["kind"], "title": info["title"], "things": things}, "beats": beats}
+    return {"id": "v_" + chunk["id"], "component": "scene", "surface": "main_monitor#screen", "props": {"layout": info["kind"], "title": info["title"], "things": things, **({"drawings": drawings} if drawings else {})}, "beats": beats}
 
 
 def amounts(values):
@@ -124,7 +127,7 @@ class Infographic(Scenery):
             rows = [(value, 110, "#FFD23F"), (title, 66, "#FFFFFF")] if value else [(title, 84, "#FFD23F"), *((each, 52, "#FFFFFF") for each in self.lines(says, room, 52)[:2])]
             line = min(high * 0.4, (high - 2 * EDGE) / len(rows))
             top = -line * (len(rows) - 1) / 2 - (13 if share else 0)
-        self.drawing(name, card.get("drawing"), number, icon, middle)
+        self.drawing(name, card.get("drawing"), card["id"], number, icon, middle)
         for i, (row, size, color) in enumerate(rows):
             self.write_on(f"{name}_t{i}", row, (words, top + i * line), min(self.fitting(row, size, room), line * 0.86), color, parent=name, z=20)
         if share:
@@ -146,7 +149,7 @@ class Infographic(Scenery):
                 rows.append(word)
         return rows[:3]
 
-    def drawing(self, name, drawing, number, room, middle):
+    def drawing(self, name, drawing, id, number, room, middle):
         """The drawing in its part of the card. Without one, the card has its number in a circle."""
         inner = name + "_in"
         self.add(inner, type="group", parent=name, z=10, transform={"position": [round(v) for v in middle]})
@@ -155,7 +158,7 @@ class Infographic(Scenery):
             self.add(inner + "_disc", type="shape", shape="ellipse", parent=inner, z=0, size=[round(size), round(size)], fill="#FFFFFF", stroke=INK, stroke_width=6, transform={"position": [0, 0]})
             self.add(inner + "_n", type="text", text=str(number + 1), style="title", size=round(size * 0.62), parent=inner, z=1, color=INK, transform={"position": [0, 0]})
             return
-        ready = kit.PROPS[drawing]
+        ready = kit.PROPS.get(drawing) or {"parts": self.props["drawings"][id]}
         left, top, right, bottom = around(ready["parts"])
         k = min(room[0] / (right - left), room[1] / (bottom - top))
         i = 0

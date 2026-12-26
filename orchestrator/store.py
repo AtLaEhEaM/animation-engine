@@ -12,6 +12,8 @@ CREATE TABLE events (number INTEGER PRIMARY KEY, time TEXT NOT NULL, severity TE
 CREATE TABLE approvals (job TEXT NOT NULL, checkpoint TEXT NOT NULL, version TEXT NOT NULL, decision TEXT, comment TEXT, asked_at TEXT NOT NULL, decided_at TEXT);
 CREATE TABLE asset_reviews (number INTEGER PRIMARY KEY, file TEXT NOT NULL, sha256 TEXT NOT NULL, decision TEXT NOT NULL, comment TEXT, decided_at TEXT NOT NULL);
 CREATE INDEX events_of_job ON events(job, number);
+""", """
+CREATE TABLE drawings (number INTEGER PRIMARY KEY, name TEXT NOT NULL, called TEXT NOT NULL, said TEXT NOT NULL, parts TEXT, state TEXT NOT NULL, job TEXT, tries INTEGER NOT NULL, verdict TEXT, comment TEXT, created_at TEXT NOT NULL, decided_at TEXT, decided_by TEXT);
 """]
 CRASHES = 5  # So many times in a row may the same stage take the orchestrator down with it.
 STAGE_LISTS = ("inputs", "outputs", "errors")

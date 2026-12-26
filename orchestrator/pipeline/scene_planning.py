@@ -4,6 +4,7 @@ import re, time
 from ..agents import artist
 from ..agents.doubts import numbers
 from ..agents.illustrator import HAPPENS, find_word
+from ..drawings import Drawings
 from ..pictures import props as kit
 from ..providers import ProviderError
 from . import infographic
@@ -45,46 +46,52 @@ def counts(lines):
 class Planner:
     """Finds the pictures of one video, one after another."""
 
-    def __init__(self, sheet, script, drawer=None):
+    def __init__(self, sheet, script, drawer=None, library={}):
         self.topic, self.counters = sheet["topic"], counts(script["lines"])
         self.known = numbers(" ".join([line["text"] for line in script["lines"]] + [sheet["central_idea"], *sheet["examples"], *(concept["definition"] for concept in sheet["concepts"])]))
         self.drawer, self.drawn = drawer, {}  # What the model drew itself, by its name.
+        self.library, self.missing = library, []  # What was approved of what the model drew, and what had no drawing.
         self.before, self.with_him, self.number = None, 0, 0
+
+    def find(self, what):
+        return kit.find(what, self.library)
 
     def drawing(self, what, said):
         """The name of a ready drawing, or parts that the model drew, or None."""
-        found = kit.find(what) if what else None
-        if found or not what or not self.drawer:
+        found = self.find(what) if what else None
+        if found or not what:
             return found
-        if what not in self.drawn:
+        if self.drawer and what not in self.drawn:
             try:
                 self.drawn[what] = self.drawer(what, said)
             except ProviderError as error:
                 if error.permanent:
                     raise
                 self.drawn[what] = None
-        return self.drawn[what]
+        if not self.drawn.get(what):
+            self.missing.append((what, said))
+        return self.drawn.get(what)
 
     def visual(self, chunk, lines):
         """The visual of the storyboard, or None if there is no drawing of anything that is talked about: then the words are shown."""
         self.number += 1
         if chunk.get("info"):
             self.before = None
-            return infographic.planned(chunk, octavius(lines))
+            return infographic.planned(chunk, octavius(lines), lambda what: self.drawing(what, " ".join(line["text"] for line in lines)))
         shows, seen, said = chunk["shows"], octavius(lines), " ".join(line["text"] for line in lines)
         label, count = shows["label"].strip(), shows["how_many"]
         first = self.drawing(shows["what"], said)
         if not first:  # Something else that is really talked about, and never something that only looks similar.
-            first = kit.find(label) or spoken_of(lines)
+            first = self.find(label) or spoken_of(lines)
             label = shows["label"].strip() or shows["what"][:14]
         if not first:
-            first = kit.find(self.topic)
+            first = self.find(self.topic)
             label = shows["label"].strip() or shows["what"][:14]
             if not first or first == self.before:
                 self.before = None
                 return None
         second = self.drawing(shows["beside"], said)
-        self.before = first if isinstance(first, str) else shows["what"]
+        self.before = first
         gauge = next((self.counters[line["id"]] for line in seen if line["id"] in self.counters), None)
         if count > ROWS and gauge:
             count = gauge["count"]  # One picture shows one number.
@@ -92,7 +99,7 @@ class Planner:
         him = shows["balthazar"] and shows["place"] != "stage" and self.number > 2 and self.with_him < WITH_HIM and isinstance(first, str)  # The real thing comes first.
         if action == "burst" and not (EXPLODES.search(said) or lines[-1].get("part") == "consequence"):  # Small models let everything explode.
             action = "shake"
-        if count <= ROWS and (first == kit.find(self.topic) or float(count) not in self.known):
+        if count <= ROWS and (first == self.find(self.topic) or float(count) not in self.known):
             count = 1
         drawings, things = {}, []
         for id, drawing, name in (("thing", first, label), ("other", second if count == 1 and not him else None, shows["beside_label"].strip())):
@@ -181,6 +188,8 @@ def drawer(ctx, minutes):
             return None
         ctx.check()
         parts = artist.draw(ctx.ask, what, said)
+        if parts:
+            Drawings(ctx.store).want(what, said, ctx.id, parts)
         ctx.log(f"Drew {what}." if parts else f"No good drawing of {what} came out.", {"parts": parts})
         return parts
 

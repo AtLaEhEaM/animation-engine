@@ -2,7 +2,7 @@
 and says what is wrong. Only for models that draw well (llm.own_drawings in the settings), because a bad drawing is worse
 than the word itself.
 """
-import json, math
+import json, math, random
 
 from ..documents import slug
 from ..feedback import block, fault
@@ -164,3 +164,25 @@ Which two or three things make {looks.split(",")[0]} recognisable at once? Make 
         if not mistakes:
             return parts
     return None
+
+
+def recognised(ask, name, parts):
+    """Whether the model knows what a drawing shows without being told, and what it said about it. It sees no picture, only
+    the shapes and where they are. To rule out luck it has to be right twice, each time among other things."""
+    from ..pictures.props import PROPS
+    chance = random.Random(name)
+    legend = "\n".join(f"{letter}: {part['color']} {part['shape']}, {part['w']:.0f} wide, {part['h']:.0f} high, its middle at {part['x']:.0f} from the left and {part['y']:.0f} from the top" for letter, part in zip(letters(len(parts)), parts))
+    for _ in range(2):
+        choices = [name, *chance.sample(sorted(each.replace("_", " ") for each in PROPS), 5)]
+        chance.shuffle(choices)
+        answer = ask("drawing judge", f"""A cartoon drawing is made of simple shapes on a grid of 100 x 100, from the back to the front:
+{legend}
+
+The same drawing as letters, each letter where that shape is seen:
+{as_letters(parts)}
+
+What does it show? One of these: {", ".join(choices)}. Say "none of them" if it could be anything.
+- why: the shapes that tell you, in one short sentence.""", obj(why=text(160), shows=one_of([*choices, "none of them"])), "You judge drawings strictly. A viewer has to recognise the thing in one second.")
+        if answer["shows"] != name:
+            return False, "The model could not tell what it is." if answer["shows"] == "none of them" else f"The model took it for: {answer['shows']}."
+    return True, f"The model recognised it: {answer['why']}"

@@ -8,6 +8,7 @@ from pathlib import Path
 
 from ..agents import PROMPT_VERSION, director, illustrator, infographics, manner, researcher, reviewer, stylist, writer
 from ..documents import digest, file_digest, intact, problems, read_json, read_or_none, require, write_json
+from ..drawings import Drawings
 from ..engine import EngineError
 from ..feedback import fault, of_engine
 from ..providers import ProviderError
@@ -242,7 +243,8 @@ def visual_planning(ctx):
     words = {id: each["words"] for id, each in alignments.items()}
     look = chosen_look(ctx, said, story)
     model = ctx.config["llm"]
-    planner = scene_planning.Planner(sheet, said, scene_planning.drawer(ctx, model.get("picture_minutes", 15)) if model.get("own_drawings") else None)
+    drawings = Drawings(ctx.store)
+    planner = scene_planning.Planner(sheet, said, scene_planning.drawer(ctx, model.get("picture_minutes", 15)) if model.get("own_drawings") else None, drawings.words())
 
     def board():
         return director.Director(said, story, visuals, words, starts, end, look).storyboard(ctx.brief)
@@ -310,6 +312,8 @@ def visual_planning(ctx):
                     if error.permanent:
                         raise
             found = planner.visual(chunk, spoken)
+            while planner.missing:  # The model draws it when no video waits, for the next one.
+                drawings.want(*planner.missing.pop(), ctx.id)
             try:
                 if not found:
                     ctx.log(f"There is no drawing of {chunk['shows']['what']} for {chunk['id']}, so it shows the word.")

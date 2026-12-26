@@ -422,6 +422,23 @@
           "description": "A web address or an email that Wikipedia sees with each request. It refuses programs that name none."
         }
       }
+    },
+    "asset_library": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What the language model does for the library while no video waits.",
+      "properties": {
+        "draw_missing": {
+          "type": "boolean",
+          "default": true,
+          "description": "Whether the model draws what recent videos had no drawing for. Each drawing waits for a review."
+        },
+        "auto_review": {
+          "type": "boolean",
+          "default": true,
+          "description": "Whether the model reviews these drawings itself and adds those that it recognises to the library. It sees no picture, only the shapes and their places."
+        }
+      }
     }
   }
 }

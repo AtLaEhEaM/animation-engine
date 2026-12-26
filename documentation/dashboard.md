@@ -27,9 +27,15 @@ Below the player is the script. The ▶ button at a part jumps there, and "Make 
 
 A failed video says why. "Try again" goes on from there; finished steps are kept. What the steps do is in [the pipeline guide](pipeline.md).
 
-## Assets
+## Library
 
-Add PNG pictures and WAV or OGG sounds, or have an image model draw a picture if you set one up in Settings. Each file is checked and then waits until you approve it. A new file under an existing name becomes its next version; older videos keep theirs.
+The tabs **Images** and **Sound effects** show everything that videos can use. A number at a tab says how much waits for your review.
+
+If a video needs something that has no drawing, it shows the word instead. When no video is being made, the model draws it and names it. Then it checks its own drawing: it has to recognise it among other things. What it recognises goes into the library, and new videos use it. What it does not waits for you, so that you can approve it, reject it or have it drawn again. Finished videos do not change.
+
+The model sees the shapes as text and not the picture, so bad drawings can get through. **Remove** takes one out, and it stays out; under "Removed drawings" you can put it back. Two switches turn the drawing or the model's review off. The model makes no sounds of its own.
+
+You can also add files: PNG pictures and WAV or OGG sounds, or have an image model draw a picture if you set one up in Settings. Each file is checked and then waits until you approve it. A new file under an existing name becomes its next version; older videos keep theirs.
 
 ## Settings
 
@@ -46,7 +52,7 @@ The top shows what is ready and what is missing. Below are the language model, w
 
 ## When you update
 
-Unpack the new version, then copy these from the old one into it: the folders `settings`, `jobs`, `database` and `notes`, and the file `config.json`. To save the download, also copy `tools\kokoro`. Assets that you added are in `assets`; add them again.
+Unpack the new version, then copy these from the old one into it: the folders `settings`, `jobs`, `database` and `notes`, and the file `config.json`. To save the download, also copy `tools\kokoro`. Drawings by the model are in `database`. Files that you added are in `assets`; add them again.
 
 ## If something is wrong
 

@@ -75,6 +75,7 @@ def in_background(items, waiting):
 
 class LlmProvider:
     name = "none"
+    alone = False  # Whether it may be asked while nobody waits for an answer. Not an agent, which would have to stay.
     spent = None  # What the last answer took: {"prompt": tokens read, "answer": tokens written, "thinking": how many of those were thoughts}, if the server says.
 
     def generate_json(self, role, prompt, schema, system="", check=lambda: None, attempt=0, think=False, waiting=lambda: None):
@@ -97,6 +98,7 @@ class LlmProvider:
 class LocalLlm(LlmProvider):
     """Any server with an OpenAI-compatible endpoint. Ollama is recognised and gets its own API, because the
     OpenAI one cannot set the context length, which Ollama otherwise cuts silently."""
+    alone = True
 
     def __init__(self, settings, key=None, transport=None):
         self.endpoint = settings["endpoint"].rstrip("/")

@@ -2,7 +2,7 @@ using System.ComponentModel;
 
 namespace AnimationEngine.Dashboard.Production;
 
-/// <summary>The pages that make videos: Videos, New video, Assets and Settings. All they know comes from the video service.</summary>
+/// <summary>The pages that make videos: Videos, New video, Library and Settings. All they know comes from the video service.</summary>
 public static class ProductionExtensions
 {
     public static void AddProduction(this IServiceCollection services) => services.AddSingleton<VideoService>();

@@ -15,7 +15,7 @@ except ImportError as error:
     print(f"skipped: {error}")
     sys.exit(0)
 
-from orchestrator import config, control, engine, feedback
+from orchestrator import config, control, drawings, engine, feedback
 from orchestrator.agents import artist, doubts, illustrator, infographics, many, mend, obj, researcher, reviewer, stylist, subject, text, writer
 from orchestrator.api import server, studio
 from orchestrator.assets import Library
@@ -702,6 +702,88 @@ def test_own_drawings(folder):
     prompts.clear()
     tries[1] = tries[0]
     assert artist.draw(ask, "a red face", "a scene") is None and len(prompts) == 3
+
+
+def test_growing_library(folder):
+    """What a video had no drawing for is drawn while no video waits, looked at, and found by the next video. What a person takes out stays out."""
+    from starlette.testclient import TestClient
+    desk = control.Desk(settings(folder))
+    store, kept = desk.store, drawings.Drawings(desk.store)
+    part = lambda name, on, height, side, w, h, color="red": dict(zip(artist.KEYS, (name, on, height, side, w, h, "circle", color, 0, False)))
+    face = {"parts": [part("head", "", "middle", "middle", 100, 100), part("eye", "head", "upper", "both", 20, 20, "white"), part("nose", "head", "middle", "middle", 20, 20, "black"), part("ear", "head", "above", "both", 20, 30)]}
+
+    class Model(llm.FakeLlm):
+        alone, sees, busy = True, None, lambda self: None
+
+        def generate_json(self, role, prompt, schema, system="", check=lambda: None, attempt=0, think=False, waiting=lambda: None):
+            self.asked.append((role, prompt))
+            self.busy()
+            waiting()
+            if role == "prop artist":
+                return face
+            assert self.secret not in prompt.split("What does it show?")[0], "it is not told what it judges"
+            return {"why": "It is round.", "shows": self.sees or self.secret}
+
+    sheet = {"topic": "Octane", "central_idea": "Fuel.", "examples": [], "concepts": []}
+    lines = [{"id": "a", "speaker": "octopus", "text": "It resists knocking until late."}]
+    def video(what):
+        planner = scene_planning.Planner(sheet, {"lines": lines}, None, kept.words())
+        found = planner.visual({"id": "chunk_01", "shows": shown(what)}, lines)
+        for each in planner.missing:
+            kept.want(*each)
+        return found
+    states = lambda: {each["name"]: each["state"] for each in kept.all()}
+
+    assert video("a Turbo Whisk") is None and video("the turbo whisks") is None and video("piston") and states() == {"turbo whisk": "wanted"}, states()
+    model, work, on = Model({}), drawings.Homework(store), {}
+    model.secret = "turbo whisk"
+    assert work.step(model, on, lambda: None) and states() == {"turbo whisk": "waiting"} and video("turbo whisk") is None
+    assert not work.step(model, {"auto_review": False}, lambda: None), "a person wants to look"
+    assert work.step(model, on, lambda: None) and states() == {"turbo whisk": "approved"} and [role for role, _ in model.asked] == ["prop artist", "drawing judge", "drawing judge"]
+    now = video("one turbo whisk")
+    assert now["props"]["things"][0]["drawing"] == "own" and now["props"]["drawings"]["thing"] == artist.build(face["parts"])
+    [made] = kept.all()
+    assert made["decided_by"] == "model" and kept.picture(made["id"]).startswith("<svg") and not work.step(model, on, lambda: None)
+    kept.reject(made["id"])
+    assert video("turbo whisk") is None and states() == {"turbo whisk": "rejected"} and not work.step(model, on, lambda: None), "it stays out"
+
+    # What the model does not recognise waits for a person, who may give it other names.
+    kept.want("sugar glider", "A sugar glider.")
+    model.secret, model.sees = "sugar glider", "none of them"
+    assert work.step(model, on, lambda: None) and work.step(model, on, lambda: None) and not work.step(model, on, lambda: None)
+    glider = kept.all()[0]
+    assert glider["state"] == "waiting" and "could not tell" in glider["verdict"]
+    refuses(control.Refused, lambda: kept.approve(glider["id"], "piston"), "piston")
+    refuses(control.Refused, lambda: kept.approve(glider["id"], "glider", ["the turbo whisk"]), "turbo whisk")
+    kept.approve(glider["id"], "Glider", ["flying possum", "glider"])
+    assert video("flying possums")["props"]["drawings"] and kept.all()[0]["called"] == ["flying possum"]
+
+    # A new video comes first, and nothing is lost. A model that is away is asked again later.
+    kept.want("gyroscope", "")
+    worker = control.Worker(desk.config, store, llm=model, engine=NoEngine())
+    model.busy = lambda: store.jobs() or desk.submit("Stacks")
+    assert worker._homework() and states()["gyroscope"] == "wanted" and store.next_job()
+
+    def away():
+        raise Unavailable("Nobody answers.")
+    model.busy = away
+    assert work.step(model, on, lambda: None) and states()["gyroscope"] == "wanted" and not work.step(model, on, lambda: None) and work.rests
+
+    web = TestClient(server.make_app(desk, worker, folder / "config.json"), base_url="http://127.0.0.1:8090")
+    key = {"Authorization": f"Bearer {server.token(desk.config)}"}
+    told = web.get("/api/v1/assets/drawings").json()["data"]
+    assert told["settings"] == {"draw_missing": True, "auto_review": True} and len(told["drawings"]) == 3 and len(told["ready"]) == len(props.PROPS) and "parts" not in told["drawings"][0]
+    seen = web.get(f"/api/v1/assets/drawings/{glider['id']}/picture")
+    assert seen.headers["content-type"].startswith("image/svg") and seen.headers["content-security-policy"] == "sandbox"
+    assert web.get("/api/v1/assets/drawings/ready/piston/picture").text.startswith("<svg") and web.get("/api/v1/assets/drawings/ready/nothing/picture").status_code == 404
+    assert web.get(f"/api/v1/assets/drawings/{told['drawings'][0]['id']}/picture").status_code == 404, "not drawn yet"
+    assert web.post(f"/api/v1/assets/drawings/{glider['id']}/reject", json={}).status_code == 401
+    assert web.post(f"/api/v1/assets/drawings/{glider['id']}/reject", json={}, headers=key).status_code == 200 and video("glider") is None
+    assert web.post(f"/api/v1/assets/drawings/{glider['id']}/again", json={"comment": "A longer tail."}, headers=key).status_code == 200 and states()["glider"] == "wanted"
+    model.busy, model.sees, model.secret, work.rests = lambda: None, None, "glider", 0
+    assert work.step(model, on, lambda: None) and "A longer tail." in model.asked[-1][1]
+    assert web.patch("/api/v1/config", json={"asset_library": {"auto_review": False}}, headers=key).json()["data"]["asset_library"] == {"auto_review": False}
+    worker.stop(), store.close()
 
 
 def test_picture_plan(folder):
