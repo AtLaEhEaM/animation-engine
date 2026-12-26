@@ -23,7 +23,7 @@ def readable(value, key=""):
 def numbers(words):
     """Every number in a text, also if it is written as a word: "two hundred and five" is 205."""
     out, now, group = set(), None, 0
-    for word in [*re.findall(r"\d+(?:,\d{3})+|\d+(?:\.\d+)?|[a-z]+", words.lower()), "."]:
+    for word in [*re.findall(r"\d+(?:,\d{3})+|\d+(?:\.\d+)?|[a-z]+|[.,;:!?]", words.lower()), "."]:
         if word in SMALL or word in TENS:
             group, now = group + SMALL.get(word, TENS.get(word, 0)), now or 0
         elif word in LARGE:

@@ -1,8 +1,9 @@
 """Local language models. LlmProvider.generate_json(role, prompt, schema) returns a checked document."""
-import json, queue, re, threading
+import json, queue, re, threading, time
 
 import httpx
 
+from ..documents import write_json
 from ..feedback import fault, of_schema
 from . import NoAnswer, ProviderError, Unavailable, WrongAnswer
 
@@ -73,6 +74,7 @@ def in_background(items, waiting):
 
 class LlmProvider:
     name = "none"
+    spent = None  # What the last answer took: {"prompt": tokens read, "answer": tokens written, thoughts included}, if the server says.
 
     def generate_json(self, role, prompt, schema, system="", check=lambda: None, attempt=0, waiting=lambda: None):
         """`check` is called with every piece of the answer, `waiting` while nothing comes. Both may raise to give up.
@@ -144,6 +146,7 @@ class LocalLlm(LlmProvider):
         return {}
 
     def generate_json(self, role, prompt, schema, system="", check=lambda: None, attempt=0, waiting=lambda: None):
+        self.spent = None
         messages = [{"role": "system", "content": system}] if system else []
         messages.append({"role": "user", "content": prompt})
         try:
@@ -176,7 +179,7 @@ class LocalLlm(LlmProvider):
                     "options": {"num_ctx": self.context, "temperature": self.temperature, "seed": 1000 + attempt, "num_predict": self.most}}
         else:
             url = self.endpoint + "/chat/completions"
-            body = {"model": self.name, "messages": messages, "stream": True, "temperature": self.temperature, "seed": 1000 + attempt, "max_tokens": self.most,
+            body = {"model": self.name, "messages": messages, "stream": True, "temperature": self.temperature, "seed": 1000 + attempt, "max_tokens": self.most, "stream_options": {"include_usage": True},
                     "response_format": {"type": "json_schema", "json_schema": {"name": "answer", "strict": True, "schema": schema}}}
             body.update(self._extras())
         with self.http.stream("POST", url, json=body) as answer:
@@ -185,6 +188,7 @@ class LocalLlm(LlmProvider):
                 if answer.status_code in (429, 502, 503, 504):
                     raise Unavailable(f"The language model is busy or still starting ({answer.status_code}): {message}")
                 raise ProviderError(f"The language model refused the request ({answer.status_code}): {message}", permanent=answer.status_code in (401, 403, 404))
+            cut = False
             for line in answer.iter_lines():
                 line = line.removeprefix("data: ").strip()
                 if not line or line == "[DONE]" or line.startswith(":"):
@@ -192,14 +196,19 @@ class LocalLlm(LlmProvider):
                 part = json.loads(line)
                 if "error" in part:
                     raise ProviderError(f"The language model failed: {part['error']}")
+                if part.get("usage"):
+                    self.spent = {"prompt": part["usage"].get("prompt_tokens", 0), "answer": part["usage"].get("completion_tokens", 0)}
                 if "message" in part:
+                    if part.get("done"):
+                        self.spent = {"prompt": part.get("prompt_eval_count", 0), "answer": part.get("eval_count", 0)}
                     yield part["message"].get("content") or ""
                     if part.get("done_reason") == "length":
                         raise CutOff
                 elif part.get("choices"):
                     yield part["choices"][0].get("delta", {}).get("content") or ""
-                    if part["choices"][0].get("finish_reason") == "length":
-                        raise CutOff
+                    cut = cut or part["choices"][0].get("finish_reason") == "length"
+            if cut:  # Only now, because the number of tokens comes last.
+                raise CutOff
 
     def release(self):
         if self.ollama:
@@ -207,6 +216,35 @@ class LocalLlm(LlmProvider):
                 self.http.post(self._root() + "/api/generate", json={"model": self.name, "keep_alive": 0})
             except httpx.HTTPError:
                 pass
+
+
+class AgentLlm(LlmProvider):
+    """An agent, such as Claude, takes the place of the model. Each question becomes a file in a folder, <number>.json
+    with role, system, prompt and schema. The agent writes its answer to <number>.answer.json beside it."""
+
+    def __init__(self, settings, folder):
+        self.name, self.folder, self.patience = settings.get("model", "agent"), folder, settings["timeout_s"]
+
+    def generate_json(self, role, prompt, schema, system="", check=lambda: None, attempt=0, waiting=lambda: None):
+        self.folder.mkdir(parents=True, exist_ok=True)
+        number = 1 + max([int(file.name.split(".")[0]) for file in self.folder.glob("*.json") if file.name.split(".")[0].isdigit()], default=0)
+        question, reply = self.folder / f"{number:04}.json", self.folder / f"{number:04}.answer.json"
+        write_json(question, {"role": role, "system": system, "prompt": prompt, "schema": schema})
+        begun = time.monotonic()
+        while True:
+            waiting()
+            if reply.exists():
+                try:
+                    answer = json.loads(reply.read_text(encoding="utf-8-sig"))
+                    break
+                except (ValueError, OSError):  # It may be half written.
+                    if time.time() - reply.stat().st_mtime > 5:
+                        raise WrongAnswer(role, [fault("it is not JSON", field=reply.name)]) from None
+            if time.monotonic() - begun > self.patience:
+                raise ProviderError(f"Nobody answered {question} in {self.patience} seconds.")
+            time.sleep(0.3)
+        check()
+        return checked(role, answer, schema)
 
 
 class FakeLlm(LlmProvider):
