@@ -6,6 +6,7 @@ import httpx
 from ..documents import problems, write_json
 from . import ProviderError
 
+THINKING = 6000  # The most tokens that a model may think before each answer, if it may think.
 NOT_IN_GRAMMARS = ("description", "default", "examples", "title", "$schema", "$id")
 
 
@@ -29,10 +30,11 @@ def parse(text):
 
 class LlmProvider:
     name = "none"
-    spent = None  # What the last answer took: {"prompt": tokens read, "answer": tokens written, thoughts included}, if the server says.
+    spent = None  # What the last answer took: {"prompt": tokens read, "answer": tokens written, "thinking": how many of those were thoughts}, if the server says.
 
-    def generate_json(self, role, prompt, schema, system="", check=lambda: None, attempt=0):
-        """`check` is called while waiting and may raise to give up. `attempt` changes the seed, so a second try differs."""
+    def generate_json(self, role, prompt, schema, system="", check=lambda: None, attempt=0, think=False):
+        """`check` is called while waiting and may raise to give up. `attempt` changes the seed, so a second try differs.
+        `think` lets the model think first, unless the settings say that it never does."""
         raise NotImplementedError
 
     def ready(self):
@@ -51,12 +53,12 @@ class LocalLlm(LlmProvider):
         self.name = settings["model"]
         self.context = settings.get("context_tokens", 16384)
         self.effort = settings.get("reasoning_effort", "none")
-        self.temperature = settings.get("temperature", 0.7)
+        self.warmth = settings.get("temperature")
         headers = {"Authorization": f"Bearer {key}"} if key else {}
         # A local model may think long before its first word, and reading a prompt sends nothing at all.
         self.http = httpx.Client(timeout=httpx.Timeout(settings["timeout_s"], connect=10), headers=headers, transport=transport, trust_env=False)
         self.ollama = None
-        self.most = 6000  # Tokens in one answer.
+        self.most = 6000  # Tokens in one answer, without the thoughts.
 
     def _root(self):
         return self.endpoint.removesuffix("/v1")
@@ -84,12 +86,12 @@ class LocalLlm(LlmProvider):
             return str(error)
         return None
 
-    def generate_json(self, role, prompt, schema, system="", check=lambda: None, attempt=0):
+    def generate_json(self, role, prompt, schema, system="", check=lambda: None, attempt=0, think=False):
         self.spent = None
         messages = [{"role": "system", "content": system}] if system else []
         messages.append({"role": "user", "content": prompt})
         try:
-            text = "".join(self._stream(messages, bare(schema), attempt, check))
+            text = "".join(self._stream(messages, bare(schema), attempt, check, think and self.effort != "none"))
         except httpx.TimeoutException:
             raise ProviderError(f"The model {self.name} did not answer in time. A smaller model or a larger llm.timeout_s may help.") from None
         except httpx.HTTPError as error:
@@ -103,20 +105,27 @@ class LocalLlm(LlmProvider):
             raise ProviderError(f"The {role}'s answer has the wrong form: " + "; ".join(wrong))
         return answer
 
-    def _extras(self):
-        """What a server with an OpenAI-compatible endpoint is asked besides."""
-        return {} if self.effort == "none" else {"reasoning_effort": self.effort}
+    def _temperature(self, think):
+        return 0.7 if self.warmth is None else self.warmth
 
-    def _stream(self, messages, schema, attempt, check):
+    def _extras(self, think):
+        """What a server with an OpenAI-compatible endpoint is asked besides."""
+        return {"reasoning_effort": self.effort} if think else {}
+
+    def _count(self, text):
+        """How many tokens a text has, or None if the server cannot tell."""
+
+    def _stream(self, messages, schema, attempt, check, think):
+        most, thoughts, said = self.most + (THINKING if think else 0), "", ""
         if self._is_ollama():
             url = self._root() + "/api/chat"
-            body = {"model": self.name, "messages": messages, "stream": True, "format": schema, "think": False if self.effort == "none" else self.effort, "keep_alive": "15m",
-                    "options": {"num_ctx": self.context, "temperature": self.temperature, "seed": 1000 + attempt, "num_predict": self.most}}
+            body = {"model": self.name, "messages": messages, "stream": True, "format": schema, "think": self.effort if think else False, "keep_alive": "15m",
+                    "options": {"num_ctx": self.context, "temperature": self._temperature(think), "seed": 1000 + attempt, "num_predict": most}}
         else:
             url = self.endpoint + "/chat/completions"
-            body = {"model": self.name, "messages": messages, "stream": True, "temperature": self.temperature, "seed": 1000 + attempt, "max_tokens": self.most, "stream_options": {"include_usage": True},
+            body = {"model": self.name, "messages": messages, "stream": True, "temperature": self._temperature(think), "seed": 1000 + attempt, "max_tokens": most, "stream_options": {"include_usage": True},
                     "response_format": {"type": "json_schema", "json_schema": {"name": "answer", "strict": True, "schema": schema}}}
-            body.update(self._extras())
+            body.update(self._extras(think))
         with self.http.stream("POST", url, json=body) as answer:
             if answer.status_code != 200:
                 message = answer.read().decode(errors="replace")[:300]
@@ -135,12 +144,17 @@ class LocalLlm(LlmProvider):
                 if "message" in part:
                     if part.get("done"):
                         self.spent = {"prompt": part.get("prompt_eval_count", 0), "answer": part.get("eval_count", 0)}
-                    yield part["message"].get("content") or ""
-                    if part.get("done_reason") == "length":
-                        raise ProviderError("The answer was cut off, because it was too long.")
+                    piece, thought, end = part["message"].get("content"), part["message"].get("thinking"), part.get("done_reason")
                 elif part.get("choices"):
-                    yield part["choices"][0].get("delta", {}).get("content") or ""
-                    cut = cut or part["choices"][0].get("finish_reason") == "length"
+                    delta = part["choices"][0].get("delta", {})
+                    piece, thought, end = delta.get("content"), delta.get("reasoning_content"), part["choices"][0].get("finish_reason")
+                else:
+                    continue
+                cut, thoughts, said = cut or end == "length", thoughts + (thought or ""), said + (piece or "")
+                yield piece or ""
+            if self.spent:  # Servers count thoughts and answer together. If they cannot count a text, its share of the letters is close.
+                exact = self._count(thoughts) if thoughts else 0
+                self.spent["thinking"] = min(self.spent["answer"], round(self.spent["answer"] * len(thoughts) / len(thoughts + said)) if exact is None else exact)
             if cut:  # Only now, because the number of tokens comes last.
                 raise ProviderError("The answer was cut off, because it was too long.")
 
@@ -159,7 +173,7 @@ class AgentLlm(LlmProvider):
     def __init__(self, settings, folder):
         self.name, self.folder, self.patience = settings.get("model", "agent"), folder, settings["timeout_s"]
 
-    def generate_json(self, role, prompt, schema, system="", check=lambda: None, attempt=0):
+    def generate_json(self, role, prompt, schema, system="", check=lambda: None, attempt=0, think=False):
         self.folder.mkdir(parents=True, exist_ok=True)
         number = 1 + max([int(file.name.split(".")[0]) for file in self.folder.glob("*.json") if file.name.split(".")[0].isdigit()], default=0)
         question, reply = self.folder / f"{number:04}.json", self.folder / f"{number:04}.answer.json"
@@ -190,7 +204,7 @@ class FakeLlm(LlmProvider):
     def __init__(self, answers, broken=()):
         self.answers, self.asked, self.broken = answers, [], list(broken)
 
-    def generate_json(self, role, prompt, schema, system="", check=lambda: None, attempt=0):
+    def generate_json(self, role, prompt, schema, system="", check=lambda: None, attempt=0, think=False):
         check()
         self.asked.append((role, prompt))
         if role in self.broken:  # Once for every time it is listed.
