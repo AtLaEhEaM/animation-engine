@@ -52,6 +52,11 @@ class Comment(Closed):
     chunk: str | None = None
 
 
+class Download(Closed):
+    sounds: bool = True
+    music: bool = True
+
+
 def machine(config):
     import psutil
     memory, disk = psutil.virtual_memory(), shutil.disk_usage(config.home)
@@ -142,6 +147,10 @@ def make_app(desk, worker, config_path=HOME / "config.json"):
     post("/rerender", "jobs.rerender", lambda id, body: desk.rerender(id))
     post("/approvals/{checkpoint}/reject", "jobs.reject", lambda id, body, checkpoint: desk.reject(id, checkpoint, body.comment, body.chunk))
     post("/approvals/{checkpoint}", "jobs.approve", lambda id, body, checkpoint: desk.approve(id, checkpoint, body.comment))
+
+    @app.post("/api/v1/jobs/{id}/download", name="jobs.download")
+    def download(request: Request, id: str, body: Download):
+        return envelope(request, {"path": desk.download(id, body.sounds, body.music)}, id)
 
     @app.get("/api/v1/jobs/{id}/files", name="jobs.files")
     def files(request: Request, id: str):

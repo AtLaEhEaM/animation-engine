@@ -6,6 +6,7 @@
 
 #include "audio/loudness.h"
 #include "audio/mix.h"
+#include "export/render_job.h"
 #include "support.h"
 
 using namespace ae;
@@ -172,4 +173,14 @@ TEST_CASE("the mixer reads a whole project") {
     CHECK(out.loudness_lufs == Approx(-14.0).margin(0.2));
     CHECK(out.true_peak_db <= -0.95);
     CHECK(out.limiter_db > -9.0);
+
+    // Without effects and music only the voices are left, as loud as the whole mix.
+    MixPlan spoken = *plan;
+    spoken.sounds.clear();
+    spoken.music.clear();
+    const MixedSound voices = mix_project(*valid, library(), diagnostics, false, false);
+    CHECK(voices.sound.samples == mix(spoken).sound.samples);
+    CHECK(voices.sound.frames() == out.sound.frames());
+    CHECK(voices.loudness_lufs == Approx(-14.0).margin(0.2));
+    CHECK(mix_project(*valid, library(), diagnostics, true, false).sound.samples != mix_project(*valid, library(), diagnostics, false, true).sound.samples);
 }

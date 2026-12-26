@@ -34,6 +34,12 @@
                 <video id="player" controls preload="metadata"></video>
                 <video id="second" muted preload="metadata" hidden></video>
             </div>
+            <div id="download" class="row" hidden>
+                <label class="tick"><input type="checkbox" id="with-sounds" checked> Sound effects</label>
+                <label class="tick"><input type="checkbox" id="with-music" checked> Background music</label>
+                <span id="get"></span>
+                <span id="making" class="quiet" role="status"></span>
+            </div>
         </section>
         <section id="script" aria-labelledby="script-title" hidden>
             <h2 id="script-title">Script</h2>

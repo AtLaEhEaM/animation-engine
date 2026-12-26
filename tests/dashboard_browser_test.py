@@ -119,6 +119,17 @@ def use(page, shot):
     page.get_by_role("link", name="Videos").click()
     page.get_by_role("link", name="Binary search").click()
     expect(page.locator("#about")).to_contain_text("Finished")
+    # The finished video can be saved with or without its effects and music.
+    sizes = {}
+    for sounds, music, name in ((True, True, "Binary search.mp4"), (True, False, "Binary search (without music).mp4"), (False, False, "Binary search (without sound effects or music).mp4")):
+        page.get_by_label("Sound effects").set_checked(sounds)
+        page.get_by_label("Background music").set_checked(music)
+        with page.expect_download(timeout=60000) as saved:
+            page.get_by_role("button", name="Download").click()
+        assert saved.value.suggested_filename == name, saved.value.suggested_filename
+        sizes[name] = Path(saved.value.path()).read_bytes()
+    assert len(set(sizes.values())) == 3 and all(data[4:8] == b"ftyp" for data in sizes.values())
+    shot("download")
     id = page.url.rsplit("/", 1)[1]
     folder = Path(sys.argv[1]).resolve() / "jobs" / id
     page.get_by_role("button", name="Delete", exact=True).click()
