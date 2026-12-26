@@ -1,0 +1,13 @@
+@page "/prompts"
+@{ ViewData["Title"] = "System prompts"; }
+@section Head {
+    <link rel="stylesheet" href="~/css/production.css" asp-append-version="true">
+}
+@section Scripts {
+    <script type="module" src="~/js/prompts.js"></script>
+}
+<h1>System prompts</h1>
+<p class="quiet">What the language model is told at each step. <mark>Yellow words</mark> are filled in for each video. A change counts for every step that starts after you save it, and an update of the engine keeps it.</p>
+<partial name="_Service" />
+<nav id="jump" class="row jump" aria-label="Prompts"></nav>
+<div id="prompts" class="prompts"></div>

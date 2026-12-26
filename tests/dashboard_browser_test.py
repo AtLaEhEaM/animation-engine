@@ -103,6 +103,37 @@ def use(page, shot):
     page.get_by_role("link", name="Videos").click()
     expect(page.get_by_role("link", name="Binary search")).to_be_visible()
 
+    # The prompts can be read, also the one that was really sent.
+    page.get_by_role("link", name="System prompts").click()
+    expect(page.locator("#prompts article")).to_have_count(9)
+    writer = page.locator("#prompts article").filter(has=page.get_by_role("heading", name="Scriptwriter"))
+    expect(writer).to_contain_text("Write the dialogue of a video")
+    expect(writer.locator("mark").first).to_be_visible()
+    expect(writer.locator("pre.sent")).to_be_hidden()
+    writer.get_by_text("What was sent last").click()
+    expect(writer.locator("pre.sent")).to_contain_text("Topic: Binary search")
+    shot("prompts")
+
+    # They can be changed, not into nonsense, and changed back.
+    reviewer = page.locator("#prompts article").filter(has=page.get_by_role("heading", name="Script reviewer"))
+    reviewer.get_by_role("button", name="Edit").click()
+    typed = page.get_by_label("Instructions of the script reviewer")
+    before = typed.input_value()
+    typed.fill(before + " <<the weather>>")
+    reviewer.get_by_role("button", name="Save").click()
+    expect(reviewer.get_by_role("alert")).to_contain_text("<<the weather>> is not known here")
+    typed.fill("Be kind to beginners.\n" + before)
+    shot("prompt_edit")
+    reviewer.get_by_role("button", name="Save").click()
+    expect(reviewer).to_contain_text("Changed by you")
+    page.reload()
+    expect(reviewer).to_contain_text("Be kind to beginners.")
+    reviewer.get_by_role("button", name="Reset to the built-in prompt").click()
+    shot("prompt_reset")
+    page.get_by_role("button", name="Reset", exact=True).click()
+    expect(reviewer).not_to_contain_text("Be kind to beginners.")
+    expect(reviewer).not_to_contain_text("Changed by you")
+
     # A picture goes into the library only after a yes.
     page.get_by_role("link", name="Library").click()
     page.locator("#pick").set_input_files({"name": "Coffee cup.png", "mimeType": "image/png", "buffer": picture()})
@@ -189,7 +220,7 @@ def main():
         dashboard.wait()
         assert service.poll() is None, "the video service goes on without the dashboard"
         python = [sys.executable, "-m", "orchestrator", "job"]
-        id = subprocess.run([*python, "submit", "Heaps", "--approve", "script"], cwd=home, capture_output=True, text=True, check=True).stdout.split()[0]
+        id = subprocess.run([*python, "submit", "Binary search", "--approve", "script"], cwd=home, capture_output=True, text=True, check=True).stdout.split()[0]
         state = ""
         for _ in range(120):
             state = subprocess.run([*python, "show", id], cwd=home, capture_output=True, text=True, check=True).stdout.split()[1]

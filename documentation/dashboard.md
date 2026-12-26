@@ -37,6 +37,12 @@ The model sees the shapes as text and not the picture, so bad drawings can get t
 
 You can also add files: PNG pictures and WAV or OGG sounds, or have an image model draw a picture if you set one up in Settings. Each file is checked and then waits until you approve it. A new file under an existing name becomes its next version; older videos keep theirs.
 
+## System prompts
+
+Everything that the language model is told, in the order of the steps. The page reads it from the program itself, so it always shows what is used now. Yellow words are filled in for each video, and a box marked "If" is only sent when that is so. "What was sent last" has the whole text of the newest video.
+
+**Edit** changes a prompt. Words in `<< >>` are the yellow ones: move them or leave them out, but do not rename them. The model still has to answer in the same form, so keep the names of its fields. A change counts for every step that starts after you save it; finished steps of older videos stay as they are. An update of the engine keeps your version, and the page says so if the built-in prompt has changed since. If your version can no longer be used, the built-in one is, and the video's log says why. **Reset to the built-in prompt** removes your version.
+
 ## Settings
 
 The top shows what is ready and what is missing. Below are the language model, where facts come from, who draws, and where new videos stop for you. They are saved in `config.json`.

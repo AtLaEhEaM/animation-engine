@@ -13,6 +13,7 @@ public static class Navigation
         new("/characters", "Characters"),
         new("/assets", "Library"),
         new("/publish", "Publish"),
+        new("/prompts", "System prompts"),
         new("/settings", "Settings"),
     ];
 }

@@ -15,7 +15,7 @@ except ImportError as error:
     print(f"skipped: {error}")
     sys.exit(0)
 
-from orchestrator import config, control, drawings, engine, feedback
+from orchestrator import config, control, drawings, engine, feedback, prompts
 from orchestrator.agents import artist, doubts, illustrator, infographics, many, mend, obj, researcher, reviewer, stylist, subject, text, writer
 from orchestrator.api import server, studio
 from orchestrator.assets import Library
@@ -1061,6 +1061,83 @@ def test_download(folder):
     os.utime(video, (later, later))
     desk.download(id, music=False)
     assert (job / made[0]).stat().st_mtime_ns != first, "made again for a new video"
+    desk.store.close()
+
+
+def test_prompts(folder):
+    """The page with the prompts shows all of them, and exactly what is sent."""
+    assert sorted(each["role"] for each in prompts.questions()) == sorted(prompts.STEPS), "a role that asks the model has to stand in prompts.STEPS, and no other"
+    shown = {each["role"]: each for each in prompts.questions()}
+    assert {each["stage"] for each in shown.values()} <= {stage.id for stage in stages.STAGES}
+    brief = {"topic": "Stacks", "audience": "beginners", "details": ["Use plates."]}
+    sheet = {"topic": "Stacks", "central_idea": "Last in, first out.", "concepts": [], "examples": ["Plates."], "misconceptions": [], "distinctions": [], "claims_to_avoid": []}
+    said = {"revision": 1, "word_count": 3, "title": "Plates", "central_idea": "Last in, first out.", "lines": [{"id": "line_01", "speaker": "octopus", "text": "You just broke it.", "annotation": "dry", "part": "statement"}]}
+
+    class Sent(Exception):
+        pass
+
+    def ask(role, prompt, schema, system="", think=False):
+        raise Sent(role, prompt, system, think)
+
+    def missing(pieces, text):
+        """Fixed texts that are not in what was sent. One side of a condition is enough."""
+        out = []
+        for piece in pieces:
+            if isinstance(piece, str):
+                out += [piece] if piece not in text else []
+            elif "if" in piece:
+                out += min(missing(piece["then"], text), missing(piece["else"], text), key=len)
+        return out
+
+    for call in (lambda: researcher.fact_sheet(ask, brief, [], "small"), lambda: writer.plan(ask, brief, sheet), lambda: reviewer.review(ask, sheet, said),
+                 lambda: artist.draw(ask, "a plate, white", "Plates."), lambda: stylist.look(ask, said, {"chunks": [{"visual_concept": "Plates."}]}, [], "Stacks")):
+        try:
+            call()
+            assert False, "it did not ask"
+        except Sent as sent:
+            role, prompt, system, think = sent.args
+            assert not missing(shown[role]["prompt"], prompt) and not missing(shown[role]["system"], system) and shown[role]["system"] and shown[role]["thinks"] == bool(think), role
+            assert any("slot" in piece for piece in shown[role]["prompt"] if isinstance(piece, dict)), role
+    desk = control.Desk(settings(folder))
+    id = desk.submit("Stacks")["id"]
+    for text in ("old", "new"):
+        desk.store.event("The researcher answered in 3 seconds.", id, "research", component="model", data={"prompt": text})
+    last = {each["role"]: each["last"] for each in prompts.catalog(desk.store, desk.config)["prompts"]}
+    assert last["researcher"]["prompt"] == "new" and last["researcher"]["title"] == "Stacks" and last["illustrator"] is None
+
+    # People edit them as text, which says the same.
+    for each in shown.values():
+        for name in ("system", "prompt"):
+            assert prompts.parse(prompts.as_text(each[name]), each[name]) == each[name], f"{each['role']}: two values share a name in prompts.WORDS"
+            slots, conditions = prompts.names_in(each[name])
+            assert not any("[" in word or "(" in word for word in [*slots, *conditions]), f"{each['role']}: give every value a name of its own in prompts.WORDS"
+    own = shown["researcher"]["prompt"]
+    for text, why in (("<<the weather>>", "not known"), ("<<the topic", "other half"), ("<<if there are wishes>>x", "no <<end>>"), ("x<<end>>", "without"), ("<<otherwise>>", "belongs between"), ("<<if it rains>>x<<end>>", "not known"),
+                      ("<<__import__('os')>>", "not known")):
+        refuses(ValueError, lambda: prompts.parse(text, own), why)
+
+    # What a person changed is what the model is told, with the values of this video and the end that speaks of mistakes.
+    home = SimpleNamespace(home=folder)
+    builtin = prompts.builtin("researcher")["prompt"]
+    prompts.change(home, "researcher", "You are a pirate.", "About <<the topic>>:\n<<if there are wishes>><<your wishes>><<otherwise>>none<<end>>")
+    heard = []
+
+    def pirate(role, prompt, schema, system="", think=False):
+        heard.append(prompts.told(home, role, system, prompt, sys._getframe(1)))
+        raise Sent()
+    for given in ((brief, [], "small"), (brief, [], "small", ["Shorter."])):
+        refuses(Sent, lambda: researcher.fact_sheet(pirate, *given))
+    assert heard[0] == ("You are a pirate.", "About Stacks:\n- Use plates.", None)
+    assert heard[1][1].startswith("About Stacks:\n- Use plates.\n\nYour last answer could not be used") and "Shorter." in heard[1][1]
+    refuses(Sent, lambda: writer.plan(pirate, brief, sheet))
+    assert "Every video follows one formula" in heard[2][1] and heard[2][2] is None, "the others stay"
+    kept = read_json(prompts.file_of(home))
+    kept["prompts"]["researcher"]["prompt"] = "<<gone in this version>>"
+    write_json(prompts.file_of(home), kept)
+    refuses(Sent, lambda: researcher.fact_sheet(pirate, brief, [], "small"))
+    assert "Prepare a fact sheet" in heard[3][1] and "not known" in heard[3][2], "a change that no longer fits is not used"
+    prompts.reset(home, "researcher")
+    assert prompts.changes(home) == {} and prompts.builtin("researcher")["prompt"] == builtin
     desk.store.close()
 
 
