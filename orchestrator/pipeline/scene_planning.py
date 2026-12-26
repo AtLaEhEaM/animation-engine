@@ -16,6 +16,7 @@ class Budget:
 
     def __init__(self, minutes):
         self.end = time.monotonic() + minutes * 60
+        self.drawn = {}  # What the model drew so far, by its description, so that a thing looks the same in every scene.
 
     def left(self):
         return time.monotonic() < self.end
@@ -24,6 +25,7 @@ class Budget:
         """The part of one picture if so many are still to be made, so that a hard one does not use up the time of the rest."""
         out = Budget(0)
         out.end = min(self.end, time.monotonic() + max(0, self.end - time.monotonic()) / max(1, count) * 1.5)
+        out.drawn = self.drawn
         return out
 
 
@@ -40,7 +42,7 @@ def assemble(chunk, lines, running, things, cast, beats, answer, drawings):
 
 def design(ctx, chunk, lines, running, mistakes, sheet, attempt, budget, counters=None):
     """A scene that the engine accepts, or None."""
-    mistakes, last, spare, drawn, judged = list(mistakes), None, None, {}, 0
+    mistakes, last, spare, drawn, judged = list(mistakes), None, None, budget.drawn, 0
     for turn in range(ROUNDS):
         ctx.check()
         try:

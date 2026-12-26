@@ -54,8 +54,8 @@ class Record:
         """What a stage has to do better. What was drawn wrong in an old script says nothing about a new one."""
         all = self.notes()
         all[stage] = notes
-        if stage == "script":
-            all.pop("visual_planning", None)
+        for later in {"research": ("script", "visual_planning"), "script": ("visual_planning",)}.get(stage, ()):
+            all.pop(later, None)
         write_json(self.folder / "state/notes.json", all)
 
     def again(self, stage, comment=None, chunk=None):

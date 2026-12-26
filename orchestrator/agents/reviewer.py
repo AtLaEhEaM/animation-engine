@@ -1,6 +1,7 @@
 """Reads the script against the facts. The number of words and the length are measured by code, not judged."""
 from ..feedback import fault
 from . import bullets, many, obj, text
+from .doubts import names_of
 from .researcher import as_text
 from ..pipeline.pace import LONGEST
 from .writer import LEAST, MOST, as_script
@@ -18,9 +19,10 @@ WORDS_PER_SECOND = 2.35  # Of the stock voices, with the pauses between lines.
 
 
 def review(ask, sheet, script):
+    names = names_of(sheet["topic"])
     prompt = f"""Check the script of a lesson of about a minute before it is recorded.
 
-The topic: {sheet['topic']}
+The topic: {sheet['topic']}{f' (the right names are {names[1]}, whatever the facts say)' if names else ''}
 
 The facts:
 {as_text(sheet)}

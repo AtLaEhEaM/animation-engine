@@ -5,7 +5,7 @@ from ..feedback import block, fault
 from ..pipeline.moves import NAMES
 from ..providers.spoken import UNITS
 from . import CHANNEL, bullets, many, obj, one_of, text
-from .doubts import numbers
+from .doubts import mixed_up, numbers
 from .researcher import as_text
 
 ACTIONS = {"balthazar": ["gesture", "shrug", "think", "point", "check_watch", "react", "jump", "look_at", *NAMES["balthazar"]], "octopus": ["explain", "point", "think", "react", "jump", "wave", "look_at", *NAMES["octopus"]]}
@@ -311,8 +311,6 @@ def repeated(lines, least=6):
 
 
 OCTOPUS = re.compile(r"\bmy (?:\w+ )?(?:monocle|top hat|tentacles?|mous?tache|bow ?tie|suckers?)\b", re.I)
-# Names that small models mix up, though they must not be mixed: a sign of the topic, what is wrong then, what is right.
-MIXED = ((r"\bdelete\b|\bnew\b.*(?:memory|leak|C\+\+|heap)", r"\bmalloc\b|\bfree\(|\bfree of\b|\bcall(?:ing|s)? free\b", "new and delete"), (r"\bmalloc\b", r"\bcall(?:ing|s)? delete\b|\bdelete after\b", "malloc and free"))
 
 
 def stuck(text, least=3):
@@ -347,9 +345,9 @@ def faults(document, topic=""):
             out.append(fault("it says the same words again and again", **here, fix="say it once, and add something new"))
         if line["speaker"] == "balthazar" and OCTOPUS.search(line["text"]):
             out.append(fault("only Octavius has such a thing, so Balthazar cannot say this about himself", **here, fix="let him talk about his own room, his computer or his clothes"))
-        for names, others, instead in MIXED:
-            if re.search(names, topic, re.I) and not re.search(others, topic, re.I) and re.search(others, line["text"], re.I):
-                out.append(fault("this belongs to another way of doing it, which is not the topic", **here, fix=f"use the names of the topic: {instead}"))
+        names = mixed_up(topic, line["text"])
+        if names:
+            out.append(fault("this belongs to another way of doing it, which is not the topic", **here, fix=f"use the names of the topic: {names}"))
         if re.search(ABOUT[line["speaker"]], line["text"]):
             out.append(fault("he talks about somebody who is in the same room, or about himself like a stranger", **here, fix='say "you" and "I"'))
         told = lines[place - 1].get("gauge") if place else None

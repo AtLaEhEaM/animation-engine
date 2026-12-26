@@ -151,13 +151,14 @@ def test_limits(animator, folder):
     with Studio(animator, folder, answers, until="script_review") as studio:
         id = studio.desk.submit("Binary search")["id"]
         studio.wait(id, "failed")
-        assert studio.attempts(id, "script_review") == ["sent_back", "sent_back", "failed"]
+        assert studio.attempts(id, "script_review") == [*["sent_back"] * 5, "failed"]  # Once with new facts, too.
+        assert studio.attempts(id, "research") == ["completed"] * 2 and "It is wrong." in studio.asked("researcher")[1]
         assert "accuracy" in studio.desk.job(id)["stages"][3]["errors"][0]["message"]
         for review in studio.llm.answers["script reviewer"]:
             review["checks"]["accuracy"]["passed"] = True
         studio.desk.retry(id)  # Begins with a new script.
         studio.wait(id)
-        assert studio.attempts(id, "script_review")[3:] == ["completed"] and len(studio.attempts(id, "script")) == 4
+        assert studio.attempts(id, "script_review")[6:] == ["completed"] and len(studio.attempts(id, "script")) == 7
 
 
 def test_approvals(animator, folder):

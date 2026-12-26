@@ -23,10 +23,11 @@ ARMS = ("upper_arm", "forearm", "hand")
 HOLD = {"right": (-50, -55)}  # Shoulder and elbow of the arm in front, in degrees.
 TENTACLE = [[0, 0], [32, 4], [64, -2], [94, -18], [116, -42], [128, -72]]
 DIRECTED = {"fish", "shark", "car", "truck", "shopping_cart", "camera"}
-MOST_COPIES, MOST_SHAPES = 26, 330
+MOST_COPIES, MOST_SHAPES = 34, 420
 VOWELS = {"a": "open", "e": "small", "i": "wide", "o": "round", "u": "round", "y": "wide"}
 RISING = ("#FFFFFF", "#FFD23F", "#FF9F45", "#FF6B5D")
 QUIET = 1900  # So long nothing may happen, in ms.
+CONTAINERS = {"trash_can", "bucket", "box", "crate", "barrel", "chest", "sack", "safe", "shopping_cart", "machine"}  # What flies there is gone.
 FIRST_SEEN = {"appear", "fall_in", "pile_up"}  # What they bring in is not there before.
 
 
@@ -45,6 +46,7 @@ class Thing:
         self.unit = unit
         self.side, self.at, self.parent, self.z = 1, (0, 0), None, 10
         self.now, self.scale, self.shown = (0, 0), 1.0, True
+        self.buries = False
         self.copies, self.pile, self.spilled, self.close, self.base, self.edges = 0, None, 0, 1.0, 0, (0, 0)  # Of a pile.
         self.fit(1e9, 1e9)
 
@@ -152,7 +154,8 @@ class Scenery:
             center, level, wide, high, closest = seen[clip["params"]["at"]]
             margin = max(170, (1080 / closest - (wide if self.tall else high)) / 2)
             labels = [(each.now[0], self.c.width_of(each.given["label"]) * 29) for each in self.things.values() if each.id in self.labelled and each.shown and each.name != "sign"]
-            for x, half in sorted([(x, half) for x, _, half, _, begin in self.words if begin < clip["start_ms"] + 1500] + labels, key=lambda each: abs(each[0] - center)):
+            people = [(each["x"], BODY[who][0] * SCALE[who] * self.zoom * 0.36) for who, each in self.cast.items() if self.name(who) != clip["params"]["at"]]  # Nobody is cut in half.
+            for x, half in sorted([(x, half) for x, _, half, _, begin in self.words if begin < clip["start_ms"] + 1500] + labels + people, key=lambda each: abs(each[0] - center)):
                 view = self.w * max(1 / 8, min(1, max((wide + 2 * margin) / self.w, (high + 2 * margin) / self.h))) / 2
                 middle = max(view, min(self.w - view, center))
                 if abs(x - middle) - half < view < (abs(x - middle) + half) / 0.86:
@@ -197,6 +200,11 @@ class Scenery:
         if sum(each.get("on") is not None for each in self.cast.values()) == 2 and len(riders) == 1:  # Room for two.
             mount = self.things[next(iter(riders))]
             mount.high *= max(1, self.w * (0.5 if self.tall else 0.36) / mount.wide)
+        for id, who in riders.items():  # And for the head of who stands on it.
+            mount = self.things[id]
+            deck = mount.points["deck"]
+            share = (mount.box[3] - deck[1]) / (mount.box[3] - mount.box[1]) if deck else 1
+            mount.high = min(mount.high, max(120, (self.front - self.h * (0.17 if self.metered else 0.1) - BODY[who][1] * SCALE[who] * self.zoom) / max(0.2, share)))
         piles = {beat["params"].get("thing") for _, _, beat in self.beats if beat["action"] == "pile_up"}
         flying = {beat["params"].get("thing") for _, _, beat in self.beats if beat["action"] == "fly_to"}
         order = sorted(self.things.values(), key=lambda thing: (thing.id not in riders, -thing.high))  # The large ones find it hardest.
@@ -277,7 +285,7 @@ class Scenery:
                 if across > 0 and down > 0:
                     worst = max(worst, across * down / min(width * height, ow * oh))
             return worst
-        tries = [self.inside(x + side * step * self.w * 0.03, width) for step in range(26) for side in (1, -1)]
+        tries = [self.inside(x + side * step * self.w * 0.03, width) for step in range(26 if keep else 15) for side in (1, -1)]  # What stands on the left does not end up on the right.
         found = next((at for at in tries if covered(at) < 0.14), None)
         if keep:
             found = found if found is not None else self.inside(x, width)
@@ -320,10 +328,10 @@ class Scenery:
     def local(self, parent, point):
         return [round(point[0] - (parent.at[0] if parent else 0)), round(point[1] - (parent.at[1] if parent else 0))]
 
-    def put(self, thing, id=None, at=None, k=1.0, hidden=None):
+    def put(self, thing, id=None, at=None, k=1.0, z=None):
         """Draws a thing: an outer group that is moved by what happens, and an inner one that is never quite still."""
         name = self.name(id or thing.id)
-        self.add(name, type="group", **self.home(thing.parent, thing.z), transform={"position": self.local(thing.parent, at or thing.at)})
+        self.add(name, type="group", **self.home(thing.parent, z or thing.z), transform={"position": self.local(thing.parent, at or thing.at)})
         self.add(name + "_in", type="group", parent=name, z=0, transform={"position": [0, 0], "scale": [thing.side, 1]})
         number = 0
         for part in thing.parts:
@@ -470,12 +478,12 @@ class Scenery:
             out = (thing.spilled + 1) // 2
             x = (last if side > 0 else first) + side * out * thing.wide * thing.close * (0.7 if i < 2 else 0.2)
             y = thing.base - (thing.high * thing.close * 0.9 if i == 2 else 0)
-            self.drop(thing, (max(thing.wide / 2, min(self.w - thing.wide / 2, x)), y), begin + i * 150, thing.close)
+            self.drop(thing, (max(thing.wide / 2, min(self.w - thing.wide / 2, x)), y), begin + i * 150, thing.close, 66 if thing.buries else None)
 
-    def drop(self, thing, at, begin, k):
+    def drop(self, thing, at, begin, k, z=None):
         thing.copies += 1
         i, (x, y) = thing.copies, at
-        name = self.put(thing, f"{thing.id}_c{i}", at=(round(x), round(y)), k=k)
+        name = self.put(thing, f"{thing.id}_c{i}", at=(round(x), round(y)), k=k, z=z)
         self.c.clip(f"{name}_hide", type="set", target=name, property="opacity", start_ms=0, value=0)
         self.clip(name, "opacity", max(begin, 1), value=1)
         to = self.local(thing.parent, (x, y))
@@ -507,36 +515,65 @@ class Scenery:
         """One after another falls on the pile, or on the one that is there already. A number says how many there really are."""
         before = thing.pile
         count = max(2, int(params.get("count", 12)))
+        rank = self.rank(count)
         shapes = sum(len(draw(part, thing.k, thing.pivot)) for part in thing.parts)
-        shown = max(3, min(count, MOST_COPIES, MOST_SHAPES // shapes)) - 1
-        k = 1.0 if shown < 4 else 0.8 if shown < 9 else 0.62
+        shown = max(3, min(count, round(7 + (MOST_COPIES - 7) * rank), MOST_SHAPES // shapes)) - 1
+        k = 1.0 if shown < 4 else 0.8 if shown < 9 else 0.66
+        k = max(k, self.w * (0.11 if self.tall else 0.05) / thing.wide)  # Each can still be seen.
+        buries = rank > 0.99 and thing.level == "ground" and not thing.parent and before is None and thing.id not in self.mounts
+        if buries:  # The worst one lies in front of everybody, up to their necks.
+            k = max(k, self.w * (0.135 if self.tall else 0.075) / thing.wide)
         wide, high = thing.wide * k * 0.96, thing.high * k * 0.92
         base = thing.at[1] - (0 if thing.level == "ground" else thing.high / 2 * (k - 1))
+        if buries and self.tall:
+            base = self.front + 20
         if before is not None:
             shown = max(3, shown * 2 // 3)
             base = before + high if before > high * 1.5 + 60 else base
         self.show(thing, begin)
+        if thing.scale != 1:  # The first one is no giant among the others.
+            thing.scale = 1.0
+            self.clip(self.name(thing.id), "scale", begin, 200, to=[1, 1])
         x0, spaces, row = thing.at[0], [], 0
-        across = max(2, min(math.ceil((math.sqrt(8 * shown + 1) - 1) / 2) + 1, int(self.w * 0.62 / wide)))
-        while len(spaces) < shown:
+        across = max(2, min(math.ceil((math.sqrt(8 * shown + 1) - 1) / 2) + 1 + round(3 * rank), int(self.w * (0.55 + 0.4 * rank) / wide)))
+        if across * wide > self.w * 0.5:  # A large pile fills the picture instead of leaning on its edge.
+            x0 += (self.w / 2 - x0) * rank
+        while len(spaces) < shown * (3 if buries else 1):
             here = max(1, across - row) if across - row > 0 else across
             for i in range(here):
                 x = x0 + (i - (here - 1) / 2) * wide + (row % 2) * 6 + (0 if before is None else wide * 0.45)
                 spaces.append((max(wide / 2 + 20, min(self.w - wide / 2 - 20, x)), base - row * high))
             row += 1
-        stay = [space for space in spaces if space[1] - high > 40][:shown] or spaces[:shown]
+        faces = self.faces() if buries or not self.tall else []  # Else the cast stands in front of the pile.
+        shown_face = lambda x, y: not any(abs(x - fx) < half + wide / 2 and y - high < bottom and y > top for fx, top, bottom, half in faces)
+        stay = []
+        for x, y in spaces:  # Each one lies on others, below the big number.
+            if len(stay) < shown and y - high > (self.h * 0.27 if buries else 40) and shown_face(x, y) and (y == base or any(abs(x - ox) < wide * 0.8 and 0 < oy - y < high * 1.5 for ox, oy in stay)):
+                stay.append((x, y))
+        stay = stay or spaces[:shown]
         step = min(110, 1500 / len(stay))
         for i, at in enumerate(stay):
-            self.drop(thing, at, begin + 60 + i * step, k)
+            self.drop(thing, at, begin + 60 + i * step, k, 66 if buries else None)
         self.bump(begin + 60 + len(stay) * step + 300, 20)
+        thing.buries = buries
         thing.close, thing.base, thing.edges = k, base if before is None else thing.base, (min(x for x, _ in stay), max(x for x, _ in stay))
         thing.pile = min([y - high for _, y in stay] + ([before] if before is not None else []))
         if count > 3 and "count" in params:
+            if thing.id in self.labelled and thing.name != "sign":  # The number takes the place of the name, which would be in the middle of the pile.
+                self.clip(self.name(thing.id + "_label"), "opacity", begin, 200, to=0)
+                self.labelled.discard(thing.id)
             name = self.write(thing, f"\u00d7 {count:,}", begin + min(900, len(stay) * step), "#FFD23F", thing.pile)
             # When the counter goes on, the old number would contradict it.
             later = [self.c.starts[line["id"]] for line in self.c.lines if line.get("gauge") and line["gauge"].get("count") != count and self.c.starts[line["id"]] > begin]
             if later and name:
                 self.c.clip(f"{name}_old", type="set", target=name, property="visible", start_ms=min(later), value=False)
+
+    def rank(self, count):
+        """How large a pile of so many looks, from 0 to 1: the last count of the video buries everything, and the first is still harmless."""
+        counts = sorted({line["gauge"].get("count", 0) for line in self.c.lines if line.get("gauge")})
+        if len(counts) > 1 and count >= counts[0]:
+            return sum(each <= count for each in counts[1:]) / (len(counts) - 1)
+        return min(1, math.log10(max(1, count)) / 6)
 
     def write(self, thing, text, begin, color="#FFD23F", top=None):
         """Big words over a thing, which jump in."""
@@ -551,6 +588,7 @@ class Scenery:
         if top is not None:  # Over what stands around the pile, too, or the words and the thing would hide each other.
             over = min([over] + [each.top() for each in self.things.values() if each is not thing and each.shown and each.id not in self.held and each.id not in self.mounts and abs(each.now[0] - x) < half * 0.7 + each.wide * each.scale / 2 and each.middle()[1] + each.high * each.scale / 2 > top and each.top() > self.h * 0.3])
         y = max(self.h * 0.15 + size * 0.7, over - size * (1.35 if thing.id in self.labelled else 0.65))
+        x, y = self.beside(name, x, y, half, size, begin, thing)
         self.words.append((x, y, half, size, begin))
         self.add(name, type="text", text=text, style="title", size=round(size), stages=[self.stage], layer="foreground", z=5, color=color, stroke=INK, stroke_width=round(size * 0.2), transform={"position": [round(x), round(y)], "rotation": -4})
         self.c.clip(f"{name}_hide", type="set", target=name, property="opacity", start_ms=0, value=0)
@@ -561,6 +599,31 @@ class Scenery:
             self.clip(following, "opacity", begin, value=0)
         self.written = {**getattr(self, "written", {}), thing.id: name}
         return name
+
+    def faces(self):
+        """Where the faces are: middle, top, bottom and half the width."""
+        out = []
+        for who, each in self.cast.items():
+            s = SCALE[who] * self.zoom
+            if each.get("parent") is None or each["parent"].shown:
+                feet = [each["y"]] + ([self.front + 10 - (FLOATS * self.zoom if who == "octopus" else 0)] if each.get("parent") else [])  # Also where he is after a fall.
+                out += [(each["x"], y - 560 * s, y - 330 * s, 95 * s) if who == "balthazar" else (each["x"], y - 215 * s, y + 45 * s, 110 * s) for y in feet]
+        return out
+
+    def beside(self, name, x, y, half, size, begin, thing):
+        """The nearest place where big words cover no name of a thing and no face."""
+        names = []
+        for each in self.things.values():
+            if each.id in self.labelled and each.shown and each.id not in self.coming and each is not thing:
+                there = each.top() - 40 if each.level == "ground" else each.middle()[1] + each.high * each.scale / 2 + 43
+                names.append((each.now[0], each.middle()[1] if each.name == "sign" else there, each.wide / 2 if each.name == "sign" else self.c.width_of(each.given["label"]) * 29 + 16, each.high / 2 if each.name == "sign" else 32))
+        clear = lambda x, y: all(abs(x - nx) > half + wide or abs(y - ny) > size * 0.62 + high for nx, ny, wide, high in names)
+        names += [(x, (top + bottom) / 2, wide * 0.8, (bottom - top) / 2) for x, top, bottom, wide in self.faces()]
+        for dx, dy in sorted(((dx, dy) for dx in range(-8, 9) for dy in range(-10, 5)), key=lambda to: math.hypot(to[0] * self.w * 0.05, to[1] * size * 0.5)):
+            to = self.safe(name, x + dx * self.w * 0.05, half), y + dy * size * 0.5
+            if self.h * 0.15 + size * 0.7 <= to[1] <= self.ground and clear(*to):
+                return to
+        return x, y
 
     def do_write(self, thing, params, begin):
         self.write(thing, params["text"], begin, top=thing.pile)
@@ -586,12 +649,24 @@ class Scenery:
         if thing.name in DIRECTED and abs(end[0] - start[0]) > 60:
             thing.side = 1 if end[0] > start[0] else -1
             self.clip(name + "_in", "scale", begin, value=[thing.side, 1])
-        middle = [round((start[0] + end[0]) / 2), round(min(start[1], end[1]) - min(140, far * 0.22))]
+        middle = [round((start[0] + end[0]) / 2), round(min(start[1], end[1]) - (min(140, far * 0.22) if far > 420 else 190))]
         self.clip(name, "position", begin, length, keys=[(0, start, "ease_out"), (0.5, middle, "ease_in"), (1, end, "linear")])
         thing.now = (round(goal[0]), round(goal[1]))
-        if to in self.things and self.things[to].high > thing.high:  # It goes in.
-            self.clip(name, "scale", begin + length * 0.6, length * 0.4, to=[0.5, 0.5])
-            thing.scale = 0.5
+        into = to in self.things and self.things[to].name in CONTAINERS
+        if into or to in self.things and self.things[to].high > thing.high:  # It goes in.
+            thing.scale = round(min(0.5, self.things[to].wide * 0.5 / thing.wide), 2)
+            self.clip(name, "scale", begin + length * 0.55, length * 0.45, to=[thing.scale, thing.scale])
+        if into and not self.returns(thing, begin):
+            self.clip(name, "opacity", begin + length, 120, to=0)
+            self.gone(thing, begin + length)
+            goal = self.name(self.things[to].id)
+            k = self.things[to].scale
+            self.clip(goal, "scale", begin + length, 300, keys=[(0, [k, k], "ease_out"), (0.4, [round(k * 1.14, 2), round(k * 0.86, 2)], "ease_out"), (1, [k, k], "linear")])
+
+    def returns(self, thing, begin):
+        """Whether something still happens to it later."""
+        beats = [beat for _, _, beat in self.beats]
+        return any(beat.get("params", {}).get("thing") == thing.id for beat, at in zip(beats, self.c.moments(beats)) if at > begin)
 
     def size(self, thing, begin, factor):
         most = min(self.w * 0.8 / thing.wide, (self.ground - 90) / thing.high)
@@ -625,18 +700,38 @@ class Scenery:
         self.clip(name, "opacity", max(begin, 1), value=1)
         self.clip(name, "scale", begin, 520, keys=[(0, [0.2, 0.2], "ease_out"), (0.4, [1.15, 1.15], "ease_in_out"), (1, [0.95, 0.95], "linear")])
         self.clip(name, "opacity", begin + 620, 260, to=0)
-        self.clip(self.name(thing.id), "opacity", begin + 130, value=0)
+        if not self.falls_off(thing, begin + 130):
+            self.clip(self.name(thing.id), "opacity", begin + 130, value=0)
         for i in range(1, thing.copies + 1):  # The pile goes with it.
             self.clip(f"{self.name(thing.id)}_c{i}", "opacity", begin + 130, value=0)
         self.gone(thing, begin + 130)
         self.bump(begin, 34)
 
     def do_vanish(self, thing, params, begin):
-        self.clip(self.name(thing.id), "scale", begin, 300, to=[0.3, 0.3], easing="ease_in")
-        self.clip(self.name(thing.id), "opacity", begin + 80, 220, to=0)
+        if not self.falls_off(thing, begin + 80):
+            self.clip(self.name(thing.id), "scale", begin, 300, to=[0.3, 0.3], easing="ease_in")
+            self.clip(self.name(thing.id), "opacity", begin + 80, 220, to=0)
         for i in range(1, thing.copies + 1):
             self.clip(f"{self.name(thing.id)}_c{i}", "opacity", begin + min(700, 20 * i), 160, to=0)
         self.gone(thing, begin + 200)
+
+    def falls_off(self, thing, begin):
+        """Who stood on something that is gone falls to the ground, and goes on talking. Only the thing itself is hidden then."""
+        riders = [each for each in self.cast.values() if each.get("parent") is thing]
+        if not riders:
+            return False
+        name = self.name(thing.id)
+        for shape in [each["id"] for each in self.c.objects if each.get("parent") == name + "_in" and each["id"][len(name) + 1:].isdigit()] + [self.name(thing.id + "_label")] * (thing.id in self.labelled):
+            self.clip(shape, "opacity", begin, value=0)
+        floor = (self.front if self.place != "ocean" else self.ground + 60) + 10
+        for each in riders:
+            who = next(id for id, one in self.cast.items() if one is each)
+            to = floor - (FLOATS * self.zoom if who == "octopus" else 0)
+            start = self.local(thing, (each["x"], each["y"]))
+            each["y"] = thing.at[1] + (to - thing.now[1]) / thing.scale
+            self.clip(each["name"], "position", begin, 420, from_=start, to=self.local(thing, (each["x"], each["y"])), easing="ease_in")
+        self.bump(begin + 420, 20)
+        return True
 
     def gone(self, thing, begin):
         thing.shown, thing.pile = False, None

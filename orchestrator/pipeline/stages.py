@@ -96,7 +96,20 @@ def research(ctx):
     if not documents:
         ctx.warn("No document on this topic was found, so the facts come from the language model alone. Notes in the folder notes/ make them safer.")
     ctx.log(f"Reading {len(documents)} documents.", {"documents": [d["location"] for d in documents]})
-    write_json(ctx.out / "brief/fact_sheet.json", require(researcher.fact_sheet(ctx.ask, brief, documents, ctx.llm.name), "fact_sheet"))
+    doubted = ctx.notes("research").get("mistakes", [])
+    sheets, mistakes = [], doubted
+    for turn in range(ctx.attempts):
+        sheet = researcher.fact_sheet(ctx.ask, brief, documents, ctx.llm.name, mistakes)
+        wrong = researcher.wrong_names(sheet, brief["topic"])
+        sheets.append((len(wrong), turn, sheet))
+        if not wrong:
+            break
+        ctx.log(f"Fact sheet {turn + 1} is not about the topic: {' '.join(wrong)}")
+        mistakes = [*doubted, *wrong]
+    wrong, _, sheet = min(sheets, key=lambda each: each[:2])
+    if wrong:
+        ctx.warn(f"The fact sheet still uses {wrong} names that do not belong to the topic. Check the facts of this video.")
+    write_json(ctx.out / "brief/fact_sheet.json", require(sheet, "fact_sheet"))
 
 
 def script(ctx):
@@ -157,6 +170,9 @@ def script_review(ctx):
     failed = ", ".join(check["id"] for check in found["checks"] if not check["passed"])
     if rounds < REVIEWS:
         raise GoBack("script", [f"The reviewer is not satisfied with: {failed}."], {"round": rounds + 1, "changes": reviewer.wishes(found, said)})
+    if serious and "mistakes" not in ctx.notes("research"):  # The script and the facts may contradict each other for ever, so the facts are written anew, once.
+        raise GoBack("research", [f"After {REVIEWS} rounds the reviewer still finds mistakes, so the facts are written anew."],
+                     {"mistakes": [fault(f"a script made from the last facts did not pass the review: {c['notes']}", fix="write facts that are certainly right, about exactly the topic") for c in serious]})
     if serious:
         raise StageError(f"After {REVIEWS} rounds the reviewer still finds mistakes: " + "; ".join(f"{c['id']}: {c['notes']}" for c in serious), permanent=True)
     ctx.warn(f"The reviewer would still improve: {failed}. Facts, completeness and length are fine, so the video is made.")

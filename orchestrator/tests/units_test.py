@@ -439,12 +439,28 @@ def test_notes_of_a_video(folder):
     assert "notes" not in desk.submit("Stacks", notes="  ")["brief"]
     given, read = desk.submit("Stacks", notes=" A stack grows down. ")["brief"], []
     others = [{"title": t, "location": t, "text": t} for t in ("a", "b")]
-    ctx = SimpleNamespace(brief=given, job=folder, out=folder, warn=read.append, log=lambda text, data: read.append(data["documents"]), llm=SimpleNamespace(name="fake"),
+    ctx = SimpleNamespace(brief=given, job=folder, out=folder, attempts=3, notes=lambda stage: {}, warn=read.append, log=lambda text, data: read.append(data["documents"]), llm=SimpleNamespace(name="fake"),
                           research=SimpleNamespace(documents=lambda topic: (others, [])), ask=lambda role, prompt, *rest, **more: read.append(prompt) or json.loads(json.dumps(ANSWERS).replace("model_knowledge", "source_1"))["researcher"][0])
     (folder / "brief").mkdir()
     stages.topic(ctx)
     stages.research(ctx)
     assert read[0] == ["brief/brief.json", "a"] and "A stack grows down." in read[1]
+
+
+def test_facts_about_the_topic(folder):
+    """Asked about new and delete, Qwen3 8B wrote facts about malloc and free, and script and reviewer never agreed."""
+    topic, asked = "Why forgetting delete after new leaks memory", []
+    right = ANSWERS["researcher"][0]
+    wrong = {**right, "examples": ["malloc(4) takes 4 bytes, and without free(p) they are lost."]}
+    answers = [wrong, right]
+    ctx = SimpleNamespace(job=folder, out=folder, attempts=3, notes=lambda stage: {}, warn=asked.append, log=lambda *_: None, llm=SimpleNamespace(name="fake"), research=SimpleNamespace(documents=lambda topic: ([], [])),
+                          ask=lambda role, prompt, *rest, **more: asked.append(prompt) or copy.deepcopy(answers.pop(0)))
+    write_json(folder / "brief/brief.json", {"topic": topic, "audience": "beginners", "details": []})
+    stages.research(ctx)
+    prompts = [each for each in asked if each.startswith("Prepare")]
+    assert len(prompts) == 2 and "new and delete" in prompts[0] and "examples 1" in prompts[1]
+    assert "malloc" not in (folder / "brief/fact_sheet.json").read_text("utf-8")
+    assert not researcher.wrong_names(wrong, "What malloc does") and not researcher.wrong_names(wrong, "new and delete against malloc and free")
 
 
 def test_mending(folder):

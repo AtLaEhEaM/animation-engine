@@ -65,3 +65,18 @@ def doubts(component, props, example, said, facts=""):
         if len(items) > 3 and sum(len(item.split()) == 1 for item in items) * 2 > len(items):
             out.append("The list is only loose words. Write two to four points, each a phrase of two to five words that says what happens.")
     return out
+
+
+# Names that small models mix up, though they must not be mixed: a sign of the topic, what is wrong then, what is right.
+MIXED = ((r"\bdelete\b|\bnew\b.*(?:memory|leak|C\+\+|heap)", r"\bmalloc\b|\bfree\(|\bfree of\b|\bcall(?:ing|s)? free\b", "new and delete"), (r"\bmalloc\b", r"\bcall(?:ing|s)? delete\b|\bdelete after\b", "malloc and free"))
+
+
+def names_of(topic):
+    """The names that belong to the topic where others are easily taken for them, or None."""
+    return next(((others, instead) for names, others, instead in MIXED if re.search(names, topic, re.I) and not re.search(others, topic, re.I)), None)
+
+
+def mixed_up(topic, text):
+    """The names that should be used instead, if the text has those of something else."""
+    found = names_of(topic)
+    return found[1] if found and re.search(found[0], text, re.I) else None
