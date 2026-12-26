@@ -14,6 +14,7 @@ PUSH = {"studio_wide": 1.06, "studio_medium": 1.06, "character_closeup": 1.1, "m
 COLORS = {"white": "text", "yellow": "warn", "red": "danger", "green": "ok", "blue": "accent"}  # Names of colours in the scheme.
 CHART = {"first": 0.08, "spread": 0.55, "rise": 0.3, "race": 0.87}  # When things happen while a chart is drawn, as in engine/src/visuals/chart.cpp.
 CHART_MS = 2200
+CAPTION = 84  # The size of the captions.
 SPECIAL = {"spotlight": ("rays", 1), "shock": ("lines", 3)}  # Stages for one character: what moves behind, and how fast.
 GAINS = {"sfx.whoosh": -5, "sfx.click": -6, "sfx.pop": -3, "sfx.buzz": -4, "sfx.thud": -3, "sfx.ding": -3, "sfx.ticks": -5, "sfx.hit": -4, **{f"sfx.note_{step}": -4 for step in range(1, 9)}}
 
@@ -41,6 +42,14 @@ def chart_moments(props):
     else:
         steps = [(lands[i] - CHART["rise"] * 0.7, i) for i in range(count)]
     return steps, lands[best] if best is not None else None
+
+
+LETTERS = {**dict.fromkeys("ijl.,:;!|' ", 0.34), **dict.fromkeys("frtI-()", 0.46), **dict.fromkeys("mwMW", 0.96), "W": 1.05}  # How wide the letters of captions are, for a size of 1.
+
+
+def width_of(text):
+    """About how wide a text is in the font of the captions, for a size of 1. A little too much rather than too little."""
+    return sum(LETTERS.get(letter, 0.78 if letter.isupper() else 0.67 if letter.isdigit() else 0.64) for letter in text)
 
 
 class Surface:
@@ -106,8 +115,11 @@ def sized(component, props, room, scale=1.0, later=()):
         out["direction"] = "right" if width > height and len(props.get("nodes", [])) <= 4 else "down"
     elif component == "diagram.graph":
         rows, across = depth(props)  # The circles must not touch.
-        size = min(170, width / 6, width * 0.95 / across * 0.8, height * 0.95 / rows * 0.68)
-        out.update(width=round(width * 0.95), height=round(height * 0.95), node_size=round(size), font_size=fit(56, size / (max(3, longest(n.get("label", n["id"]) for n in props["nodes"])) * 0.62)))
+        size, letters = min(170, width / 6, width * 0.95 / across * 0.8, height * 0.95 / rows * 0.6), max(3, longest(n.get("label", n["id"]) for n in props["nodes"]))
+        font = size / (letters * 0.62)
+        if font < 40:  # Too long for circles of this size, so the engine draws rounded boxes.
+            font = max(font, min(size * 0.5, width * 0.95 / across * 0.85 / (letters * 0.6 + 1.1)))
+        out.update(width=round(width * 0.95), height=round(height * 0.95), node_size=round(size), font_size=fit(56, font))
     elif component == "diagram.table":
         columns = [longest(column) for column in zip(props["columns"], *[row + [""] * (len(props["columns"]) - len(row)) for row in props["rows"]])]
         out.update(width=round(width), font_size=fit(60, width * 0.86 / (sum(columns) + 2 * len(columns)) / 0.58, height / (len(props["rows"]) + 1) / 2))
@@ -405,23 +417,33 @@ class Compiler:
 
     def captions(self):
         """One to three words at a time, with the word that matters in yellow capitals."""
-        room, count = 18 if self.board.get("format") == "vertical" else 24, 0
+        canvas = 1080 if self.board.get("format") == "vertical" else 1920
+        room, count, now = min(canvas * 0.86, 1250) / CAPTION, 0, 1.0  # Room for the text, for a size of 1. The edge stays free.
         for line, following in zip(self.lines, [*self.lines[1:], None]):
             words, key, groups = [w["text"] for w in self.words[line["id"]]], key_word(line, self.terms), []
+
+            def shown(group):
+                """The words of a group as they are written: the one that matters in capitals, which take more room."""
+                plain = [words[i].rstrip(".,;:") if i == group[-1] else words[i] for i in group]
+                return " ".join(clean_word(w).upper() + ("?" if w.endswith("?") else "!" if w.endswith("!") else "") if i == key else w for i, w in zip(group, plain))
+
             for i, word in enumerate(words):
-                full = groups and (len(groups[-1]) == 3 or len(" ".join(words[j] for j in groups[-1])) + len(word) + 1 > room or words[groups[-1][-1]][-1] in ".!?,:;")
+                full = groups and (len(groups[-1]) == 3 or width_of(shown([*groups[-1], i])) > room or words[groups[-1][-1]][-1] in ".!?,:;")
                 groups.append([i]) if full or not groups else groups[-1].append(i)
             for group in groups:
-                shown = [words[i].rstrip(".,;:") if i == group[-1] else words[i] for i in group]
-                shown = [clean_word(w).upper() + ("?" if w.endswith("?") else "!" if w.endswith("!") else "") if i == key else w for i, w in zip(group, shown)]
+                text = shown(group)
                 count += 1
                 at = {"ref": line["id"], "edge": "start", "word": group[0]}
-                self.clip(f"caption_{count:03}", type="set", target="caption", property="text", start_ref=at, value=" ".join(shown))
+                self.clip(f"caption_{count:03}", type="set", target="caption", property="text", start_ref=at, value=text)
                 self.clip(f"caption_{count:03}_color", type="set", target="caption", property="color", start_ref=at, value="#FFD23F" if key in group else "#FFFFFF")
+                fits = round(min(1.0, room / width_of(text)), 3)  # One word can be too long on its own.
+                if fits != now:
+                    self.clip(f"caption_{count:03}_size", type="set", target="caption", property="size", start_ref=at, value=round(CAPTION * fits, 1))
+                    now = fits
             stop = self.starts[line["id"]] + self.lengths[line["id"]]
             if (self.starts[following["id"]] if following else self.end) - stop > 350:
                 self.clip(f"caption_{count:03}_end", type="set", target="caption", property="text", start_ref={"ref": line["id"], "edge": "end"}, value=" ")
-        self.objects.append({"id": "caption", "type": "text", "text": " ", "style": "title", "size": 84, "stages": [s["id"] for s in self.stages], "layer": "overlay", "transform": {"position": self.surface.captions}, "color": "#FFFFFF", "stroke": "#0A0D12", "stroke_width": 20})
+        self.objects.append({"id": "caption", "type": "text", "text": " ", "style": "title", "size": CAPTION, "stages": [s["id"] for s in self.stages], "layer": "overlay", "transform": {"position": self.surface.captions}, "color": "#FFFFFF", "stroke": "#0A0D12", "stroke_width": 20})
 
     def sounds(self):
         for chunk in self.board["chunks"]:

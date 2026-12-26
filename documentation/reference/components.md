@@ -12,7 +12,7 @@ Objects of the type `component` in the project. Their parts are written `object#
 | [`diagram.connector`](#diagramconnector) | A line or arrow between two objects, parts or points. It follows them as they move. Points are relative to the connector's own position. |
 | [`diagram.flowchart`](#diagramflowchart) | Boxes and arrows, arranged automatically. Decisions are diamonds; starts and ends are rounded. |
 | [`diagram.table`](#diagramtable) | A table with a header. Rows and columns are numbered from 1, without the header. |
-| [`diagram.graph`](#diagramgraph) | Round nodes joined by edges, such as a tree or a network, in layers, on a circle or at given places. |
+| [`diagram.graph`](#diagramgraph) | Nodes joined by edges, round or as boxes if their names are long, such as a tree or a network, in layers, on a circle or at given places. |
 | [`diagram.chart`](#diagramchart) | Numbers as a picture. The values count up while it is drawn. Points are numbered from 1. |
 | [`diagram.steps`](#diagramsteps) | A numbered list of steps that can be ticked off. Steps are numbered from 1. |
 | [`diagram.math`](#diagrammath) | A formula in a small part of LaTeX: numbers, letters, operators, Greek letters, \frac, \sqrt, \sum, \prod, \int, \log and similar functions, scripts, \left( \right) and \text. |
@@ -679,7 +679,7 @@ Changes the text of a cell.
 
 ## `diagram.graph`
 
-Round nodes joined by edges, such as a tree or a network, in layers, on a circle or at given places.
+Nodes joined by edges, round or as boxes if their names are long, such as a tree or a network, in layers, on a circle or at given places.
 
 Parts: `<node id>`.
 

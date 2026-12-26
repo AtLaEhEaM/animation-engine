@@ -354,22 +354,36 @@ public:
                     centers_[grid.layers[l][i]] = {-size_.x / 2.0 + size_.x * (static_cast<double>(i) + 0.5) / static_cast<double>(grid.layers[l].size()),
                                                    -size_.y / 2.0 + size_.y * (static_cast<double>(l) + 0.5) / static_cast<double>(grid.layers.size())};
         }
+        // Names that are too long for the circles turn all nodes into rounded boxes, as wide as their name.
+        const bool boxes = std::any_of(net.labels.begin(), net.labels.end(), [&](const std::string& label) { return font_ >= node_ * 0.3 && plan.theme.width(label, kLabel, font_) > node_ * 0.9; });
+        for (std::size_t i = 0; i < count; ++i) sizes_.push_back({boxes ? std::max(node_, plan.theme.width(net.labels[i], kLabel, font_) + font_ * 1.1) : node_, node_});
+        boxes_ = boxes;
+        // How far it is from the middle of a node to its edge, if one leaves it in this direction.
+        const auto reach = [&](std::size_t node, double dx, double dy) {
+            if (!boxes_) return node_ / 2.0;
+            const double x = dx != 0.0 ? sizes_[node].x / 2.0 / std::fabs(dx) : 1e9;
+            const double y = dy != 0.0 ? sizes_[node].y / 2.0 / std::fabs(dy) : 1e9;
+            return std::min(x, y);
+        };
         for (const Edge& edge : net.edges) {
             const Vec2 a = centers_[edge.from];
             const Vec2 b = centers_[edge.to];
             const double dx = b.x - a.x;
             const double dy = b.y - a.y;
             const double length = std::sqrt(dx * dx + dy * dy);
-            if (length <= node_) {
+            const double leave = length > 0.0 ? reach(edge.from, dx / length, dy / length) : 0.0;
+            const double arrive = length > 0.0 ? reach(edge.to, dx / length, dy / length) : 0.0;
+            if (length <= leave + arrive) {
                 routes_.emplace_back(std::vector<Vec2>{});  // The nodes touch.
                 continue;
             }
-            const double part = (node_ / 2.0 + 6.0) / length;
+            const double part = (leave + 6.0) / length;
+            const double rest = (arrive + 6.0) / length;
             // Two edges between the same nodes run side by side.
             const bool pair = player_.directed && std::any_of(net.edges.begin(), net.edges.end(), [&](const Edge& e) { return e.from == edge.to && e.to == edge.from; });
             const double aside = pair ? node_ * 0.16 / length : 0.0;
             const Vec2 shift{-dy * aside, dx * aside};
-            routes_.emplace_back(std::vector<Vec2>{{a.x + dx * part + shift.x, a.y + dy * part + shift.y}, {b.x - dx * part + shift.x, b.y - dy * part + shift.y}});
+            routes_.emplace_back(std::vector<Vec2>{{a.x + dx * part + shift.x, a.y + dy * part + shift.y}, {b.x - dx * rest + shift.x, b.y - dy * rest + shift.y}});
         }
 
         visited_.assign(count, Level(0.0));
@@ -414,17 +428,20 @@ public:
             s.alpha = alpha;
         }
         for (std::size_t i = 0; i < centers_.size(); ++i) {
-            const Box box{centers_[i], {node_, node_}};
+            const Box box{centers_[i], sizes_[i]};
             s.part(net.ids[i], box);
             const double shown = player_.shown(i, time);
             if (shown <= 0.0) continue;
-            double size = node_ * (0.7 + 0.3 * shown);
+            double size = 0.7 + 0.3 * shown;
             for (const auto& [node, when] : visits_)
                 if (node == i) size *= 1.0 + 0.12 * during(time, when.start, when.end);
             const Color edge = blend(blend(s.theme.style("default"), s.theme.ok, visited_[i].at(time)), s.theme.accent, player_.lit_node(i, time));
             s.alpha = alpha * shown;
-            s.ellipse({centers_[i], {size, size}}, blend(s.theme.panel, edge, 0.1 + 0.3 * std::max(visited_[i].at(time), player_.lit_node(i, time))), edge, 4.0);
-            s.paragraph(net.labels[i], {centers_[i], {node_ * 0.8, node_ * 0.6}}, kLabel, font_, s.theme.text);
+            const Color fill = blend(s.theme.panel, edge, 0.1 + 0.3 * std::max(visited_[i].at(time), player_.lit_node(i, time)));
+            const Box shape{centers_[i], {sizes_[i].x * size, sizes_[i].y * size}};
+            if (boxes_) s.rect(shape, shape.size.y * 0.35, fill, edge, 4.0);
+            else s.ellipse(shape, fill, edge, 4.0);
+            s.paragraph(net.labels[i], {centers_[i], {boxes_ ? sizes_[i].x - font_ * 0.6 : node_ * 0.8, node_ * 0.6}}, kLabel, font_, s.theme.text);
             s.alpha = alpha;
         }
         player_.draw_tokens(s, time, routes_, font_ * 0.6);
@@ -435,7 +452,9 @@ private:
     Vec2 size_;
     double font_ = 0.0;
     double node_ = 0.0;
+    bool boxes_ = false;
     std::vector<Vec2> centers_;
+    std::vector<Vec2> sizes_;
     std::vector<Route> routes_;
     std::vector<Level> visited_;
     std::vector<std::pair<std::size_t, Span>> visits_;
@@ -482,7 +501,7 @@ ComponentType diagram_flowchart_type() {
 ComponentType diagram_graph_type() {
     ComponentType out;
     out.id = "diagram.graph";
-    out.description = "Round nodes joined by edges, such as a tree or a network, in layers, on a circle or at given places.";
+    out.description = "Nodes joined by edges, round or as boxes if their names are long, such as a tree or a network, in layers, on a circle or at given places.";
     out.props = Json::parse(R"json({
       "type": "object", "additionalProperties": false, "required": ["nodes"],
       "properties": {

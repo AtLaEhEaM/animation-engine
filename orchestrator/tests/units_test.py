@@ -9,14 +9,14 @@ from types import SimpleNamespace
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path[0] = str(ROOT)
 try:
-    import fastapi, httpx, jsonschema, keyring, numpy, PIL, psutil
+    import fastapi, httpx, jsonschema, keyring, numpy, PIL.ImageFont, psutil
 except ImportError as error:
     assert not os.environ.get("AE_REQUIRE_MCP"), error
     print(f"skipped: {error}")
     sys.exit(0)
 
 from orchestrator import config, control
-from orchestrator.agents import illustrator, mend, obj, researcher, reviewer, stylist, text, writer
+from orchestrator.agents import doubts, illustrator, mend, obj, researcher, reviewer, stylist, text, writer
 from orchestrator.api import server, studio
 from orchestrator.assets import Library
 from orchestrator.documents import digest, file_digest, problems, read_json, slug, write_json
@@ -59,7 +59,7 @@ def test_language_model(folder):
         parts = script.pop(0)
         return httpx.Response(200, text="\n".join(json.dumps(p) for p in parts))
 
-    say = lambda *words, reason="stop": [{"message": {"content": w}} for w in words] + [{"message": {"content": ""}, "done": True, "done_reason": reason}]
+    say = lambda *words, reason="stop": [{"message": {"content": w}} for w in words] + [{"message": {"content": ""}, "done": True, "done_reason": reason, "prompt_eval_count": 90, "eval_count": 7}]
     model = llm.LocalLlm({"endpoint": "http://127.0.0.1:11434/v1", "model": "small", "timeout_s": 5, "context_tokens": 9000}, transport=httpx.MockTransport(server))
     shape = obj(name={**text(20), "description": "not for grammars"})
     assert model.ready() is None
@@ -67,6 +67,7 @@ def test_language_model(folder):
     beats = []
     assert model.generate_json("writer", "Say it.", shape, "Be short.", lambda: beats.append(1), 3) == {"name": "pointer"}
     path, body = asked[0]
+    assert model.spent == {"prompt": 90, "answer": 7, "thinking": 0}
     assert path == "/api/chat" and body["options"]["num_ctx"] == 9000 and body["options"]["seed"] == 1003 and body["think"] is False and body["messages"][0]["role"] == "system"
     assert "description" not in body["format"]["properties"]["name"] and len(beats) >= 2
     assert model.generate_json("writer", "", shape) == {"name": "heap"}
@@ -80,10 +81,26 @@ def test_language_model(folder):
         if request.url.path.endswith("/chat/completions"):
             asked.append((request.url.path, json.loads(request.content)))
             assert request.headers["authorization"] == "Bearer key"
-            return httpx.Response(200, text='data: {"choices": [{"delta": {"content": "{\\"name\\": \\"a\\"}"}}]}\n\ndata: [DONE]\n\n')
+            return httpx.Response(200, text='data: {"choices": [{"delta": {"content": "{\\"name\\": \\"a\\"}"}}]}\n\ndata: {"choices": [], "usage": {"prompt_tokens": 12, "completion_tokens": 3}}\n\ndata: [DONE]\n\n')
         return httpx.Response(404)
     model = llm.LocalLlm({"endpoint": "http://127.0.0.1:1234/v1", "model": "small", "timeout_s": 5}, "key", httpx.MockTransport(other))
     assert model.generate_json("writer", "", shape) == {"name": "a"} and asked[-1][1]["response_format"]["json_schema"]["strict"]
+
+    assert model.spent == {"prompt": 12, "answer": 3, "thinking": 0}
+
+    agent = llm.AgentLlm({"timeout_s": 5}, folder / "questions")
+
+    def answers(text):
+        """An agent that answers as soon as it is asked."""
+        def check():
+            for question in folder.glob("questions/????.json"):
+                reply = question.with_suffix(".answer.json")
+                if not reply.exists():
+                    assert read_json(question)["prompt"] == "Say it."
+                    reply.write_text(text, "utf-8")
+        return check
+    assert agent.generate_json("writer", "Say it.", shape, check=answers('{"name": "b"}')) == {"name": "b"}
+    refuses(ProviderError, lambda: agent.generate_json("writer", "Say it.", shape, check=answers('{"title": 1}')), "wrong form")
 
     def gone(request):
         raise httpx.ConnectError("refused")
@@ -104,11 +121,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.answer(200 if time.time() > ready else 503, json.dumps({"chat_template_caps": {"reasoning_effort_rejected": ["medium"]}}))
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if self.path == "/tokenize":
+            return self.answer(200, json.dumps({"tokens": body["content"].split()}))
         if self.headers["Authorization"] != "Bearer " + os.environ["LLAMA_API_KEY"]:
             return self.answer(401, "no")
-        said = json.dumps({"name": f"{body['model']} {body['reasoning_effort']} {body['top_p']}"})
+        said = json.dumps({"name": f"{body['model']} {body.get('reasoning_effort', body.get('chat_template_kwargs'))} {body['top_p']}"})
+        thought = "one two three" if "reasoning_effort" in body else ""
         end = "length" if "cut" in body["messages"][0]["content"] else "stop"
-        self.answer(200, "data: " + json.dumps({"choices": [{"delta": {"content": said}, "finish_reason": end}]}) + "\n\ndata: [DONE]\n\n")
+        self.answer(200, "data: " + json.dumps({"choices": [{"delta": {"content": said, "reasoning_content": thought}, "finish_reason": end}]}) + "\n\ndata: " + json.dumps({"choices": [], "usage": {"prompt_tokens": 9, "completion_tokens": 20}}) + "\n\ndata: [DONE]\n\n")
     def log_message(self, *_):
         pass
 http.server.ThreadingHTTPServer(("127.0.0.1", int(given["--port"])), Handler).serve_forever()
@@ -157,13 +177,15 @@ def test_own_model(folder):
     running, beats = local_model.SERVER, []
     try:
         model = local_model.GgufLlm(made["llm"], made)
-        assert model.generate_json("writer", "Hello.", shape, check=lambda: beats.append(1)) == {"name": "Qwen none 0.8"} and beats
+        assert model.generate_json("writer", "Hello.", shape, check=lambda: beats.append(1), think=True) == {"name": "Qwen {'enable_thinking': False} 0.8"} and beats, "the settings say that it never thinks"
         first = running.process
         assert model.status().state == "ready"
         assert model.generate_json("writer", "Again.", shape) and running.process is first, "the model stays loaded"
         refuses(ProviderError, lambda: model.generate_json("writer", "cut", shape), "cut off")
         thinker = local_model.GgufLlm({**made["llm"], "reasoning_effort": "medium"}, made)
-        assert thinker.generate_json("writer", "Hello.", shape) == {"name": "Qwen high 0.95"} and first.poll() is not None
+        assert thinker.generate_json("writer", "Hello.", shape, think=True) == {"name": "Qwen high 0.95"} and first.poll() is not None
+        assert thinker.spent == {"prompt": 9, "answer": 20, "thinking": 3}
+        assert thinker.generate_json("writer", "Hello.", shape)["name"].endswith("0.8") and thinker.spent["thinking"] == 0, "only where it is worth it"
         broken = local_model.GgufLlm({**made["llm"], "model_file": "broken.gguf"}, made)
         refuses(ProviderError, lambda: broken.generate_json("writer", "", shape), "does not know this kind of model")
         assert broken.status().state == "failed" and model.status().state == "stopped"
@@ -410,6 +432,27 @@ def test_sizes(folder):
     assert sized("memory.blocks", {"cells": [""] * 6}, (940, 980))["font_size"] > 26, "empty cells have a size too"
     assert sized("memory.blocks", {"cells": [""] * 6}, (940, 980), later=["thrashing"])["font_size"] < sized("memory.blocks", {"cells": [""] * 6}, (940, 980), later=["7"])["font_size"]
     assert sized("data.array", {"values": ["", ""]}, (940, 980)) and sized("diagram.steps", {"items": [""]}, (940, 980))
+
+
+def test_captions(folder):
+    from orchestrator.pipeline.compiler import CAPTION, width_of
+    font = PIL.ImageFont.truetype(str(ROOT / "assets/fonts/Inter-Bold.ttf"), CAPTION)
+    for said in ("PHISHING attacks", "cybersecurity", "CYBERSECURITY!", "MMMMWWWW", "illicit", "What 1,000,000?", "don't FILL it", "10,000 boxes"):
+        assert 0.98 <= width_of(said) * CAPTION / font.getlength(said) <= 1.5, said
+
+
+def test_doubts(folder):
+    assert doubts.numbers("Two hundred and five rows, 1,234 and a hundred, twelve thousand. 0.5") == {205, 1234, 100, 12000, 0.5}
+    steps = {"items": ["Preprocess", "Compile", "Assemble", "Link"]}
+    assert "example" in doubts.doubts("diagram.steps", steps, steps, "Hash tables are fast.")[0]
+    assert not doubts.doubts("diagram.steps", steps, steps, "First preprocess, then compile, assemble and link.")[:1] or "loose" in doubts.doubts("diagram.steps", steps, steps, "First preprocess, then compile, assemble and link.")[0]
+    chart = lambda *values: {"kind": "bar", "series": [{"name": "a", "values": list(values)}]}
+    assert "counts up" in doubts.doubts("diagram.chart", chart(1, 2, 3, 4), {}, "")[0]
+    assert "neither" in doubts.doubts("diagram.chart", chart(70, 20), {}, "Nothing.")[0] and not doubts.doubts("diagram.chart", chart(1000, 10), {}, "A thousand looks become ten.")
+    lines = [{"id": "a", "text": "No, it's like a direct line to a specific page."}, {"id": "b", "text": "So it's like a direct line to a specific page?"}, {"id": "c", "text": "Exactly!"}]
+    assert writer.repeated(lines) == [("a", "b")]
+    from orchestrator.pipeline.compiler import depth
+    assert depth({"nodes": [{"id": id} for id in "abcd"], "edges": [{"from": a, "to": b} for a, b in ("ab", "ac", "bd", "da")]}) == (3, 2)
 
 
 def test_look(folder):

@@ -5,7 +5,7 @@ written with the hashes of what went in and what came out. A stage with a record
 skipped, so a job that is started again does only what is missing. Changing a file by hand, for example the
 storyboard, makes the stages after it run again.
 """
-import shutil, threading, time, traceback
+import json, shutil, threading, time, traceback
 from pathlib import Path
 
 from ..agents import PROMPT_VERSION
@@ -134,7 +134,8 @@ class Context:
 
     # ---- What a stage uses ----
 
-    def ask(self, role, prompt, schema, system=""):
+    def ask(self, role, prompt, schema, system="", think=False):
+        """The checked answer of the model. `think` is for questions that are worth the time."""
         self.asked += 1
         self.activity("waiting_for_model")
         begun, speaking = time.monotonic(), False
@@ -147,11 +148,22 @@ class Context:
             self.check()
 
         try:
-            answer = self.llm.generate_json(role, prompt, schema, system, check, self.asked + 100 * self.notes(self.stage).get("again", 0))
+            answer = self.llm.generate_json(role, prompt, schema, system, check, self.asked + 100 * self.notes(self.stage).get("again", 0), think)
         finally:
             self.activity("engine_executing")
-        self.log(f"The {role} answered in {time.monotonic() - begun:.0f} seconds.", {"model": self.llm.name, "prompt": prompt, "answer": answer}, component="model")
+            spent, seconds = self.llm.spent, round(time.monotonic() - begun, 1)
+            if spent:  # Also for answers that could not be used, because they cost as much.
+                with open(self.job / "state/tokens.jsonl", "a", encoding="utf-8") as file:
+                    file.write(json.dumps({"stage": self.stage, "role": role, "model": self.llm.name, **spent, "seconds": seconds}) + "\n")
+        self.log(f"The {role} answered in {seconds:.0f} seconds.", {"model": self.llm.name, "prompt": prompt, "answer": answer, **({"tokens": spent} if spent else {})}, component="model")
         return answer
+
+    def tokens(self):
+        """What the model read and wrote for this video so far, in all tries."""
+        file = self.job / "state/tokens.jsonl"
+        rows = [json.loads(line) for line in file.read_text("utf-8").splitlines()] if file.exists() else []
+        add = lambda rows: {"answers": len(rows), **{kind: sum(row.get(kind, 0) for row in rows) for kind in ("prompt", "answer", "thinking")}}
+        return {**add(rows), "stages": {stage: add([row for row in rows if row["stage"] == stage]) for stage in dict.fromkeys(row["stage"] for row in rows)}}
 
     def cast(self, who):
         """What a person chose for a character in settings/cast.json."""
@@ -184,6 +196,8 @@ class Runner:
             self.stages(ctx, job)
             state = "completed"
             self.store.event("The video is finished: final/video.mp4", id)
+            if (used := ctx.tokens())["answers"]:
+                self.store.event(f"The model read {used['prompt']:,} and wrote {used['answer']:,} tokens, {used['thinking']:,} of them while thinking, in {used['answers']} answers.", id, data=used)
         except Stopped as stop:
             state = stop.state
             self.store.event({"paused": "Paused. What is finished is kept.", "cancelled": "Cancelled.", "queued": "Stopped with the orchestrator. The job goes on when it starts again.", "awaiting_approval": "Waiting for a person to look."}[state], id)
