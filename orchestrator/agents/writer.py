@@ -46,6 +46,12 @@ def clean(line):
     return " ".join(word for word in line.split() if re.search(r"[A-Za-z0-9]", word))
 
 
+def after(gauge, text):
+    """What is said after code has announced the time and the count, without announcing them once more."""
+    rest = re.sub(rf"^{gauge['clock']}\b[^.!?]*[.!?:]\s*(?:(?:{gauge['count']:,}|{gauge['count']})\b[^.!?]*[.!?]\s*)?(?=\w)", "", text, flags=re.I) if gauge else text
+    return rest if len(rest.split()) >= 4 else text
+
+
 # ---- The idea ----
 
 TIMES = {"second": 1, "minute": 60, "hour": 3600, "day": 86400, "week": 604800, "month": 2592000, "year": 31536000}
@@ -210,7 +216,7 @@ Rules:
     seen, lines = set(), []
     for part, speaker, each, gauge in spoken:  # Small models sometimes get caught in a loop and say the same again.
         name = SPEAKER.match(each["text"])  # Or they write who speaks, and that may be the other one.
-        said = clean(SPEAKER.sub("", each["text"]))
+        said = after(lines[-1].get("gauge") if lines else None, clean(SPEAKER.sub("", each["text"])))
         if name and not gauge and (name[1].lower() == "balthazar") != (speaker == "balthazar"):
             continue
         if bare(said) and (gauge or bare(said) not in seen):
@@ -311,11 +317,11 @@ def faults(document):
 
 
 def shorter(document, words):
-    """Which lines have to become shorter, so that the script loses so many words: always the longest."""
-    left = {line["id"]: len(line["text"].split()) for line in document["lines"] if "gauge" not in line}
+    """Which lines have to become shorter, so that the script loses so many words: always the longest, and never the two that open the video."""
+    left = {line["id"]: len(line["text"].split()) for line in document["lines"][2:] if "gauge" not in line} or {line["id"]: len(line["text"].split()) for line in document["lines"]}
     has = dict(left)
     while words > 0 and max(left.values()) > 6:
         left[max(left, key=left.get)] -= 1
         words -= 1
     texts, cut = {line["id"]: line["text"] for line in document["lines"]}, sorted((id for id in left if left[id] < has[id]), key=lambda id: left[id] - has[id])[:MOST_FAULTS]
-    return [fault("the whole script is too long, and this is one of its longest lines", line=id, says=texts[id], measured=f"{has[id]} words", allowed=f"at most {max(6, left[id])} words", fix="say only the most important part") for id in cut]
+    return [fault("the whole script is too long, and this is one of its longest lines", line=id, says=texts[id], measured=f"{has[id]} words", allowed=f"at most {max(6, left[id])} words", fix="keep the joke and the swearing in it, and leave out the rest") for id in cut]

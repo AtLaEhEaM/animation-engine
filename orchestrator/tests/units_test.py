@@ -429,8 +429,12 @@ def test_words(folder):
     # Only the lines that are named get new words, and too long a script loses them where it has most.
     better = writer.script(ask, brief, sheet, cast, 2, idea, said, ["line_03: this is dull."])
     assert [a["id"] for a, b in zip(better["lines"], said["lines"]) if a["text"] != b["text"]] == ["line_03"] and better["revision"] == 2 and not problems(better, "script")
+    gauge = {"clock": "minute 1", "count": 60000, "unit": "boxes"}
+    assert writer.after(gauge, "Minute 1: 60,000 boxes. Your loop never gives one back.") == "Your loop never gives one back."
+    assert writer.after(gauge, "Minute 1. Your loop eats memory. It never stops.") == "Your loop eats memory. It never stops." and writer.after(gauge, "Your loop never gives one back.") == "Your loop never gives one back."
     cut = writer.shorter(said, 20)
-    assert cut[0].startswith("line_14") and "at most 9 words" in cut[0] and not any(each.startswith("line_04") for each in cut), "what is announced stays"
+    assert not any(each.startswith(("line_01", "line_02")) for each in writer.shorter(said, 60)), "the two lines that open the video stay as they are"
+    assert cut[0].startswith("line_14") and "at most 8 words" in cut[0] and not any(each.startswith("line_04") for each in cut), "what is announced stays"
     full = {**said, "word_count": 160}
     assert not writer.faults(full) and "160 words" in str(reviewer.review(ask, sheet, full)["checks"]) and reviewer.review(ask, sheet, full)["verdict"] == "approved"
     assert "the whole script is too long" in " ".join(writer.faults({**said, "word_count": 161})) and "add" in " ".join(writer.faults({**said, "word_count": 99}))
