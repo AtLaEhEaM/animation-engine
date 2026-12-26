@@ -120,7 +120,9 @@ class Desk:
                     record.again("visual_planning", "; ".join(pictures[chunk]["mistakes"]), chunk)
         elif stage not in ORDER:
             raise Refused(f"There is no stage called {stage}. The stages are: {', '.join(ORDER)}.")
-        if next(s for s in STAGES if s.id == stage).model:
+        # Finished recordings that are wanted again have to sound different. After a failure, the lines that worked are kept.
+        done = any(s["id"] == stage and s["status"] == "completed" for s in job["stages"])
+        if next(s for s in STAGES if s.id == stage).model or stage == "voice" and done:
             record.again(stage)
         else:
             record.forget(stage)

@@ -38,7 +38,7 @@ def assemble(chunk, lines, running, things, cast, beats, answer, drawings):
     return {"id": running["id"] if running else "v_" + chunk["id"], "component": "scene", "surface": "main_monitor#screen", "props": props, "beats": out}
 
 
-def design(ctx, chunk, lines, running, mistakes, sheet, attempt, budget):
+def design(ctx, chunk, lines, running, mistakes, sheet, attempt, budget, counters=None):
     """A scene that the engine accepts, or None."""
     mistakes, last, spare, drawn, judged = list(mistakes), None, None, {}, 0
     for turn in range(ROUNDS):
@@ -51,6 +51,7 @@ def design(ctx, chunk, lines, running, mistakes, sheet, attempt, budget):
             mistakes, last = getattr(error, "faults", None) or [str(error)], getattr(error, "answer", None)
             continue
         things, cast, beats = scenes.tidy(answer, running)
+        scenes.recount(things, beats, counters or {})
         wrong = scenes.faults(things, cast, beats, lines, chunk, running)
         if wrong and turn:  # Small models repeat a mistake. Without the wrong beats the scene may still be good.
             fine = scenes.working(things, cast, beats, lines, chunk, running)

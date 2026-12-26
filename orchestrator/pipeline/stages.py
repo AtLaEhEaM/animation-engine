@@ -6,11 +6,12 @@ import contextlib, os, re, shutil, subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ..agents import PROMPT_VERSION, director, illustrator, manner, researcher, reviewer, stylist, writer
+from ..agents import PROMPT_VERSION, director, illustrator, manner, researcher, reviewer, scenes, stylist, writer
 from ..documents import digest, file_digest, intact, problems, read_json, read_or_none, require, write_json
 from ..engine import EngineError
 from ..feedback import fault, of_engine
 from ..providers import ProviderError
+from ..providers.spoken import spoken_words
 from ..providers.tts import save_line
 from . import pace, qa, scene_planning
 from .build import PictureError, build
@@ -193,15 +194,16 @@ def voice(ctx):
 
 
 def speak(ctx, said, lengths):
+    take = ctx.notes("voice").get("again", 0)  # How often a person wanted other recordings.
     for number, line in enumerate(said["lines"], 1):
         ctx.check()
         name, speed = ctx.voice_of(line["speaker"])
         loudness = manner.LOUDNESS[manner.volume(line)]
         direction = manner.direction(line) if ctx.tts.acts(name) else ""
         # Lines that were spoken before are kept, so a small change to the script costs one line.
-        spoken = ctx.job / "state/voices" / digest(line["text"], name, speed, ctx.tts.name_of(name), loudness, direction)
+        spoken = ctx.job / "state/voices" / digest(line["text"], spoken_words(line["text"]), name, speed, ctx.tts.name_of(name), loudness, direction, take)
         if not (read_or_none(spoken / "voice.alignment.json") and intact(spoken / "voice.wav")):
-            save_line(spoken, "voice", line["text"], ctx.patiently(lambda: ctx.tts.synthesize(line["text"], name, speed, direction)), ctx.tts.name_of(name), name, speed, loudness)
+            save_line(spoken, "voice", line["text"], ctx.patiently(lambda: ctx.tts.synthesize(line["text"], name, speed, direction, take)), ctx.tts.name_of(name), name, speed, loudness)
         alignment = {**read_json(spoken / "voice.alignment.json"), "line_id": line["id"]}
         (ctx.out / "audio").mkdir(exist_ok=True)
         shutil.copyfile(spoken / "voice.wav", ctx.out / f"audio/{line['id']}.wav")
@@ -221,6 +223,7 @@ def visual_planning(ctx):
     folder, visuals = workshop(ctx, said), {}
     words = {id: each["words"] for id, each in alignments.items()}
     before, look = None, chosen_look(ctx, said, story)
+    counters = scenes.counters(said["lines"])
     budget = scene_planning.Budget(ctx.config["llm"].get("picture_minutes", 15))
 
     def board():
@@ -255,7 +258,7 @@ def visual_planning(ctx):
         mistakes, last, found = list(asked["mistakes"]), None, None
         component = kinds[chunk["required_components"][0]]
         if component["id"] == "scene" and asked["times"] < REPAIRS:
-            found = scene_planning.design(ctx, chunk, spoken, running, mistakes, sheet, attempt, budget.share(len(story["chunks"]) - number + 1))
+            found = scene_planning.design(ctx, chunk, spoken, running, mistakes, sheet, attempt, budget.share(len(story["chunks"]) - number + 1), counters)
         for turn in range(ctx.attempts if component["id"] != "scene" and asked["times"] < REPAIRS else 0):
             ctx.check()
             try:
