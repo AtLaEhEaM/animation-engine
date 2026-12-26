@@ -4,6 +4,8 @@ from pathlib import Path
 
 from .documents import HOME, require
 
+TOOLS = {"llama_server": "tools/llama/llama-server.exe"}
+
 
 class Config:
     def __init__(self, document, home=HOME):
@@ -31,10 +33,14 @@ class Config:
     def database(self):
         return self.path(self["paths"]["database"])
 
+    def tool_path(self, name):
+        """Where a program should be. Older settings do not name all of them."""
+        return self.path(self["paths"].get(name, TOOLS.get(name, name)))
+
     def tool(self, name):
-        """ffmpeg or ffprobe: the configured file, or the system's."""
-        path = self.path(self["paths"][name])
-        return str(path) if path.is_file() else shutil.which(name)
+        """ffmpeg, ffprobe or llama_server: the configured file, or the system's."""
+        path = self.tool_path(name)
+        return str(path) if path.is_file() else shutil.which(name.replace("_", "-"))
 
 
 def load(path=None):

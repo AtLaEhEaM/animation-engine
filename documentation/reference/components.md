@@ -13,7 +13,7 @@ Objects of the type `component` in the project. Their parts are written `object#
 | [`diagram.flowchart`](#diagramflowchart) | Boxes and arrows, arranged automatically. Decisions are diamonds; starts and ends are rounded. |
 | [`diagram.table`](#diagramtable) | A table with a header. Rows and columns are numbered from 1, without the header. |
 | [`diagram.graph`](#diagramgraph) | Round nodes joined by edges, such as a tree or a network, in layers, on a circle or at given places. |
-| [`diagram.chart`](#diagramchart) | A line or bar chart with labelled axes. Points are numbered from 1. |
+| [`diagram.chart`](#diagramchart) | Numbers as a picture. The values count up while it is drawn. Points are numbered from 1. |
 | [`diagram.steps`](#diagramsteps) | A numbered list of steps that can be ticked off. Steps are numbered from 1. |
 | [`diagram.math`](#diagrammath) | A formula in a small part of LaTeX: numbers, letters, operators, Greek letters, \frac, \sqrt, \sum, \prod, \int, \log and similar functions, scripts, \left( \right) and \text. |
 | [`memory.stack_heap`](#memorystack_heap) | Stack frames with variables on the left, heap blocks on the right, and arrows for pointers. It knows what is alive: using something that was freed is an error unless allow_invalid says that the mistake is the point. |
@@ -21,6 +21,7 @@ Objects of the type `component` in the project. Their parts are written `object#
 | [`data.array`](#dataarray) | An array of cells with their indices, which start at 0. Indices in actions are those of that moment. |
 | [`ui.clock`](#uiclock) | A clock whose hands or digits run to another time. Put it on the layer "overlay" to keep it in its place on the picture. |
 | [`ui.meter`](#uimeter) | A bar that fills up, such as memory in use. It turns yellow and then red as it gets full. Put it on the layer "overlay" to keep it in its place on the picture. |
+| [`backdrop.pattern`](#backdroppattern) | A moving background in the theme's colours "background", "pattern" and "pattern_2". Put it on the layer "background" with z 1, in the middle of the stage, as large as the stage's bounds. |
 
 ## `code.window`
 
@@ -808,7 +809,7 @@ Sends a token along edges and lights up what it passes.
 
 ## `diagram.chart`
 
-A line or bar chart with labelled axes. Points are numbered from 1.
+Numbers as a picture. The values count up while it is drawn. Points are numbered from 1.
 
 Parts: `point_<series>_<number>`.
 
@@ -819,9 +820,10 @@ Fields of `props`:
 | `axes` | object with `categories`? (list of string or number), `maximum`? (number, -1000000000 to 1000000000), `minimum`? (number, -1000000000 to 1000000000), `x_label`? (string), `y_label`? (string) | `{}` |  |
 | `font_size` | number, 12 to 200 | `32` |  |
 | `height` | number, 200 to 4000 | `700` |  |
-| `kind` | `"line"`, `"bar"` | needed |  |
+| `kind` | `"line"`, `"bar"`, `"race"`, `"pie"`, `"icons"` | needed | line: how something grows. bar: a comparison. race: lying bars that run until the biggest wins. pie: parts of a whole. icons: rows of dots to count. The last three show one series of at most 8 values, with a category for each. |
 | `series` | list of object with `color`? (string), `name` (string), `values` (list of number, -1000000000 to 1000000000) | needed |  |
 | `width` | number, 200 to 4000 | `1200` |  |
+| `winner` | `"biggest"`, `"smallest"`, `"none"` | `"biggest"` | Which value lights up at the end. Take smallest where less is better. |
 
 ```json
 {
@@ -878,7 +880,7 @@ Fields of `props`:
 
 ### `draw`
 
-Draws the axes, then the lines or bars. The chart is hidden before.
+Draws the chart while its numbers count up. It is hidden before.
 
 No parameters.
 
@@ -888,7 +890,7 @@ No parameters.
 
 ### `highlight_point`
 
-Shows the value of a point during the clip.
+Points out one value during the clip.
 
 | Name | Value | Default | Meaning |
 | --- | --- | --- | --- |
@@ -1677,4 +1679,49 @@ No parameters.
 
 ```json
 {"action": "pulse", "duration_ms": 600, "id": "it_pulse", "start_ms": 0, "target": "it", "type": "action"}
+```
+
+## `backdrop.pattern`
+
+A moving background in the theme's colours "background", "pattern" and "pattern_2". Put it on the layer "background" with z 1, in the middle of the stage, as large as the stage's bounds.
+
+Fields of `props`:
+
+| Name | Value | Default | Meaning |
+| --- | --- | --- | --- |
+| `bright` | boolean | `false` | In the colours "accent" and "warn". For behind a character, not behind text. |
+| `colors` | list of string |  | Instead of the theme's: the colour behind and the two of the pattern. |
+| `height` | number, 200 to 4000 | `1188` |  |
+| `pattern` | `"waves"`, `"lines"`, `"rays"`, `"dots"`, `"grid"`, `"code"` | needed | waves: rolling hills. lines: streaks that shoot past. rays: a turning sunburst. dots: comic print that drifts. grid: a floor that rushes closer, under a sun. code: falling zeros and ones. |
+| `speed` | number, 0 to 5 | `1` |  |
+| `width` | number, 200 to 4000 | `2112` |  |
+
+```json
+{
+  "component": "backdrop.pattern",
+  "id": "it",
+  "props": {
+    "pattern": "waves"
+  },
+  "stages": [
+    "concept"
+  ],
+  "transform": {
+    "position": [
+      960,
+      540
+    ]
+  },
+  "type": "component"
+}
+```
+
+### `flash`
+
+Lights up during the clip. Good on a punch line.
+
+No parameters.
+
+```json
+{"action": "flash", "duration_ms": 600, "id": "it_flash", "start_ms": 0, "target": "it", "type": "action"}
 ```

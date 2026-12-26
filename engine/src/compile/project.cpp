@@ -12,6 +12,7 @@
 #include "compile/svg_path.h"
 #include "compile/tracks.h"
 #include "core/hash.h"
+#include "rig/outfit.h"
 
 namespace ae {
 namespace {
@@ -33,7 +34,8 @@ std::int64_t whole(const Json& value) { return static_cast<std::int64_t>(value.g
 class MeaningChecker {
 public:
     MeaningChecker(const ProjectFiles& files, const Library& library, Diagnostics& diagnostics)
-        : files_(files), library_(library), diagnostics_(diagnostics), project_(files.project.value()), timeline_(files.timeline.value()) {}
+        : files_(files), library_(library), diagnostics_(diagnostics), project_(files.project.value()), timeline_(files.timeline.value()),
+          theme_(library.theme_in(project_.value("colors", Json::object()))), look_(std::make_shared<const Theme>(Theme::from(theme_, library.look()->fonts))) {}
 
     void run(ValidProject& out) {
         check_stages();
@@ -53,6 +55,8 @@ public:
             // Distances need every value before them to be right.
             if (diagnostics_.ok()) finish_actions();
         }
+        out.theme = theme_;
+        out.look = look_;
         out.start_ms = std::move(start_);
         for (const auto& [id, item] : items_) out.length_ms.emplace(id, item.length_ms);
         out.clips = std::move(primitives_);
@@ -60,6 +64,7 @@ public:
         out.speech = std::move(speech_);
         out.events = std::move(events_);
         out.components = std::move(components_);
+        out.rigs = std::move(rigs_);
     }
 
 private:
@@ -133,6 +138,9 @@ private:
             else if (!objects_.emplace(id, i).second)
                 add(in_project(at, "E_ID_DUPLICATE", "Another object is already called \"" + id + "\"."));
         }
+        // Other objects may hang on what a character wears.
+        for (std::size_t i = 0; i < objects.size(); ++i)
+            if (objects[i]["type"] == "character") put_on_look(objects[i], "/objects/" + std::to_string(i) + "/look");
         for (std::size_t i = 0; i < objects.size(); ++i) check_object(objects[i], "/objects/" + std::to_string(i));
         for (std::size_t i = 0; i < objects.size(); ++i) check_parent_chain(i);
     }
@@ -179,6 +187,22 @@ private:
         std::vector<std::string> out;
         for (const auto& [name, unused] : object.items()) out.push_back(name);
         return out;
+    }
+
+    void put_on_look(const Json& object, const std::string& at) {
+        const auto name = object["character"].get<std::string>();
+        const auto standard = library_.rigs().find(name);
+        if (standard == library_.rigs().end()) return;  // Reported by check_character.
+        std::shared_ptr<const Rig> rig = standard->second;
+        if (object.contains("look")) {
+            bool known = true;
+            check_look(library_.wardrobes().at(name), object["look"], [&](const LookProblem& problem) {
+                known = false;
+                add_unknown(in_project(at + problem.pointer, "E_REF_UNKNOWN", problem.message), problem.wanted, problem.known);
+            });
+            if (known) rig = library_.dressed(name, object["look"], diagnostics_);
+        }
+        if (rig) rigs_.emplace(object["id"].get<std::string>(), std::move(rig));
     }
 
     void check_character(const Json& object, const std::string& at) {
@@ -336,7 +360,7 @@ private:
             std::stable_sort(actions.begin(), actions.end(), [](const ComponentAction& a, const ComponentAction& b) { return std::pair(a.start, a.end) < std::pair(b.start, b.end); });
             bool ok = true;
             const std::string where = "/objects/" + std::to_string(objects_.at(id)) + "/props";
-            const ComponentPlan plan{props, actions, *library_.look(), [&](const ComponentProblem& problem) {
+            const ComponentPlan plan{props, actions, *look_, [&](const ComponentProblem& problem) {
                 ok = false;
                 Diagnostic out = problem.action ? in_timeline(problem.action->pointer, problem.code, problem.message) : in_project(where, problem.code, problem.message);
                 if (problem.action) out.time_ms = problem.action->start / kTicksPerMs;
@@ -344,7 +368,7 @@ private:
                 add(std::move(out));
             }};
             auto component = component_type_of(id)->make(plan);
-            if (ok) components_.emplace(id, std::make_shared<const PlacedComponent>(library_.look(), std::move(actions), std::move(component), !component_type_of(id)->refs.empty()));
+            if (ok) components_.emplace(id, std::make_shared<const PlacedComponent>(look_, std::move(actions), std::move(component), !component_type_of(id)->refs.empty()));
         }
         for (const PlaceToCheck& each : places_to_check_) {
             const auto component = components_.find(each.object);
@@ -355,12 +379,10 @@ private:
         }
     }
 
-    // The rig of a character object, or null for anything else.
+    // The rig of a character object, or of the object of a reference to a part. Null for anything else.
     const Rig* rig_of(const std::string& name) const {
-        const Json* object = object_of(name);
-        if (!object || (*object)["type"] != "character") return nullptr;
-        const auto rig = library_.rigs().find((*object)["character"].get<std::string>());
-        return rig == library_.rigs().end() ? nullptr : rig->second.get();
+        const auto rig = rigs_.find(split_ref(name).first);
+        return rig == rigs_.end() ? nullptr : rig->second.get();
     }
 
     // The parts of a component depend on its actions, so they are looked up when those are known.
@@ -1313,6 +1335,8 @@ private:
     Diagnostics& diagnostics_;
     const Json& project_;
     const Json& timeline_;
+    const Json theme_;
+    const std::shared_ptr<const Theme> look_;
 
     std::map<std::string, const Json*> stages_;  // Null if the stage's environment is unknown.
     std::map<std::string, const Json*> environment_objects_;
@@ -1338,6 +1362,7 @@ private:
     std::set<std::string> broken_components_;  // Those with a problem already reported.
     std::vector<PlaceToCheck> places_to_check_;
     std::map<std::string, std::shared_ptr<const PlacedComponent>> components_;
+    std::map<std::string, std::shared_ptr<const Rig>> rigs_;  // By object.
 };
 
 }  // namespace
@@ -1390,7 +1415,7 @@ std::optional<ProjectFiles> load_project(const fs::path& folder, const Library& 
 }
 
 std::optional<ValidProject> check_meaning(ProjectFiles files, const Library& library, Diagnostics& diagnostics) {
-    ValidProject out{std::move(files), {}, {}, {}, {}, {}, {}, {}};
+    ValidProject out{std::move(files), {}, {}, {}, {}, {}, {}, {}, {}, {}, {}};
     MeaningChecker(out.files, library, diagnostics).run(out);
     if (!diagnostics.ok()) return std::nullopt;
     return out;

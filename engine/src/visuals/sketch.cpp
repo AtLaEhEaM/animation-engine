@@ -27,6 +27,9 @@ Theme Theme::from(const Json& theme, std::map<std::string, FontMetrics> fonts) {
     out.ok = color("ok");
     out.warn = color("warn");
     out.danger = color("danger");
+    out.pattern = color("pattern");
+    out.pattern_2 = color("pattern_2");
+    out.ink = color("ink");
     out.fonts = std::move(fonts);
     return out;
 }

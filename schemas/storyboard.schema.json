@@ -66,7 +66,7 @@
                       "$ref": "common.schema.json#/definitions/object_id"
                     }
                   ],
-                  "description": "studio, or the ID of a visual, which then fills the picture."
+                  "description": "studio, or the ID of a visual, which then fills the picture. spotlight and shock show a character before a bright moving background."
                 },
                 "preset": {
                   "$ref": "common.schema.json#/definitions/preset_name"
@@ -257,6 +257,19 @@
                 }
               }
             }
+          },
+          "background": {
+            "type": "string",
+            "enum": [
+              "waves",
+              "lines",
+              "rays",
+              "dots",
+              "grid",
+              "code"
+            ],
+            "default": "waves",
+            "description": "What moves behind the visuals of this chunk. A visual keeps what its first chunk says."
           }
         }
       },
@@ -274,6 +287,40 @@
       "type": "string",
       "minLength": 1,
       "description": "Shown on the main monitor while it has nothing else to show."
+    },
+    "look": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "colors"
+      ],
+      "description": "The colours of the video.",
+      "properties": {
+        "scheme": {
+          "type": "string",
+          "description": "The name of the scheme that the colours were made from."
+        },
+        "mood": {
+          "type": "string",
+          "description": "In a few words, for people."
+        },
+        "colors": {
+          "type": "object",
+          "description": "As \"colors\" in a project.",
+          "additionalProperties": {
+            "$ref": "common.schema.json#/definitions/color"
+          }
+        },
+        "neighbour": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/definitions/color"
+          },
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "The background of every second visual: the colour behind and the two of its pattern."
+        }
+      }
     }
   }
 }

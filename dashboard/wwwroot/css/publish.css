@@ -1,0 +1,45 @@
+section { margin-top: 24px; }
+section > h2 { margin-bottom: 10px; }
+.notice { margin-top: 12px; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+label { display: block; font-weight: 600; }
+label .quiet { font-weight: 400; }
+.tick { display: flex; gap: 8px; align-items: center; font-weight: 400; }
+
+.accounts { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.account { display: grid; gap: 10px; align-content: start; }
+.account .row { margin-top: 2px; }
+.account input, .account select { width: 100%; }
+
+.post { display: grid; grid-template-columns: minmax(220px, 320px) minmax(0, 1fr); gap: 28px; }
+.preview, .fields { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.preview select, .fields > input, .fields > textarea, .pair select, #setup input:not([type="checkbox"]) { width: 100%; }
+.preview video { width: 100%; max-height: 420px; background: #000; border-radius: 8px; }
+.preview .row { margin-top: 8px; }
+.preview .row input { flex: 1; min-width: 0; }
+.fields > label:not(:first-child), .fields fieldset, .fields > .row, .pair { margin-top: 8px; }
+fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: 6px 22px; flex-wrap: wrap; }
+legend { font-weight: 600; padding: 0; margin-bottom: 6px; }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+.pair > div { display: grid; gap: 8px; align-content: start; }
+.pair[hidden] { display: none; }
+textarea { resize: vertical; }
+summary { cursor: pointer; color: var(--quiet); }
+
+.posts { display: grid; gap: 12px; }
+.posts h3 { font-size: 15px; margin: 0; }
+.outcome { display: grid; grid-template-columns: 96px 128px minmax(0, 1fr) auto; gap: 6px 14px; align-items: center; padding-top: 10px; margin-top: 10px; border-top: 1px solid var(--line); }
+.outcome a, .account a, #steps a { color: var(--accent); }
+progress { width: 100%; height: 6px; accent-color: var(--accent); }
+
+dialog { border: 1px solid var(--line); color: var(--text); width: min(600px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; }
+dialog::backdrop { background: rgb(0 0 0 / .6); }
+dialog form { display: grid; gap: 10px; }
+#steps { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+#steps code { background: var(--ground); padding: 2px 6px; border-radius: 5px; overflow-wrap: anywhere; user-select: all; }
+
+@media (max-width: 760px) {
+    .post { grid-template-columns: minmax(0, 1fr); }
+    .outcome { grid-template-columns: 1fr auto; }
+    .outcome .what { grid-column: 1 / -1; }
+}

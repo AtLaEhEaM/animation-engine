@@ -7,6 +7,8 @@ Needs: pip install -r orchestrator/requirements.txt, and the two files, which to
 model and its stock voices are under the Apache 2.0 licence. They are not anyone's cloned voice. Only stock voices are
 accepted here.
 
+Without --cast, the voices are those chosen in the dashboard (settings/cast.json), else the defaults of templates/voices.json.
+
 This is for projects made by hand. Production jobs do the same in their voice stage, with the same code. It reads
 each line's "text" and "speaker" from the timeline.
 """
@@ -18,7 +20,19 @@ sys.path.insert(0, str(ROOT))
 from orchestrator.providers import ProviderError
 from orchestrator.providers.tts import KokoroOnnx, save_line
 
-CAST = {"balthazar": "am_puck:1.0", "octopus": "bm_george:1.05"}
+
+def chosen_cast():
+    """The voice of each character, as voice:speed."""
+    cast = {}
+    for who, offer in json.loads((ROOT / "templates/voices.json").read_text("utf-8"))["characters"].items():
+        voice = next(voice for voice in offer["voices"] if voice["id"] == offer["default"])
+        cast[who] = f"{voice['id']}:{voice['speed']}"
+    settings = ROOT / "settings/cast.json"
+    if settings.exists():
+        for who, choice in json.loads(settings.read_text("utf-8"))["characters"].items():
+            if "voice" in choice:
+                cast[who] = f"{choice['voice']['id']}:{choice['voice'].get('speed', 1)}"
+    return cast
 
 
 def main():
@@ -29,7 +43,7 @@ def main():
     options.add_argument("--cast", nargs="*", default=[], metavar="SPEAKER=VOICE[:SPEED]")
     options.add_argument("--line", nargs="*", help="only these lines")
     options = options.parse_args()
-    cast = CAST | dict(entry.split("=", 1) for entry in options.cast)
+    cast = chosen_cast() | dict(entry.split("=", 1) for entry in options.cast)
     project = json.loads((options.project / "project.json").read_text("utf-8"))
     path = options.project / project["timeline"]
     timeline = json.loads(path.read_text("utf-8"))

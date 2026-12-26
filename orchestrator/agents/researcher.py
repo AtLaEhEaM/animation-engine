@@ -9,7 +9,7 @@ def fact_sheet(ask, brief, documents, model):
     sources = [{"id": f"source_{i}", "title": d["title"], "location": d["location"]} for i, d in enumerate(documents, 1)]
     known = sources or [{"id": MODEL_SOURCE, "title": "What the language model knows, not checked against a document", "location": f"model:{model}"}]
     reading = "\n\n".join(f"### {s['id']}: {s['title']}\n{d['text']}" for s, d in zip(sources, documents))
-    prompt = f"""Prepare a fact sheet for a 50-second lesson.
+    prompt = f"""Prepare a fact sheet for a lesson of about a minute.
 
 Topic: {brief['topic']}
 Audience: {brief['audience']}

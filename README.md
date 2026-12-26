@@ -8,9 +8,10 @@ computer. The engine loads and checks projects and draws any moment of them: the
 shapes, sprites, text, layers and parents, moved by tweens, keyframes, sets and presets, and Balthazar and the
 octopus, who walk, float, talk, gesture and react. They are drawn from shapes in their rigs, in a comic style
 with ink lines and hatching. Code, terminals, diagrams, tables, charts, formulas, arrays and memory are drawn by
-fifteen technical components, and the camera moves within shots and between them. Videos are 1920 x 1080 or
+sixteen technical components, and the camera moves within shots and between them. Videos are 1920 x 1080 or
 vertical, 1080 x 1920. Voices, music and effects are mixed, and
 the result is an MP4 file with subtitles. AI agents can use all of it through the command line, JSON-RPC or MCP.
+In the dashboard you type a topic, watch the video being made, play it and publish it. There you also dress both characters and choose their voices.
 
 **Agents that make videos start with [AGENTS.md](AGENTS.md)**, people with [getting started](documentation/getting_started.md).
 
@@ -47,6 +48,11 @@ engine\bin\animator render final examples\memory_leak
 Output is one JSON document, or readable text with `--human`. A preview is written to `previews/` in the
 project folder. In the window, the arrow keys step through time (with Shift, by a second), R reloads the
 files after an edit, and Esc closes it.
+
+## Dashboard
+
+Double-click `start-dashboard.cmd`. The packaged version gets what it needs at the first start; from the source, build the engine first and install the .NET 10 SDK.
+See [dashboard](documentation/dashboard.md).
 
 ## Agents
 
@@ -98,6 +104,7 @@ and how long a frame takes. Run it once on a new computer or after a driver upda
 | `engine/src` | `core`, `compile` and `rig`, `render` and `audio`, `export`, `registry`, `rpc`, `cli`. Each may use only those before it. |
 | `engine/tests`, `tests` | Unit, conformance, fuzz, golden image and command line tests |
 | `orchestrator` | Python: the production pipeline (`agents`, `pipeline`, `providers`), its web interface (`api`) and the MCP server |
+| `dashboard` | C#: the web pages on this computer |
 | `documentation` | Guides, generated reference and cookbook |
 | `schemas`, `templates`, `assets` | File formats, project templates, environments, character rigs and theme, fonts and placeholder sprites |
 | `examples` | `studio_frame` (every Phase 1 object type), `sprite_movement` (every Phase 2 clip type), `character_demo` (both characters acting and talking), `visuals_demo` (every technical component for lessons, camera action and transition), `vertical_demo` (a vertical video in fast cuts) , `pointer_demo` (a short lesson with all of it together) and `memory_leak` (a finished 52-second video with sound) |

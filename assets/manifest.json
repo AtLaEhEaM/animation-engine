@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "kind": "asset_manifest",
-  "revision": 2,
+  "revision": 3,
   "assets": [
     {
       "id": "prop.memory_chip",
@@ -207,6 +207,196 @@
         "upbeat",
         "120 bpm",
         "loop"
+      ],
+      "license": "Made for this project by tools/make_audio_assets.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_audio_assets.py"
+      }
+    },
+    {
+      "id": "sfx.note_1",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/note_1.wav",
+      "sha256": "f21d9cfd0bbefb380bc27f1ff2ddbad2edf822eff698ccc80588d7691c084e4c",
+      "bytes": 32684,
+      "status": "approved",
+      "duration_ms": 340,
+      "tags": [
+        "effect"
+      ],
+      "license": "Made for this project by tools/make_audio_assets.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_audio_assets.py"
+      }
+    },
+    {
+      "id": "sfx.note_2",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/note_2.wav",
+      "sha256": "316be9fe7b918a6cdb3b0055eea1329cd8202b0e667eb5a794248b63ca7840d3",
+      "bytes": 32684,
+      "status": "approved",
+      "duration_ms": 340,
+      "tags": [
+        "effect"
+      ],
+      "license": "Made for this project by tools/make_audio_assets.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_audio_assets.py"
+      }
+    },
+    {
+      "id": "sfx.note_3",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/note_3.wav",
+      "sha256": "dff3175db2755e8a9585c723aec7ee49678a3c370615126183410ce175524071",
+      "bytes": 32684,
+      "status": "approved",
+      "duration_ms": 340,
+      "tags": [
+        "effect"
+      ],
+      "license": "Made for this project by tools/make_audio_assets.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_audio_assets.py"
+      }
+    },
+    {
+      "id": "sfx.note_4",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/note_4.wav",
+      "sha256": "44a928a25e0fc3a106f8418f026f5ba8f5ee5386dc2999fb51f718cc43c29238",
+      "bytes": 32684,
+      "status": "approved",
+      "duration_ms": 340,
+      "tags": [
+        "effect"
+      ],
+      "license": "Made for this project by tools/make_audio_assets.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_audio_assets.py"
+      }
+    },
+    {
+      "id": "sfx.note_5",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/note_5.wav",
+      "sha256": "6d289a73cf85a8ac55c5ab76874c7ee93e74b7e9f8ec80ca4862f8f27d356283",
+      "bytes": 32684,
+      "status": "approved",
+      "duration_ms": 340,
+      "tags": [
+        "effect"
+      ],
+      "license": "Made for this project by tools/make_audio_assets.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_audio_assets.py"
+      }
+    },
+    {
+      "id": "sfx.note_6",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/note_6.wav",
+      "sha256": "6b647be72562289ff585318e2030de30c02ca1805eb30dc96d8938870246fb0f",
+      "bytes": 32684,
+      "status": "approved",
+      "duration_ms": 340,
+      "tags": [
+        "effect"
+      ],
+      "license": "Made for this project by tools/make_audio_assets.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_audio_assets.py"
+      }
+    },
+    {
+      "id": "sfx.note_7",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/note_7.wav",
+      "sha256": "dc287fec53e5bb53694829260137aefb31bf43d5fb2331aa73acde8483822368",
+      "bytes": 32684,
+      "status": "approved",
+      "duration_ms": 340,
+      "tags": [
+        "effect"
+      ],
+      "license": "Made for this project by tools/make_audio_assets.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_audio_assets.py"
+      }
+    },
+    {
+      "id": "sfx.note_8",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/note_8.wav",
+      "sha256": "8641976f11e965dc31e45afee42b7fa767332c397ad39f756c42e8118224b725",
+      "bytes": 32684,
+      "status": "approved",
+      "duration_ms": 340,
+      "tags": [
+        "effect"
+      ],
+      "license": "Made for this project by tools/make_audio_assets.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_audio_assets.py"
+      }
+    },
+    {
+      "id": "sfx.ticks",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/ticks.wav",
+      "sha256": "804db86ad2a88d1d88705d1a821ca9b283552e6b111303ef650b61634d12720e",
+      "bytes": 124844,
+      "status": "approved",
+      "duration_ms": 1300,
+      "tags": [
+        "effect"
+      ],
+      "license": "Made for this project by tools/make_audio_assets.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_audio_assets.py"
+      }
+    },
+    {
+      "id": "sfx.hit",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/hit.wav",
+      "sha256": "dad41d2e9c9e09e286e7db5763600c1ca27ebf7c671790189d79d1d35180f93a",
+      "bytes": 86444,
+      "status": "approved",
+      "duration_ms": 900,
+      "tags": [
+        "effect"
       ],
       "license": "Made for this project by tools/make_audio_assets.py, without samples",
       "source": {

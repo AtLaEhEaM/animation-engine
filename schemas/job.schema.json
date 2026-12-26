@@ -52,6 +52,12 @@
             "minLength": 1
           }
         },
+        "notes": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 6000,
+          "description": "Facts for this video. They are read before any other document."
+        },
         "audience": {
           "type": "string",
           "minLength": 1

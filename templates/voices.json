@@ -1,0 +1,163 @@
+{
+  "schema_version": "1.0",
+  "kind": "voices",
+  "license": "Stock voices of Kokoro and Qwen3-TTS, both Apache 2.0. No one's voice was cloned.",
+  "characters": {
+    "balthazar": {
+      "default": "am_puck",
+      "line": "Wait, wait, wait. So the pointer points at nothing? And nobody thought to tell me?",
+      "voices": [
+        {
+          "id": "am_puck",
+          "title": "Puck",
+          "description": "American, middle pitch, livelier",
+          "speed": 1.0
+        },
+        {
+          "id": "am_michael",
+          "title": "Michael",
+          "description": "American, middle pitch, slower",
+          "speed": 1.0
+        },
+        {
+          "id": "am_adam",
+          "title": "Adam",
+          "description": "American, middle pitch, even",
+          "speed": 1.0
+        },
+        {
+          "id": "am_echo",
+          "title": "Echo",
+          "description": "American, low",
+          "speed": 1.0
+        },
+        {
+          "id": "am_eric",
+          "title": "Eric",
+          "description": "American, high, quick",
+          "speed": 1.0
+        },
+        {
+          "id": "am_fenrir",
+          "title": "Fenrir",
+          "description": "American, high, lively",
+          "speed": 1.0
+        },
+        {
+          "id": "am_liam",
+          "title": "Liam",
+          "description": "American, middle pitch, quick",
+          "speed": 1.0
+        },
+        {
+          "id": "am_onyx",
+          "title": "Onyx",
+          "description": "American, very low",
+          "speed": 1.0
+        },
+        {
+          "id": "qw_aiden",
+          "title": "Aiden (acts)",
+          "description": "American, shouts and whispers, strongest feelings",
+          "speed": 1.0
+        },
+        {
+          "id": "qw_ryan",
+          "title": "Ryan (acts)",
+          "description": "Lively, acts",
+          "speed": 1.0
+        },
+        {
+          "id": "qw_dylan",
+          "title": "Dylan (acts)",
+          "description": "Young and clear, acts",
+          "speed": 1.0
+        },
+        {
+          "id": "qw_fu",
+          "title": "Uncle Fu (acts)",
+          "description": "Low and mellow, acts",
+          "speed": 1.0
+        }
+      ]
+    },
+    "octopus": {
+      "default": "bm_george",
+      "line": "Ah, a dangling pointer. How delightful. I shall explain it slowly, and you may hold my mug.",
+      "voices": [
+        {
+          "id": "bm_george",
+          "title": "George",
+          "description": "British, fairly high",
+          "speed": 1.08
+        },
+        {
+          "id": "bm_daniel",
+          "title": "Daniel",
+          "description": "British, middle pitch, even, quick",
+          "speed": 1.0
+        },
+        {
+          "id": "bm_fable",
+          "title": "Fable",
+          "description": "British, middle pitch, livelier",
+          "speed": 1.0
+        },
+        {
+          "id": "bm_lewis",
+          "title": "Lewis",
+          "description": "British, very low",
+          "speed": 1.0
+        },
+        {
+          "id": "am_michael",
+          "title": "Michael",
+          "description": "American, middle pitch, slower",
+          "speed": 1.0
+        },
+        {
+          "id": "am_onyx",
+          "title": "Onyx",
+          "description": "American, very low",
+          "speed": 1.0
+        },
+        {
+          "id": "am_fenrir",
+          "title": "Fenrir",
+          "description": "American, high, lively",
+          "speed": 1.0
+        },
+        {
+          "id": "am_santa",
+          "title": "Santa",
+          "description": "American, very high, lively",
+          "speed": 1.0
+        },
+        {
+          "id": "qw_aiden",
+          "title": "Aiden (acts)",
+          "description": "American, shouts and whispers, strongest feelings",
+          "speed": 1.0
+        },
+        {
+          "id": "qw_ryan",
+          "title": "Ryan (acts)",
+          "description": "Lively, acts",
+          "speed": 1.0
+        },
+        {
+          "id": "qw_dylan",
+          "title": "Dylan (acts)",
+          "description": "Young and clear, acts",
+          "speed": 1.0
+        },
+        {
+          "id": "qw_fu",
+          "title": "Uncle Fu (acts)",
+          "description": "Low and mellow, acts",
+          "speed": 1.0
+        }
+      ]
+    }
+  }
+}

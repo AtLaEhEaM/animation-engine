@@ -13,8 +13,10 @@ from .. import __version__
 from ..config import Config
 from ..control import Missing, Refused
 from ..documents import HOME, utc_now, write_json
+from . import model
+from .studio import add_routes
 
-OPEN_SECTIONS = ("llm", "tts", "research", "render", "limits", "approvals")  # What PATCH /config may change. Never which programs are started.
+OPEN_SECTIONS = ("llm", "tts", "research", "render", "limits", "approvals", "image_generation")  # What PATCH /config may change. Never which programs are started.
 
 
 def token(config):
@@ -37,6 +39,7 @@ class Closed(BaseModel):
 class NewJob(Closed):
     topic: str
     details: list[str] = []
+    notes: str | None = None
     audience: str | None = None
     format: str = "wide"
     target_duration_ms: int = 50000
@@ -119,7 +122,7 @@ def make_app(desk, worker, config_path=HOME / "config.json"):
 
     @app.post("/api/v1/jobs", name="jobs.submit")
     def submit(request: Request, body: NewJob):
-        job = desk.submit(body.topic, body.details, body.audience, body.format, body.target_duration_ms, body.approvals_required, body.priority)
+        job = desk.submit(body.topic, body.details, body.audience, body.format, body.target_duration_ms, body.approvals_required, body.priority, body.notes)
         return envelope(request, job, job["id"], status=201)
 
     @app.get("/api/v1/jobs", name="jobs.list")
@@ -133,6 +136,7 @@ def make_app(desk, worker, config_path=HOME / "config.json"):
     post("/pause", "jobs.pause", lambda id, body: desk.pause(id))
     post("/resume", "jobs.resume", lambda id, body: desk.resume(id))
     post("/cancel", "jobs.cancel", lambda id, body: desk.cancel(id))
+    post("/delete", "jobs.delete", lambda id, body: desk.delete(id))
     post("/stages/{stage}/retry", "jobs.retry", lambda id, body, stage: desk.retry(id, stage))
     post("/chunks/{chunk}/regenerate", "jobs.regenerate", lambda id, body, chunk: desk.regenerate(id, chunk, body.comment))
     post("/rerender", "jobs.rerender", lambda id, body: desk.rerender(id))
@@ -210,6 +214,8 @@ def make_app(desk, worker, config_path=HOME / "config.json"):
     def system(request: Request):
         return envelope(request, {**machine(desk.config), "current_job": worker.now, "model": {"name": worker.runner.llm.name, "requests": desk.store.rows("SELECT job, id AS stage, activity FROM stages WHERE activity IN ('waiting_for_model', 'model_generating')")}})
 
+    add_routes(app, desk, worker, envelope)
+    model.add_routes(app, desk, worker, envelope)
     return app
 
 

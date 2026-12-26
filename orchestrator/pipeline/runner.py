@@ -297,8 +297,9 @@ class Runner:
         store, last = self.store, None
         for attempt in range(1, ctx.attempts + 1):
             store.set_job(ctx.id, current_stage=stage.id)
-            store.set_stage(ctx.id, stage.id, status="running", activity="engine_executing", attempt=attempt, started_at=utc_now(), completed_at=None, done=None, total=None, input_hash=hash, errors=[])
+            # Before the stage shows as running, so that a crash right here cannot lose the attempt.
             store.run("INSERT INTO attempts (job, stage, attempt, started_at) VALUES (?,?,?,?)", ctx.id, stage.id, attempt, utc_now())
+            store.set_stage(ctx.id, stage.id, status="running", activity="engine_executing", attempt=attempt, started_at=utc_now(), completed_at=None, done=None, total=None, input_hash=hash, errors=[])
             ctx.log(f"{stage.id} starts." if attempt == 1 else f"{stage.id} starts again, attempt {attempt} of {ctx.attempts}.")
             ctx.begin(stage.id)
             begun, result, message = time.monotonic(), "failed", None

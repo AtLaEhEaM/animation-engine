@@ -1,49 +1,422 @@
 {
-  "researcher": [{
-    "central_idea": "Binary search finds a value in a sorted list by throwing away half of the list with every look.",
-    "concepts": [
-      {"term": "binary search", "definition": "Look in the middle, then go on with the half that can still hold the value.", "source_ids": ["model_knowledge"]},
-      {"term": "sorted", "definition": "The values are in order, so one look tells you which half to keep.", "source_ids": ["model_knowledge"]}],
-    "distinctions": ["Linear search looks at every value in turn."],
-    "examples": ["In 3, 8, 12, 19, 25, 31, 47 the search for 31 looks at 19, then at 31."],
-    "misconceptions": [{"claim": "It works on any list.", "correction": "It needs a sorted list."}],
-    "claims_to_avoid": []}],
-  "scriptwriter": [{
-    "title": "Stop checking everything",
+ "researcher": [
+  {
+   "central_idea": "Binary search finds a value in a sorted list by throwing away half of the list with every look.",
+   "concepts": [
+    {
+     "term": "binary search",
+     "definition": "Look in the middle, then go on with the half that can still hold the value.",
+     "source_ids": [
+      "model_knowledge"
+     ]
+    },
+    {
+     "term": "sorted",
+     "definition": "The values are in order, so one look tells you which half to keep.",
+     "source_ids": [
+      "model_knowledge"
+     ]
+    }
+   ],
+   "distinctions": [
+    "Linear search looks at every value in turn."
+   ],
+   "examples": [
+    "In 3, 8, 12, 19, 25, 31, 47 the search for 31 looks at 19, then at 31."
+   ],
+   "misconceptions": [
+    {
+     "claim": "It works on any list.",
+     "correction": "It needs a sorted list."
+    }
+   ],
+   "claims_to_avoid": []
+  }
+ ],
+ "scriptwriter": [
+  {
+   "title": "Stop checking everything",
+   "exchanges": [
+    {
+     "balthazar": {
+      "annotation": "exhausted, rushing in",
+      "expression": "exhausted",
+      "actions": [
+       "check_watch"
+      ],
+      "text": "I have checked nine hundred names. By hand."
+     },
+     "octopus": [
+      {
+       "annotation": "purple, smug",
+       "expression": "smug",
+       "mood": "purple",
+       "actions": [],
+       "text": "One by one? How very human of you."
+      }
+     ]
+    },
+    {
+     "balthazar": {
+      "annotation": "annoyed",
+      "expression": "angry",
+      "actions": [
+       "gesture"
+      ],
+      "text": "How else would I find thirty-one?"
+     },
+     "octopus": [
+      {
+       "annotation": "yellow, excited",
+       "expression": "excited",
+       "mood": "yellow",
+       "actions": [
+        "point"
+       ],
+       "text": "Your list is sorted. So look in the middle first."
+      },
+      {
+       "annotation": "purple, explaining",
+       "expression": "focused",
+       "mood": "purple",
+       "actions": [
+        "explain"
+       ],
+       "text": "The middle is nineteen. That is too small."
+      }
+     ]
+    },
+    {
+     "balthazar": {
+      "annotation": "smug",
+      "expression": "smug",
+      "actions": [
+       "shrug"
+      ],
+      "text": "Great. One down, nine hundred to go."
+     },
+     "octopus": [
+      {
+       "annotation": "red, shocked",
+       "expression": "shocked",
+       "mood": "red",
+       "actions": [
+        "react"
+       ],
+       "text": "No! Everything before nineteen is smaller too."
+      },
+      {
+       "annotation": "purple, explaining",
+       "expression": "focused",
+       "mood": "purple",
+       "actions": [
+        "explain"
+       ],
+       "text": "So throw away the whole left half at once."
+      }
+     ]
+    },
+    {
+     "balthazar": {
+      "annotation": "surprised",
+      "expression": "surprised",
+      "actions": [
+       "react"
+      ],
+      "text": "Half of it? In one look?"
+     },
+     "octopus": [
+      {
+       "annotation": "yellow, happy",
+       "expression": "happy",
+       "mood": "yellow",
+       "actions": [
+        "point"
+       ],
+       "text": "Now look at the middle of the rest. Thirty-one. Found."
+      }
+     ]
+    },
+    {
+     "balthazar": {
+      "annotation": "confused",
+      "expression": "confused",
+      "actions": [
+       "think"
+      ],
+      "text": "And with a million names?"
+     },
+     "octopus": [
+      {
+       "annotation": "purple, smug",
+       "expression": "smug",
+       "mood": "purple",
+       "actions": [
+        "explain"
+       ],
+       "text": "Twenty looks. Every look cuts the list in half."
+      }
+     ]
+    },
+    {
+     "balthazar": {
+      "annotation": "excited",
+      "expression": "excited",
+      "actions": [
+       "jump"
+      ],
+      "text": "Then I will use it on my messy desk!"
+     },
+     "octopus": [
+      {
+       "annotation": "red, annoyed",
+       "expression": "annoyed",
+       "mood": "red",
+       "actions": [],
+       "text": "Only if you sort it. No order, no halves."
+      }
+     ]
+    },
+    {
+     "balthazar": {
+      "annotation": "worried",
+      "expression": "worried",
+      "actions": [
+       "look_at"
+      ],
+      "text": "So I have to clean up first."
+     },
+     "octopus": [
+      {
+       "annotation": "green, satisfied",
+       "expression": "satisfied",
+       "mood": "green",
+       "actions": [],
+       "text": "Sort once, then halve your way to the answer."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "script reviewer": [
+  {
+   "checks": {
+    "accuracy": {
+     "notes": "Right.",
+     "passed": true
+    },
+    "completeness": {
+     "notes": "Right.",
+     "passed": true
+    },
+    "clarity": {
+     "notes": "Clear.",
+     "passed": true
+    },
+    "opening": {
+     "notes": "Funny.",
+     "passed": true
+    },
+    "dialogue": {
+     "notes": "Natural.",
+     "passed": true
+    },
+    "personality": {
+     "notes": "In character.",
+     "passed": true
+    },
+    "repetition": {
+     "notes": "None.",
+     "passed": true
+    }
+   },
+   "required_changes": []
+  }
+ ],
+ "animation director": [
+  {
+   "parts": [
+    {
+     "picture": "The words nine hundred.",
+     "kind": "text",
+     "goes_on": false
+    },
+    {
+     "picture": "The sorted list with its middle.",
+     "kind": "data.array",
+     "goes_on": false
+    },
+    {
+     "picture": "The left half goes away.",
+     "kind": "data.array",
+     "goes_on": true
+    },
+    {
+     "picture": "Thirty-one is found.",
+     "kind": "data.array",
+     "goes_on": true
+    },
+    {
+     "picture": "Thirty-one is found.",
+     "kind": "data.array",
+     "goes_on": true
+    },
+    {
+     "picture": "How many looks a list of a million needs.",
+     "kind": "diagram.chart",
+     "goes_on": false
+    },
+    {
+     "picture": "What to do, in two steps.",
+     "kind": "diagram.steps",
+     "goes_on": false
+    },
+    {
+     "picture": "Sort, then halve.",
+     "kind": "text",
+     "goes_on": false
+    }
+   ]
+  }
+ ],
+ "illustrator": {
+  "text": {
+   "props": {
     "lines": [
-      {"speaker": "balthazar", "annotation": "exhausted, rushing in", "expression": "exhausted", "actions": ["check_watch"], "text": "I have checked nine hundred names. By hand."},
-      {"speaker": "octopus", "annotation": "purple, smug", "expression": "smug", "mood": "purple", "actions": [], "text": "One by one? How very human of you."},
-      {"speaker": "balthazar", "annotation": "annoyed", "expression": "angry", "actions": ["gesture"], "text": "How else would I find thirty-one?"},
-      {"speaker": "octopus", "annotation": "yellow, excited", "expression": "excited", "mood": "yellow", "actions": ["point"], "text": "Your list is sorted. So look in the middle first."},
-      {"speaker": "octopus", "annotation": "purple, explaining", "expression": "focused", "mood": "purple", "actions": ["explain"], "text": "The middle is nineteen. That is too small."},
-      {"speaker": "balthazar", "annotation": "smug", "expression": "smug", "actions": ["shrug"], "text": "Great. One down, nine hundred to go."},
-      {"speaker": "octopus", "annotation": "red, shocked", "expression": "shocked", "mood": "red", "actions": ["react"], "text": "No! Everything before nineteen is smaller too."},
-      {"speaker": "octopus", "annotation": "purple, explaining", "expression": "focused", "mood": "purple", "actions": ["explain"], "text": "So throw away the whole left half at once."},
-      {"speaker": "balthazar", "annotation": "surprised", "expression": "surprised", "actions": ["react"], "text": "Half of it? In one look?"},
-      {"speaker": "octopus", "annotation": "yellow, happy", "expression": "happy", "mood": "yellow", "actions": ["point"], "text": "Now look at the middle of the rest. Thirty-one. Found."},
-      {"speaker": "balthazar", "annotation": "confused", "expression": "confused", "actions": ["think"], "text": "And with a million names?"},
-      {"speaker": "octopus", "annotation": "purple, smug", "expression": "smug", "mood": "purple", "actions": ["explain"], "text": "Twenty looks. Every look cuts the list in half."},
-      {"speaker": "balthazar", "annotation": "excited", "expression": "excited", "actions": ["jump"], "text": "Then I will use it on my messy desk!"},
-      {"speaker": "octopus", "annotation": "red, annoyed", "expression": "annoyed", "mood": "red", "actions": [], "text": "Only if you sort it. No order, no halves."},
-      {"speaker": "balthazar", "annotation": "worried", "expression": "worried", "actions": ["look_at"], "text": "So I have to clean up first."},
-      {"speaker": "octopus", "annotation": "green, satisfied", "expression": "satisfied", "mood": "green", "actions": [], "text": "Sort once, then halve your way to the answer."}]}],
-  "script reviewer": [{
-    "checks": {"accuracy": {"notes": "Right.", "passed": true}, "completeness": {"notes": "Right.", "passed": true}, "clarity": {"notes": "Clear.", "passed": true}, "opening": {"notes": "Funny.", "passed": true},
-      "dialogue": {"notes": "Natural.", "passed": true}, "personality": {"notes": "In character.", "passed": true}, "repetition": {"notes": "None.", "passed": true}},
-    "required_changes": []}],
-  "animation director": [{
-    "parts": [
-      {"picture": "The words nine hundred.", "kind": "text", "goes_on": false},
-      {"picture": "The sorted list with its middle.", "kind": "data.array", "goes_on": false},
-      {"picture": "The left half goes away.", "kind": "data.array", "goes_on": true},
-      {"picture": "Thirty-one is found.", "kind": "data.array", "goes_on": true},
-      {"picture": "Thirty-one is found.", "kind": "data.array", "goes_on": true},
-      {"picture": "How many looks a list of a million needs.", "kind": "diagram.chart", "goes_on": false},
-      {"picture": "What to do, in two steps.", "kind": "diagram.steps", "goes_on": false},
-      {"picture": "Sort, then halve.", "kind": "text", "goes_on": false}]}],
-  "illustrator": {
-    "text": {"props": {"lines": [{"text": "ONE BY ONE?", "color": "white"}, {"text": "900", "color": "red"}]}, "beats": [{"action": "pop", "line": "*", "word": "one", "params": {"line": 1}}, {"action": "pop", "line": "*", "word": "hundred", "params": {"line": 2}}]},
-    "data.array": {"props": {"values": ["3", "8", "12", "19", "25", "31", "47"]}, "beats": [{"action": "highlight", "line": "*", "word": "middle", "params": {"from": 3}}, {"action": "highlight", "line": "*", "word": "small", "params": {"from": 0, "to": 3}}]},
-    "diagram.chart": {"props": {"kind": "bar", "series": [{"name": "Looks", "values": [1000000, 20]}], "axes": {"categories": ["one by one", "halving"], "y_label": "Looks"}}, "beats": [{"action": "draw", "line": "*", "word": "Twenty", "params": {}}]},
-    "diagram.steps": {"props": {"items": ["Sort the list", "Look in the middle", "Keep one half"]}, "beats": [{"action": "reveal_step", "line": "*", "word": "sort", "params": {"step": 1}}, {"action": "complete_step", "line": "*", "word": "clean", "params": {"step": 1}}]}}
+     {
+      "text": "ONE BY ONE?",
+      "color": "white"
+     },
+     {
+      "text": "900",
+      "color": "red"
+     }
+    ]
+   },
+   "beats": [
+    {
+     "action": "pop",
+     "line": "*",
+     "word": "one",
+     "params": {
+      "line": 1
+     }
+    },
+    {
+     "action": "pop",
+     "line": "*",
+     "word": "hundred",
+     "params": {
+      "line": 2
+     }
+    }
+   ]
+  },
+  "data.array": {
+   "props": {
+    "values": [
+     "3",
+     "8",
+     "12",
+     "19",
+     "25",
+     "31",
+     "47"
+    ]
+   },
+   "beats": [
+    {
+     "action": "highlight",
+     "line": "*",
+     "word": "middle",
+     "params": {
+      "from": 3
+     }
+    },
+    {
+     "action": "highlight",
+     "line": "*",
+     "word": "small",
+     "params": {
+      "from": 0,
+      "to": 3
+     }
+    }
+   ]
+  },
+  "diagram.chart": {
+   "props": {
+    "kind": "bar",
+    "series": [
+     {
+      "name": "Looks",
+      "values": [
+       1000000,
+       20
+      ]
+     }
+    ],
+    "axes": {
+     "categories": [
+      "one by one",
+      "halving"
+     ],
+     "y_label": "Looks"
+    }
+   },
+   "beats": [
+    {
+     "action": "draw",
+     "line": "*",
+     "word": "Twenty",
+     "params": {}
+    }
+   ]
+  },
+  "diagram.steps": {
+   "props": {
+    "items": [
+     "Sort the list",
+     "Look in the middle",
+     "Keep one half"
+    ]
+   },
+   "beats": [
+    {
+     "action": "reveal_step",
+     "line": "*",
+     "word": "sort",
+     "params": {
+      "step": 1
+     }
+    },
+    {
+     "action": "complete_step",
+     "line": "*",
+     "word": "clean",
+     "params": {
+      "step": 1
+     }
+    }
+   ]
+  }
+ },
+ "art director": [
+  {
+   "source": "an endless phone book",
+   "mood": "tidy panic",
+   "scheme": "ice cave",
+   "backgrounds": [
+    "rays",
+    "dots",
+    "lines",
+    "grid",
+    "waves",
+    "code",
+    "rays",
+    "dots"
+   ]
+  }
+ ]
 }

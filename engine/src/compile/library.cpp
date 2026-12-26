@@ -2,6 +2,8 @@
 
 #include "compile/catalog.h"
 #include "compile/embedded_schemas.h"
+#include "compile/svg_path.h"
+#include "rig/outfit.h"
 
 namespace ae {
 namespace {
@@ -16,6 +18,30 @@ std::optional<JsonDoc> load_document(const fs::path& path, const std::string& na
     auto doc = JsonDoc::parse(as_text(*bytes), name, diagnostics);
     if (!doc || !schemas.validate(*doc, kind, diagnostics)) return std::nullopt;
     return doc;
+}
+
+// The painted shapes of an environment: that their colours exist and that they have what they are drawn from.
+void check_art(const JsonDoc& scene, const Json& colors, Diagnostics& diagnostics) {
+    const Json& objects = scene.value()["objects"];
+    for (std::size_t i = 0; i < objects.size(); ++i) {
+        const std::string at = "/objects/" + std::to_string(i);
+        const auto known = [&](const Json& color, const std::string& where) {
+            const auto& name = color.get_ref<const std::string&>();
+            if (!name.starts_with('#') && !colors.contains(name)) diagnostics.add(scene.at(where, "E_REF_UNKNOWN", "The theme has no colour called \"" + name + "\"."));
+        };
+        if (objects[i].contains("paint")) known(objects[i]["paint"], at + "/paint");
+        const Json art = objects[i].value("art", Json::array());
+        for (std::size_t k = 0; k < art.size(); ++k) {
+            const std::string where = at + "/art/" + std::to_string(k);
+            for (const char* paint : {"fill", "stroke"})
+                if (art[k].contains(paint)) known(art[k][paint], where + "/" + paint);
+            const auto kind = art[k]["shape"].get<std::string>();
+            const char* needed = kind == "rect" || kind == "ellipse" ? "size" : kind == "path" ? "path" : "points";
+            std::string problem = art[k].contains(needed) ? "" : "A " + kind + " needs \"" + needed + "\".";
+            if (problem.empty() && kind == "path") parse_svg_path(art[k]["path"].get<std::string>(), problem);
+            if (!problem.empty()) diagnostics.add(scene.at(where, "E_VALUE_RANGE", problem));
+        }
+    }
 }
 
 }  // namespace
@@ -33,6 +59,17 @@ std::optional<fs::path> Library::find_home(fs::path start) {
         if (fs::is_regular_file(start / "templates" / "theme.json", error)) return start;
         if (!start.has_relative_path()) return std::nullopt;
     }
+}
+
+std::shared_ptr<const Rig> Library::dressed(const std::string& character, const Json& look, Diagnostics& diagnostics) const {
+    const JsonDoc rig = JsonDoc::from_value(dress(bare_.at(character), wardrobes_.at(character), look), "templates/wardrobes/" + character + ".json");
+    return schemas_.validate(rig, "rig", diagnostics) ? read_rig(rig, diagnostics) : nullptr;
+}
+
+Json Library::theme_in(const Json& colors) const {
+    Json out = theme_;
+    out["colors"].update(colors);
+    return out;
 }
 
 std::optional<Library> Library::load(const fs::path& home, const fs::path& assets, Diagnostics& diagnostics) {
@@ -58,8 +95,10 @@ std::optional<Library> Library::load(const fs::path& home, const fs::path& asset
     for (const auto& item : fs::directory_iterator(home / "templates" / "scenes", error)) {
         if (item.path().extension() != ".json") continue;
         const std::string name = "templates/scenes/" + path_to_utf8(item.path().filename());
-        if (auto doc = load_document(item.path(), name, "scene_template", library.schemas_, diagnostics))
+        if (auto doc = load_document(item.path(), name, "scene_template", library.schemas_, diagnostics)) {
+            check_art(*doc, library.theme_["colors"], diagnostics);
             (doc->value().value("orientation", "landscape") == "portrait" ? library.portraits_ : library.environments_).emplace(doc->value()["id"].get<std::string>(), doc->value());
+        }
     }
     if (error) diagnostics.add("E_IO", "Cannot list " + path_to_utf8(home / "templates" / "scenes") + ".");
     for (const catalog::Character& character : catalog::characters()) {
@@ -67,7 +106,18 @@ std::optional<Library> Library::load(const fs::path& home, const fs::path& asset
         auto doc = load_document(home / "templates" / "characters" / name, "templates/characters/" + name, "rig", library.schemas_, diagnostics);
         if (!doc) continue;
         if (doc->value()["id"] != character.id) diagnostics.add(doc->at("/id", "E_REF_UNKNOWN", "This file must hold the character \"" + character.id + "\"."));
-        else if (auto rig = read_rig(*doc, diagnostics)) library.rigs_.emplace(character.id, std::move(rig));
+        if (doc->value()["id"] != character.id || !read_rig(*doc, diagnostics)) continue;
+        auto wardrobe = load_document(home / "templates" / "wardrobes" / name, "templates/wardrobes/" + name, "wardrobe", library.schemas_, diagnostics);
+        if (!wardrobe) continue;
+        bool known = true;
+        check_look(wardrobe->value(), wardrobe->value()["default"], [&](const LookProblem& problem) {
+            known = false;
+            diagnostics.add(wardrobe->at("/default" + problem.pointer, "E_REF_UNKNOWN", problem.message));
+        });
+        library.bare_.emplace(character.id, doc->value());
+        library.wardrobes_.emplace(character.id, wardrobe->value());
+        if (!known) continue;
+        if (auto rig = library.dressed(character.id, wardrobe->value()["default"], diagnostics)) library.rigs_.emplace(character.id, std::move(rig));
     }
 
     const fs::path manifest_path = library.assets_folder_ / "manifest.json";

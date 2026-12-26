@@ -6,17 +6,20 @@ without a change. Only its use is explained in USES, and sizes are left to the s
 import copy, json, re
 
 from ..documents import slug
+from ..providers import ProviderError
 from . import many, obj, one_of, text
+from .doubts import doubts, numbers
+from .mend import mend
 from .researcher import as_text
 from .reviewer import WORDS_PER_SECOND
 
 USES = {
     "code.window": "a few lines of real source code",
     "code.terminal": "a program that runs, its output or an error message",
-    "diagram.flowchart": "steps, decisions, or parts of a system that send something to each other",
+    "diagram.flowchart": "steps, decisions, calls that lead to other calls, or parts of a system that send something to each other",
     "diagram.table": "a comparison of two or three things",
-    "diagram.graph": "a tree, a linked list or a network of nodes",
-    "diagram.chart": "numbers that grow or are compared",
+    "diagram.graph": "a tree, a linked list or a network of nodes, each with a name of at most 8 letters",
+    "diagram.chart": "numbers from the facts or the script that grow or are compared. Never for something without numbers, because made-up numbers are lies",
     "diagram.steps": "a short list, ticked off one by one",
     "diagram.math": "one formula",
     "memory.stack_heap": "variables, pointers and objects on the stack and the heap",
@@ -65,7 +68,7 @@ def concepts(ask, sheet, script, components):
     """story_chunks.json: which lines belong together, and what each part shows."""
     parts, choices = split(script["lines"]), available(components)
     listing = "\n\n".join(f"Part {i}:\n" + "\n".join(f"  {line['speaker'].upper()}: {line['text']}" for line in part) for i, part in enumerate(parts, 1))
-    prompt = f"""Plan the pictures of a 50-second animated lesson. While the characters talk, the video cuts between them and one picture for each part.
+    prompt = f"""Plan the pictures of an animated lesson of about a minute. While the characters talk, the video cuts between them and one picture for each part.
 
 The facts:
 {as_text(sheet)}
@@ -77,11 +80,14 @@ Kinds of pictures:
 {chr(10).join(f"- {name}: {USES[name]}" for name in choices)}
 
 For each part give:
-- picture: exactly what is drawn, with real names and values from the script, and what moves in it. One or two sentences. Only things that the chosen kind can draw.
+- picture: exactly what is drawn, with real names and values from the script, and what moves in it. One or two sentences. Only things that the chosen kind can draw. The characters stand beside it: never mention them, what they do or how they feel.
 - kind: the kind of picture that explains this part best. Take "text" for at most two parts, best for the first or the last.
 - goes_on: true if this part goes on with the same picture as the part before, for example because the example is taken one step further. The kind must then be the same. Two or three parts on one picture explain better than a new picture each time."""
     schema = obj(parts=many(obj(picture=text(300), kind=one_of(choices), goes_on={"type": "boolean"}), len(parts), len(parts)))
     answer = ask("animation director", prompt, schema, "You plan clear, simple pictures for technical videos.")
+    for part, plan in zip(parts, answer["parts"]):  # A chart needs something to compare.
+        if plan["kind"] == "diagram.chart" and len(numbers(" ".join(line["text"] for line in part) + " " + as_text(sheet))) < 2:
+            plan["kind"] = "diagram.steps"
     chunks = []
     for number, (part, plan) in enumerate(zip(parts, answer["parts"]), 1):
         goes_on = plan["goes_on"] and number > 1 and chunks[-1]["required_components"] == [plan["kind"]] and plan["kind"] != "text"
@@ -115,6 +121,8 @@ def tidy(component, value, key=""):
         return [tidy(component, each, key) for each in value]
     if component in NAMED and key in IDENTITIES and isinstance(value, str):
         return slug(value)
+    if isinstance(value, str) and key == "value":  # Small models write "/3" or "value: 3".
+        value = re.sub(r"^(?:value)?\s*[/:=]\s*(?=-?\d|$)", "", value) or "?"
     if isinstance(value, str) and re.fullmatch(r"-?\d{1,9}(\.\d{1,4})?", value) and key in ("value", "values", "cells", "rows"):
         return float(value) if "." in value else int(value)
     return value
@@ -130,7 +138,7 @@ def described(component):
         return "; ".join(out) or "none"
     actions = [a for a in component["actions"] if a["name"] not in SKIPPED_ACTIONS]
     example = {k: v for k, v in component["example"]["props"].items() if k not in LAYOUT}
-    return "\n".join([f"{component['id']}: {component['description']}", f"props: {fields(component['props_schema'])}", f"Example of props: {json.dumps(example, ensure_ascii=False)}", "Actions:"]
+    return "\n".join([f"{component['id']}: {component['description']}", f"props: {fields(component['props_schema'])}", f"Example of props, about another topic, so take only its form and none of its words: {json.dumps(example, ensure_ascii=False)}", "Actions:"]
                      + [f"- {a['name']}: {a['description']} Example of params: {json.dumps(a['example'].get('params', {}), ensure_ascii=False)}" for a in actions])
 
 
@@ -170,7 +178,8 @@ What the picture should show: {chunk['visual_concept']}
 The kind of picture is {described(component)}
 {so_far}
 Rules:
-- Show exactly what is said, with the same names and values. Keep it small: at most 6 items, labels of one to three words, code of at most 6 lines with at most 38 characters each.
+- Show exactly what is said, with the same names and values. Keep it small: at most 6 items (memory and arrays: at most 8 cells, each with a number or one short word), labels of one to three words, code of at most 6 lines with at most 38 characters each.
+- The characters are never in the picture. Labels name things of the lesson, not what is drawn or highlighted.
 - Give 2 to 5 beats, in the order in which they are said. Each is one action at the moment when a word is spoken: line is the line, word is a word copied from that line.
 - Everything in props is there from the start, unless an action brings it in later. Do not bring in something that is already there, and do not use anything before it is there.
 - Count correctly: check every number and index against the props."""
@@ -178,8 +187,14 @@ Rules:
         prompt += "\n\nYour last answer could not be used:\n" + "\n".join(f"- {m}" for m in mistakes) + "\nAvoid these mistakes."
     beat = lambda a: obj(action={"const": a["name"]}, line=one_of(line["id"] for line in lines), word=text(24), params=simple(a["params_schema"]) if a["params_schema"].get("properties") else obj())
     fields = {} if running else {"props": simple(component["props_schema"])}
+    if component["id"] == "diagram.table":  # One row compares nothing.
+        fields.get("props", {}).get("properties", {}).get("rows", {})["minItems"] = 2
     fields["beats"] = many({"anyOf": [beat(a) for a in actions]}, 1, 6)
     answer = tidy(component["id"], ask("illustrator", prompt, obj(**fields), "You fill in exact data for technical diagrams. You never invent actions or parameters."))
+    if not running:
+        wrong = doubts(component["id"], answer["props"], component["example"]["props"], f"{said} {chunk['visual_concept']}", as_text(sheet) if sheet else "")
+        if wrong:
+            raise ProviderError(" ".join(wrong))
     by_id, beats, last = {line["id"]: line for line in lines}, [], (0, -1)
     order = [line["id"] for line in lines]
     for each in answer["beats"]:
@@ -192,7 +207,7 @@ Rules:
             out["params"] = each["params"]
         beats.append(out)
     props = copy.deepcopy(running["props"]) if running else answer["props"]
-    return {"id": running["id"] if running else "v_" + chunk["id"], "component": component["id"], "surface": "main_monitor#screen", "props": props, "beats": beats}
+    return mend({"id": running["id"] if running else "v_" + chunk["id"], "component": component["id"], "surface": "main_monitor#screen", "props": props, "beats": beats}, running)
 
 
 def big_words(chunk, lines, terms):
@@ -205,6 +220,7 @@ def big_words(chunk, lines, terms):
             choice.append((line["id"], key, clean_word(words[key]).upper()))
     different = list({word: (line, at, word) for line, at, word in reversed(choice)}.values())[::-1] or [(lines[0]["id"], 0, clean_word(lines[0]["text"].split()[0]).upper()[:14])]
     picked = different[:1] + different[-1:] if len(different) > 1 else different
+    picked[0] = (lines[0]["id"], 0, picked[0][2])  # The first is there from the start, so that the picture is never empty.
     return {"id": "v_" + chunk["id"], "component": "text", "surface": "main_monitor#screen", "props": {"lines": [{"text": word, "color": color} for (_, _, word), color in zip(picked, ("white", "yellow"))]},
             "beats": [{"at": {"ref": line, "edge": "start", "word": at}, "action": "pop", "params": {"line": i}} for i, (line, at, _) in enumerate(picked, 1)]}
 

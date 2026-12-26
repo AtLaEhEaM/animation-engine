@@ -110,7 +110,7 @@ Balthazar or the octopus. See "characters" for more properties, and "actions" fo
 | `mouth.shape` | `"closed"`, `"small"`, `"open"`, `"wide"`, `"round"`, `"teeth_lip"`, `"tongue"`, `"rest"`, `"smile"`, `"grin"`, `"frown"`, `"smirk"`, `"gasp"`, `"grimace"`, `"wavy"` |  | Shape of the mouth. Follows speech and the expression unless set. |
 | `mouth.open` | number, 0 to 1 |  | How far the mouth is open. Follows speech unless set. |
 
-Its parts have one property, `rotation`, and are written like `balthazar#pelvis`: `pelvis`, `stool`, `thigh_left`, `shin_left`, `foot_left`, `sole_left`, `thigh_right`, `shin_right`, `foot_right`, `sole_right`, `torso`, `shirt`, `seam`, `button_1`, `button_2`, `button_3`, `pocket`, `pocket_card`, `neck`, `upper_arm_left`, `forearm_left`, `hand_left`, `knuckles_left`, `finger_left`, `watch`, `watch_face`, `head`, `hair_back`, `ear`, `stubble`, `bag_left`, `bag_line_left`, `bag_right`, `bag_line_right`, `nose`, `hair_front`, `hair_shine`, `pencil`, `pencil_tip`, `pencil_rubber`, `upper_arm_right`, `forearm_right`, `hand_right`, `knuckles_right`, `finger_right`, `mug_handle`, `mug`, `mug_text`.
+Its parts have one property, `rotation`, and are written like `balthazar#pelvis`: `pelvis`, `stool`, `thigh_left`, `shin_left`, `foot_left`, `sole_left`, `thigh_right`, `shin_right`, `foot_right`, `sole_right`, `torso`, `neck`, `upper_arm_left`, `forearm_left`, `hand_left`, `knuckles_left`, `finger_left`, `watch`, `watch_face`, `head`, `hair_back`, `ear`, `stubble`, `bag_left`, `bag_line_left`, `bag_right`, `bag_line_right`, `nose`, `hair_front`, `hair_shine`, `upper_arm_right`, `forearm_right`, `hand_right`, `knuckles_right`, `finger_right`, `pencil`, `pencil_tip`, `pencil_rubber`, `shirt`, `seam`, `button_1`, `button_2`, `button_3`, `pocket`, `pocket_card`, `mug_handle`, `mug`, `mug_text`.
 
 ### octopus
 
@@ -142,7 +142,7 @@ Its parts have one property, `rotation`, and are written like `balthazar#pelvis`
 | `tentacle_8.root` | vec2 |  | The place on the body where the tentacle starts. In world units. |
 | `tentacle_8.points` | points |  | The tentacle's six control points, from root to tip. In world units. |
 
-Its parts have one property, `rotation`, and are written like `octopus#body`: `body`, `shine`, `moustache`, `hat`, `hat_band`, `hat_brim`, `hat_shine`, `bow_left`, `bow_right`, `bow_knot`.
+Its parts have one property, `rotation`, and are written like `octopus#body`: `body`, `shine`, `hat`, `hat_band`, `hat_brim`, `hat_shine`, `moustache`, `bow_left`, `bow_right`, `bow_knot`.
 
 ```json
 {"character": "octopus", "id": "my_character", "mood": "purple", "stages": ["concept"], "transform": {"position": [960, 540]}, "type": "character"}

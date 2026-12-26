@@ -16,9 +16,14 @@ class Unavailable(ProviderError):
     """The provider cannot be reached now. The question was fine, so it is worth waiting and asking again."""
 
 
+class NoAnswer(ProviderError):
+    """The provider took the question and then said nothing for so long that it must be stuck."""
+
+
 def make(config):
     """The providers that the settings ask for: llm, tts and research."""
     from ..config import secret
-    from . import llm, research, tts
+    from . import llm, local_model, research, tts
     settings = config["llm"]
-    return {"llm": llm.LocalLlm(settings, secret(settings.get("secret_ref"))), "tts": tts.make(config["tts"], config.path), "research": research.Research(config["research"], config.home)}
+    own = settings.get("provider", "server") == "gguf"
+    return {"llm": local_model.GgufLlm(settings, config) if own else llm.LocalLlm(settings, secret(settings.get("secret_ref"))), "tts": tts.make(config["tts"], config.path), "research": research.Research(config["research"], config.home)}

@@ -91,6 +91,109 @@
         }
       }
     },
+    "colors": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "background": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/color"
+            }
+          ],
+          "description": "Behind technical pictures."
+        },
+        "panel": {
+          "$ref": "common.schema.json#/definitions/color"
+        },
+        "line": {
+          "$ref": "common.schema.json#/definitions/color"
+        },
+        "text": {
+          "$ref": "common.schema.json#/definitions/color"
+        },
+        "muted": {
+          "$ref": "common.schema.json#/definitions/color"
+        },
+        "accent": {
+          "$ref": "common.schema.json#/definitions/color"
+        },
+        "ok": {
+          "$ref": "common.schema.json#/definitions/color"
+        },
+        "warn": {
+          "$ref": "common.schema.json#/definitions/color"
+        },
+        "danger": {
+          "$ref": "common.schema.json#/definitions/color"
+        },
+        "pattern": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/color"
+            }
+          ],
+          "description": "The moving shapes behind technical pictures."
+        },
+        "pattern_2": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/color"
+            }
+          ],
+          "description": "The second colour of those shapes."
+        },
+        "wall": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/color"
+            }
+          ],
+          "description": "The studio's wall."
+        },
+        "wall_shade": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/color"
+            }
+          ],
+          "description": "The lower wall and its lines."
+        },
+        "floor": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/color"
+            }
+          ],
+          "description": "The studio's floor."
+        },
+        "floor_shade": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/color"
+            }
+          ],
+          "description": "The gaps between its planks."
+        },
+        "wood": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/color"
+            }
+          ],
+          "description": "Desk and shelves."
+        },
+        "ink": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/color"
+            }
+          ],
+          "description": "Outlines of the furniture."
+        }
+      },
+      "description": "The colour scheme of this video. Each colour replaces the one of the same name in templates/theme.json, for the studio, the technical pictures and texts without a colour of their own."
+    },
     "stages": {
       "type": "array",
       "items": {
@@ -842,6 +945,14 @@
             }
           ],
           "description": "Character ID from the capability manifest."
+        },
+        "look": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/definitions/look"
+            }
+          ],
+          "description": "Clothes, accessories and held items, from the character's wardrobe. Without it the character wears its default look; {} wears nothing extra."
         },
         "facing": {
           "type": "string",

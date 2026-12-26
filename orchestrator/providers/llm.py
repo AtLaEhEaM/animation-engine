@@ -4,7 +4,7 @@ import json, queue, re, threading
 import httpx
 
 from ..documents import problems
-from . import ProviderError, Unavailable
+from . import NoAnswer, ProviderError, Unavailable
 
 NOT_IN_GRAMMARS = ("description", "default", "examples", "title", "$schema", "$id")
 
@@ -68,8 +68,9 @@ class LlmProvider:
         `attempt` changes the seed, so a second try differs."""
         raise NotImplementedError
 
-    def version(self):
-        """Which build of the model this is, or None if the server does not tell."""
+    def build(self):
+        """What tells this build of the model from others, for the production report: a sha256 or a version. May be empty."""
+        return {}
 
     def ready(self):
         """None, or what is missing."""
@@ -92,6 +93,7 @@ class LocalLlm(LlmProvider):
         # A local model may think long before its first word, and reading a prompt sends nothing at all.
         self.http = httpx.Client(timeout=httpx.Timeout(settings["timeout_s"], connect=10), headers=headers, transport=transport, trust_env=False)
         self.ollama = None
+        self.most = 6000  # Tokens in one answer.
 
     def _root(self):
         return self.endpoint.removesuffix("/v1")
@@ -121,13 +123,14 @@ class LocalLlm(LlmProvider):
             return str(error)
         return None
 
-    def version(self):
+    def build(self):
         try:
             if self._is_ollama():
-                return next((m.get("digest") for m in self.http.get(self._root() + "/api/tags").json()["models"] if m["name"] in (self.name, self.name + ":latest")), None)
+                known = next((m.get("digest") for m in self.http.get(self._root() + "/api/tags").json()["models"] if m["name"] in (self.name, self.name + ":latest")), None)
+                return {"sha256": known.removeprefix("sha256:")} if known else {}
         except (ProviderError, httpx.HTTPError, ValueError, KeyError):
             pass
-        return None
+        return {}
 
     def generate_json(self, role, prompt, schema, system="", check=lambda: None, attempt=0, waiting=lambda: None):
         messages = [{"role": "system", "content": system}] if system else []
@@ -140,7 +143,7 @@ class LocalLlm(LlmProvider):
         except httpx.ConnectError:
             raise Unavailable(f"No language model answers at {self.endpoint}.") from None
         except httpx.TimeoutException:
-            raise ProviderError(f"The model {self.name} did not answer in time. A smaller model or a larger llm.timeout_s may help.") from None
+            raise NoAnswer(f"The model {self.name} did not answer in time. A smaller model or a larger llm.timeout_s may help.") from None
         except httpx.HTTPError as error:
             raise ProviderError(f"The language model failed: {error}") from None
         try:
@@ -152,17 +155,20 @@ class LocalLlm(LlmProvider):
             raise ProviderError(f"The {role}'s answer has the wrong form: " + "; ".join(wrong))
         return answer
 
+    def _extras(self):
+        """What a server with an OpenAI-compatible endpoint is asked besides."""
+        return {} if self.effort == "none" else {"reasoning_effort": self.effort}
+
     def _stream(self, messages, schema, attempt):
         if self._is_ollama():
             url = self._root() + "/api/chat"
             body = {"model": self.name, "messages": messages, "stream": True, "format": schema, "think": False if self.effort == "none" else self.effort, "keep_alive": "15m",
-                    "options": {"num_ctx": self.context, "temperature": self.temperature, "seed": 1000 + attempt, "num_predict": 6000}}
+                    "options": {"num_ctx": self.context, "temperature": self.temperature, "seed": 1000 + attempt, "num_predict": self.most}}
         else:
             url = self.endpoint + "/chat/completions"
-            body = {"model": self.name, "messages": messages, "stream": True, "temperature": self.temperature, "seed": 1000 + attempt, "max_tokens": 6000,
+            body = {"model": self.name, "messages": messages, "stream": True, "temperature": self.temperature, "seed": 1000 + attempt, "max_tokens": self.most,
                     "response_format": {"type": "json_schema", "json_schema": {"name": "answer", "strict": True, "schema": schema}}}
-            if self.effort != "none":
-                body["reasoning_effort"] = self.effort
+            body.update(self._extras())
         with self.http.stream("POST", url, json=body) as answer:
             if answer.status_code != 200:
                 message = answer.read().decode(errors="replace")[:300]
@@ -182,6 +188,8 @@ class LocalLlm(LlmProvider):
                         raise ProviderError("The answer was cut off, because it was too long.")
                 elif part.get("choices"):
                     yield part["choices"][0].get("delta", {}).get("content") or ""
+                    if part["choices"][0].get("finish_reason") == "length":
+                        raise ProviderError("The answer was cut off, because it was too long.")
 
     def release(self):
         if self.ollama:

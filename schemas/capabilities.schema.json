@@ -243,7 +243,8 @@
           "anchors",
           "channels",
           "properties",
-          "parts"
+          "parts",
+          "wardrobe"
         ],
         "properties": {
           "id": {
@@ -347,6 +348,65 @@
               "$ref": "common.schema.json#/definitions/object_id"
             },
             "description": "Written as object#part. Their only property is rotation."
+          },
+          "wardrobe": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "slots",
+              "default",
+              "example"
+            ],
+            "description": "What \"look\" of a character object can name.",
+            "properties": {
+              "slots": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "title",
+                    "items"
+                  ],
+                  "properties": {
+                    "id": {
+                      "$ref": "common.schema.json#/definitions/object_id"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "id",
+                          "title"
+                        ],
+                        "properties": {
+                          "id": {
+                            "$ref": "common.schema.json#/definitions/object_id"
+                          },
+                          "title": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "default": {
+                "$ref": "common.schema.json#/definitions/look"
+              },
+              "example": {
+                "$ref": "common.schema.json#/definitions/look"
+              }
+            }
           }
         }
       }

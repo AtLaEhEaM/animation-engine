@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>@ViewData["Title"] - Animation Engine</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="~/css/dashboard.css" asp-append-version="true">
+    @await RenderSectionAsync("Head", required: false)
+</head>
+<body>
+    <header class="bar">
+        <span class="brand">Animation Engine</span>
+        <nav aria-label="Pages">
+            @foreach (var item in Navigation.Items)
+            {
+                var here = Context.Request.Path.StartsWithSegments(item.Path);
+                <a href="@item.Path" aria-current="@(here ? "page" : null)">@item.Title</a>
+            }
+        </nav>
+    </header>
+    <main>@RenderBody()</main>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

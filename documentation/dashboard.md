@@ -1,0 +1,55 @@
+# Dashboard
+
+Web pages that run on your own computer. You give a topic, watch the video being made, and publish it.
+
+## Start
+
+1. Download `animator-windows-x64` from the latest finished run under Actions on GitHub and unpack it.
+2. Double-click `start-dashboard.cmd`. The pages open in your browser.
+
+A second window opens, the **video service**. It makes the videos. The first time it gets what it needs, which takes several minutes: Python packages (into `.venv` in this folder) and the voices, 350 MB. If you have no Python from 3.11 to 3.13, it offers to install 3.13. The pages go on by themselves when it is ready.
+
+Close a window to stop that part. You can close the dashboard while a video is being made. If you close the video service, a video goes on where it stopped at the next start. Windows may warn about a program it does not know, because the package is not signed.
+
+From the source instead, build the engine as the [README](../README.md) says and install the .NET 10 SDK. The same file then builds and starts the dashboard.
+
+## Make a video
+
+1. **New video**: type what it should explain. Paste facts under **Notes** if it should use yours. Everything else is optional. Choose vertical for Shorts, Reels and TikTok.
+2. Its page shows each step as it happens. Where you asked for it, it stops and asks you. With "No", say what should be different.
+3. When it is finished, press play. **Publish** takes it to the Publish page.
+
+Below the player is the script. The ▶ button at a part jumps there, and "Make a new picture" draws only that part anew. To compare two versions, choose the second one beside "next to". "Do again" at a step repeats it and what depends on it.
+
+**Delete** removes a video and all its files from this computer, after asking. A video that is being made has to be cancelled first. What was published stays online.
+
+A failed video says why. "Try again" goes on from there; finished steps are kept. What the steps do is in [the pipeline guide](pipeline.md).
+
+## Assets
+
+Add PNG pictures and WAV or OGG sounds, or have an image model draw a picture if you set one up in Settings. Each file is checked and then waits until you approve it. A new file under an existing name becomes its next version; older videos keep theirs.
+
+## Settings
+
+The top shows what is ready and what is missing. Below are the language model, where facts come from, who draws, and where new videos stop for you. They are saved in `config.json`.
+
+## Characters
+
+- Balthazar has a hat, something on his face, a shirt, trousers and an extra. Each has six choices, or none.
+- Octavius has a hat, something on his face and something at his neck. Each of his eight arms holds one thing, or nothing.
+- The picture is drawn by the engine, so it is exactly what a video shows. Poses and moods are only for looking; they are not saved.
+- The play buttons speak the same sentence in each voice. They are Kokoro's stock voices, nobody's clone.
+
+**Save** writes `settings/cast.json`. New videos start with these looks and voices. Videos you already have keep theirs; to change one, edit `look` in its `project.json`.
+
+## When you update
+
+Unpack the new version, then copy these from the old one into it: the folders `settings`, `jobs`, `database` and `notes`, and the file `config.json`. To save the download, also copy `tools\kokoro`. Assets that you added are in `assets`; add them again.
+
+## If something is wrong
+
+- *The address is already in use*: another program has port 8791. Copy `config.example.json` to `config.json` and change `dashboard.port`.
+- *The video service is not running*: press "Start it" and look at its window. It says what is missing.
+- *The engine is missing*: `engine\bin\animator.exe` is not there. Use the package, or build the engine.
+
+Only this computer can open the pages, and web pages from elsewhere cannot send them commands.

@@ -54,9 +54,10 @@ Camera CameraPlan::at(Ticks time, const Stage& stage) const {
         if (time < shake.start || time >= shake.end) continue;
         const double done = static_cast<double>(time - shake.start) / static_cast<double>(shake.end - shake.start);
         const double steps = static_cast<double>(time - shake.start) / static_cast<double>(kTicksPerSecond) * shake.frequency * 2.0;
-        const double strength = shake.amplitude * (1.0 - done) * (1.0 - done) * std::min(1.0, steps) / out.zoom;
+        const double strength = shake.amplitude * (shake.lasting ? 1.0 : (1.0 - done) * (1.0 - done) * std::min(1.0, steps)) / out.zoom;
         out.center.x += strength * wander(seed, shake.id, "x", steps);
         out.center.y += strength * wander(seed, shake.id, "y", steps);
+        if (shake.tilt > 0.0) out.rotation += shake.tilt * wander(seed, shake.id, "tilt", steps);
     }
     return out;
 }
@@ -129,6 +130,8 @@ CameraPlan plan_camera(const Camera& base, const CameraScene& scene, const Valid
             out.center.push_back(std::move(follow));
         } else if (clip.action == "shake") {
             out.shakes.push_back({start, end, clip.id, clip.params["amplitude"].get<double>(), clip.params["frequency"].get<double>()});
+        } else if (clip.action == "wobble") {
+            out.shakes.push_back({start, end, clip.id, clip.params["amplitude"].get<double>(), clip.params["frequency"].get<double>(), true, clip.params["tilt"].get<double>()});
         } else if (clip.action == "dramatic_zoom") {
             // Relative to the zoom at its start, which earlier moves decide. Those are sorted first.
             CameraMove zoom = move(Value(clip.params["zoom"].get<double>()), {Easing::Kind::cubic_bezier, 0.7, 0.0, 0.15, 1.0});
