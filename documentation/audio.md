@@ -8,6 +8,8 @@ The timeline's `audio` has three lists: `dialogue`, `music` and `sfx`. The engin
 
 **Voices.** A line has a WAV or OGG file and an alignment, which gives the time of every word. `tools/make_voices.py` makes both from the text with Kokoro's stock voices (`tools/get_kokoro.py` fetches them), and writes the length of each line into the timeline. Voices of real people are not cloned. The alignment also makes the subtitles and lets clips start on a word.
 
+The videos that the pipeline makes choose their effects in `orchestrator/pipeline/sound.py`. `tools/make_bop_audio.py` makes the music and effects that they use.
+
 The [library](reference/assets.md) has music and effects that were computed for this project, so nobody else has rights to them.
 
 Recipe: [a complete video](cookbook/complete_video.md).

@@ -9,6 +9,7 @@ from . import places
 from .moves import FADE, MOVES
 from .pace import GRID, LONGEST, SHORTEST, plan
 from .scenery import Scenery, gauges
+from .sound import SoundDesign, of_chart, of_move, of_part, of_words
 
 HOLDING = {"highlight", "highlight_cell", "highlight_range", "highlight_point", "highlight_term", "compare", "dereference", "pulse"}  # They last as long as their clip.
 TAKES = {"type_lines": 1200, "reveal_lines": 700, "replace_lines": 700, "draw": 1300, "walk_path": 1800, "highlight_path": 1600, "reveal_all": 1200, "reveal": 900, "type_command": 700, "print_output": 400, "pop": 220, "highlight_lines": 300, "set_value": 450}
@@ -25,7 +26,6 @@ PUNCH = 1.25  # How much closer the camera jumps on a strong word.
 SWAY = {"studio_wide": 40, "studio_medium": 55, "character_closeup": 34, "monitor_closeup": 20}  # How far the camera goes to either side during a shot, which is what shows the depth.
 CAPTION = 84  # The size of the captions.
 SPECIAL = {"spotlight": ("rays", 1), "shock": ("lines", 3)}  # Stages for one character: what moves behind, and how fast.
-GAINS = {"sfx.whoosh": -5, "sfx.click": -6, "sfx.pop": -3, "sfx.buzz": -4, "sfx.thud": -3, "sfx.ding": -3, "sfx.ticks": -5, "sfx.hit": -4, **{f"sfx.note_{step}": -4 for step in range(1, 9)}}
 
 
 def winner(props):
@@ -170,7 +170,8 @@ class Compiler:
         self.surface = STAGES[storyboard.get("format", "wide")]
         self.look = storyboard.get("look", {}).get("colors", {})
         self.draws = []  # Charts: when, how long, and their props.
-        self.clips, self.objects, self.sfx, self.stages, self.origin = [], [], [], [], {}
+        self.clips, self.objects, self.stages, self.origin = [], [], [], {}
+        self.happened, self.acted, self.punches, self.counted = [], [], [], []  # For the sounds: (stage, cue), (character, cue), when the camera jumps closer, and (ms, level) of the counter.
         self.tall = storyboard.get("format") == "vertical"
         self.rooms = {}  # The stage of each place.
         for chunk in storyboard["chunks"]:
@@ -207,7 +208,8 @@ class Compiler:
         self.visuals()
         gauges(self)
         self.captions()
-        self.sounds()
+        self.effects()
+        self.sfx, self.music = SoundDesign(self).design()
         return self.project(), self.timeline()
 
     def board_spans(self):
@@ -321,6 +323,7 @@ class Compiler:
             views = [(ms, middle, zoom * 0.8, 0), (min(ms + 380, stop - 50), middle, zoom * 1.03, 0), (stop, middle, zoom * 1.08, 0)]
         elif punch and ms + 350 <= punch <= stop - 350:
             face, near = self.view(shot, punch, PUNCH)
+            self.punches.append(punch)
             views += [(punch, middle, zoom * push, 0), (punch + 140, face, near, 0), (stop, face, near * 1.05, sway / 2)]
         else:
             views.append((stop, middle, zoom * push, sway))
@@ -397,6 +400,7 @@ class Compiler:
         length = min(length, self.end - begin - 50)
         if length >= 300 and self.free(who, action, begin, begin + length + 200):
             self.clip(f"{id}_{action}", type="action", target=who, action=action, **self.when(beat["at"]), duration_ms=length, **({"params": params} if params else {}))
+            self.acted.append((who, of_move(begin, action)))
             if action == "walk_to":  # He turned the way he went.
                 self.clip(f"{id}_turn", type="set", target=who, property="facing", start_ms=begin + length + 20, value="right" if who == "balthazar" else "left")
 
@@ -409,6 +413,7 @@ class Compiler:
         if not all([self.free(who, action, begin, begin + length, [params["tentacle"] for _, params in move["with"] if "tentacle" in params]) for action, _ in move["with"][:1]] + [self.vacant(who, part, begin, begin + length + 160) for part in move["clips"]]):
             self.busy[who] = busy
             return
+        self.acted.append((who, of_move(begin, name)))
         for i, (action, params) in enumerate(move["with"], 1):
             self.clip(f"{id}_{name}_with_{i}", type="action", target=who, action=action, **self.when(at), duration_ms=length - FADE, params=params)
         for part, keys in move["clips"].items():
@@ -502,6 +507,8 @@ class Compiler:
             length = min(length, self.end - begin)
             if chart and beat["action"] == "draw" and not name.endswith("_tv"):
                 self.draws.append((begin, length, chart, "s_" + name))
+            elif not name.endswith("_tv"):
+                self.happened.append(("s_" + name, of_part(begin, beat["action"])))
             clip = f"{name}_{chunk.removeprefix('chunk_')}_{number + 1}"
             self.origin[clip] = (chunk, number)
             self.clip(clip, type="action", target=name, action=beat["action"], **self.when(beat["at"], begin - self.time(beat["at"])), duration_ms=length, **({"params": beat["params"]} if beat.get("params") else {}))
@@ -525,6 +532,7 @@ class Compiler:
             begin = min(max(0, self.time(at)), self.end - 400)
             self.clip(f"{name}_hide", type="set", target=name, property="opacity", start_ms=0, value=0)
             self.clip(f"{name}_show", type="set", target=name, property="opacity", **self.when(at, begin - self.time(at)), value=1)
+            self.happened.append((stage, of_words(begin, i > 1 or len(lines) == 1)))
             if i > 1 or len(lines) == 1:  # The punch line shakes the picture and draws the eye.
                 self.clip(f"{name}_shake", type="action", target="camera", action="shake", **self.when(at, begin - self.time(at)), duration_ms=350, params={"amplitude": 14})
                 self.burst(f"{name}_lines", stage, begin)
@@ -599,32 +607,23 @@ class Compiler:
                 self.clip(f"caption_{count:03}_end", type="set", target="caption", property="text", start_ref={"ref": line["id"], "edge": "end"}, value=" ")
         self.objects.append({"id": "caption", "type": "text", "text": " ", "style": "title", "size": CAPTION, "stages": [s["id"] for s in self.stages], "layer": "overlay", "transform": {"position": self.surface.captions}, "color": "#FFFFFF", "stroke": "#0A0D12", "stroke_width": 20})
 
-    def sounds(self):
+    def effects(self):
         for chunk in self.board["chunks"]:
             for i, effect in enumerate(chunk.get("effects", []), 1):
                 begin = max(0, self.time(effect["at"]))
                 self.clip(f"{chunk['id']}_effect_{i}", type="effect", effect=effect["effect"], **self.when(effect["at"]), duration_ms=min(effect["duration_ms"], self.end - begin), **{k: effect[k] for k in ("target", "params") if k in effect})
-            for i, sound in enumerate(chunk["sfx"], 1):
-                if self.time(sound["at"]) < self.end - 300:
-                    self.sfx.append({"id": f"{chunk['id']}_sound_{i}", "asset": sound["asset"], **self.when(sound["at"]), "gain_db": GAINS.get(sound["asset"], -3)})
         for number, (begin, length, props, stage) in enumerate(self.draws, 1):
-            def play(name, asset, share):
-                self.sfx.append({"id": f"chart_{number}_{name}", "asset": asset, "start_ms": round(begin + share * length), "gain_db": GAINS[asset]})
             steps, best = chart_moments(props)
-            shown = steps[::max(1, -(-len(steps) // 8))]  # At most eight tones, spread over the scale.
             if length < 600 or begin + length > self.end - 300:
                 continue
-            play("ticks", "sfx.ticks", CHART["first"])
-            for i, (share, _) in enumerate(shown, 1):
-                play(f"note_{i}", f"sfx.note_{i}", share)
+            self.happened.append((stage, of_chart(begin, length, CHART["first"], [share for share, _ in steps], best)))
             if best is not None:
-                play("hit", "sfx.hit", best)
                 self.burst(f"chart_{number}_lines", stage, round(begin + best * length))
 
     # ---- Files ----
 
     def project(self):
-        used = sorted({"music.groove_120", "sfx.footstep_soft"} | {s["asset"] for s in self.sfx})
+        used = sorted({"sfx.footstep_soft"} | {s["asset"] for s in [*self.sfx, *self.music]})
         wide = self.board.get("format", "wide") == "wide"
         return {"schema_version": "1.0", "kind": "project", "id": self.id, "title": self.script["title"], "description": self.script["central_idea"], "seed": 120,
                 "canvas": {"width": 1920 if wide else 1080, "height": 1080 if wide else 1920, "fps": {"num": 30, "den": 1}, "background": self.look.get("background", "#10151C")}, **({"colors": self.look} if self.look else {}),
@@ -637,4 +636,4 @@ class Compiler:
                 "chunks": [{"id": chunk["id"], "start_ms": begin, "end_ms": end} for chunk, (begin, end) in zip(self.board["chunks"], self.spans)],
                 "shots": self.cuts, "clips": self.clips,
                 "audio": {"dialogue": [{"id": line["id"], "speaker": line["speaker"], "text": line["text"], "audio": f"audio/{line['id']}.wav", "alignment": f"audio/{line['id']}.alignment.json", "start_ms": self.starts[line["id"]], "duration_ms": self.lengths[line["id"]]} for line in self.lines],
-                          "sfx": self.sfx, "music": [{"id": "groove", "asset": "music.groove_120", "start_ms": 0, "duration_ms": self.end, "loop": True, "gain_db": -2, "fade_out_ms": 1500}]}}
+                          "sfx": self.sfx, "music": self.music}}

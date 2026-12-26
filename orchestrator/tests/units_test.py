@@ -21,7 +21,7 @@ from orchestrator.api import server, studio
 from orchestrator.assets import Library
 from orchestrator.documents import digest, file_digest, problems, read_json, slug, write_json
 from orchestrator.pictures import places, props, shapes
-from orchestrator.pipeline import build, pace, runner, scene_planning, stages
+from orchestrator.pipeline import build, pace, runner, scene_planning, sound, stages
 from orchestrator.pipeline.runner import Record
 from orchestrator.providers import ProviderError, Unavailable, WrongAnswer, images, llm, local_model, research, tts
 
@@ -517,6 +517,34 @@ def test_picture_plan(folder):
     assert [each["kind"] for each in out] == ["text", "scene", "code.window", "code.window", "diagram.steps", "scene", "scene"], out
     steps = [{"id": f"line_{i:02}", "speaker": "balthazar" if i % 3 == 0 else "octopus", "part": "step", "text": "one two three four five six", **({"gauge": {}} if i % 3 == 1 else {})} for i in range(1, 19)]
     assert [part[0]["id"] for part in illustrator.split(steps)] == ["line_01", "line_04", "line_07", "line_10", "line_13", "line_16"], "a new moment is a new picture"
+
+
+def test_sound(folder):
+    """Effects belong to what is seen, land with it, and leave room around the strong ones."""
+    lines = [{"id": f"line_{i}", "part": part} for i, part in enumerate(("statement", "consequence", "step", "fix"), 1)]
+    starts = {"line_1": 240, "line_2": 3600, "line_3": 7200, "line_4": 12000}
+    cue = sound.of_scene
+    scene = [cue(1000, "fall_in", "server", True, [1420]), cue(8500, "fall_in", "rock", True, [8920]), cue(8800, "appear", "star", False, None), cue(10000, "pile_up", "coin", False, [10390 + 110 * i for i in range(12)])]
+    made = SimpleNamespace(lines=lines, starts=starts, lengths=dict.fromkeys(starts, 2800), end=16800, counted=[(7262, 1)], punches=[], acted=[("octopus", sound.of_move(600, "jump")), ("balthazar", sound.of_move(600, "jump"))], rooms={"plain": "studio"},
+                           words={line: [{"start_ms": 400 * i} for i in range(7)] for line in starts}, happened=[("s_one", each) for each in scene], board={"chunks": [{"sfx": []}]}, time=lambda ref: starts[ref["ref"]],
+                           cuts=[{"start_ms": 0, "stage": "studio", "subject": "balthazar"}, {"start_ms": 7200, "stage": "shock", "subject": "balthazar"}, {"start_ms": 8160, "stage": "s_one"}])
+    made.seen = lambda stage, ms: next(cut["stage"] for cut in reversed(made.cuts) if cut["start_ms"] <= ms) == stage
+    effects, music = sound.SoundDesign(made).design()
+    heard = [(each["asset"].removeprefix("sfx."), each["start_ms"]) for each in effects]
+    names = [name for name, _ in heard]
+    assert "clang" not in names, "nobody sees the server fall"
+    assert ("slam", 8920) in heard and "pop_1" in names and heard.count(("boom", 7200)) == 1 and ("sting", 14880) in heard, heard
+    assert ("cash", 11600) in heard and not any(ms == 8800 for _, ms in heard), "the coins ring at the end, and the star does not crowd the rock"
+    assert names.count("boing") == 1, "only the one who is seen"
+    assert [(each["start_ms"], each["start_ms"] + each["duration_ms"]) for each in music][1:] == [(7200, 11520), (12000, 14880)] and 5700 <= music[0]["duration_ms"] <= 6700, music
+    lines[2]["part"] = "consequence"
+    assert [each["start_ms"] for each in sound.SoundDesign(made).design()[1]] == [0, 7200, 12000], "the shock comes before the answer to the consequence"
+    made.board["chunks"][0]["sfx"] = [{"asset": "sfx.ding", "at": {"ref": "line_4"}}]
+    assert ("sfx.ding", 12000) in [(each["asset"], each["start_ms"]) for each in sound.SoundDesign(made).design()[0]], "what a person adds always plays"
+    known = {each["id"] for each in read_json(ROOT / "assets/manifest.json")["assets"]}
+    plain = {*sound.KINDS, *sound.ACTIONS.values(), *(name for name, _ in sound.ACTING.values()), "slam", "bonk", "plop", "bam", "blast", "poof", "rattle", "inflate", "deflate", "wrong", "right", "scratch", "boom", "riser", "sting", "powerdown", "swish_2"} - {"pop"}
+    assert {f"sfx.{name}" for name in plain} | set(sound.MUSIC_DB) <= known, "every sound is in the library"
+    assert all(name in props.PROPS for names in sound.KINDS.values() for name in names)
 
 
 def test_pace(folder):

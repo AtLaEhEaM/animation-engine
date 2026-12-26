@@ -1,7 +1,8 @@
 """When everything is said. The recordings decide; cuts then follow the beat of the music."""
-BEAT = 500  # The music has 120 beats a minute.
+MUSIC = "music.bop_125"
+BEAT = {"music.groove_120": 500, "music.bop_125": 480, "music.club_150": 400}[MUSIC]  # In ms.
 GRID = BEAT // 2
-LEAD_IN, TAIL = 250, 1000
+LEAD_IN, TAIL = GRID, 1000
 SHORTEST, LONGEST = 40000, 75000  # A script of 160 words takes about 70 seconds.
 
 

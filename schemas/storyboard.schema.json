@@ -217,6 +217,7 @@
           },
           "sfx": {
             "type": "array",
+            "description": "Effects that a person adds. They always play. The others are chosen when the timeline is made, by what is seen.",
             "items": {
               "type": "object",
               "additionalProperties": false,
