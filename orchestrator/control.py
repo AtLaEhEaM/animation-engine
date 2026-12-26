@@ -1,6 +1,6 @@
 """What people and agents can do with jobs, and the worker that does the jobs. The web interface, the command line and
 the MCP tools all use this, so an action means the same everywhere."""
-import os, re, secrets, shutil, threading, time
+import os, re, secrets, shutil, threading, time, traceback
 
 from . import providers
 from .documents import problems, replace, schema
@@ -252,7 +252,7 @@ class Worker:
         self.engine = engine or Engine(config.engine, config.jobs, config["render"].get("renderer", "auto"), config.tool("ffmpeg"), config.home)
         made = providers.make(config)
         self.runner = Runner(store, config, self.engine, llm or made["llm"], tts or made["tts"], research or made["research"])
-        self.thread, self.now, self.settings = None, None, None
+        self.thread, self.now, self.settings, self.lost = None, None, None, False
 
     def start(self):
         """False if another process works on the jobs already."""
@@ -269,17 +269,34 @@ class Worker:
         self.settings = config
 
     def _loop(self):
+        trouble = 0
         while not self.runner.stopping.is_set():
-            if self.settings:
-                self.config, self.settings = self.settings, None
-                self.runner.config = self.config
-                self.runner.llm, self.runner.tts, self.runner.research = providers.make(self.config).values()
-            self.now = self.store.next_job()
-            if self.now:
-                self.runner.run(self.now)
-                self.now = None
-            else:
-                self.runner.stopping.wait(0.5)
+            try:
+                self._turn()
+                trouble = 0
+            except Exception as error:  # For example a full disk or a locked database. The worker must outlive it.
+                trouble += 1
+                try:
+                    self.store.event(f"The orchestrator could not go on: {error}. It tries again.", self.now, severity="error", data={"trace": traceback.format_exc()})
+                except Exception:
+                    pass
+                self.runner.stopping.wait(min(60, 2 ** trouble))
+                self.lost = True
+
+    def _turn(self):
+        if self.lost:
+            self.store.recover()
+            self.lost = False
+        if self.settings:
+            self.config, self.settings = self.settings, None
+            self.runner.config = self.config
+            self.runner.llm, self.runner.tts, self.runner.research = providers.make(self.config).values()
+        self.now = self.store.next_job()
+        if self.now:
+            self.runner.run(self.now)
+            self.now = None
+        else:
+            self.runner.stopping.wait(0.5)
 
     def stop(self):
         self.runner.stopping.set()

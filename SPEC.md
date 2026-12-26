@@ -611,12 +611,12 @@ Python package `orchestrator`, FastAPI on `127.0.0.1:8090`. One process owns the
 | `preview_qa` | `reports/preview_qa.json` | Checks pass; a failure names its chunk |
 | `final_render` | `final/video.mp4` | Verified file |
 | `final_qa` | `reports/final_qa.json` | Checks pass |
-| `packaging` | `reports/production_report.json`, `final/thumbnail.png` | All files present with hashes |
+| `packaging` | `reports/production_report.json`, `final/thumbnail.png` | All files present with hashes. The report names the exact engine, model, voices, prompts and assets |
 
 - A stage reads files and writes files. It writes to a folder of its own. When it is done, its files move into the job, and last of all a record with the hashes of its inputs and outputs is written to `state/stages/`. A crash in between only repeats the stage.
 - `input_hash` covers all inputs, the settings the stage depends on, what it was told to do better, and, where they matter, the prompt version, the model's name and the engine program. If it is unchanged, the stage is skipped on resume. If it changed, the stage runs again.
 - A file changed by hand counts as an input like any other. So a person can edit `storyboard/storyboard.json` or `project.json`, and what comes after is made again.
-- Attempts default to 3. The errors from a failed attempt go into the next prompt. Script and review loop at most 3 times. After the third time, a script that is wrong, incomplete or of the wrong length fails the job with the reasons; weaker jokes or repetitions become warnings.
+- Attempts default to 3. The errors from a failed attempt go into the next prompt, as described below. Script and review loop at most 3 times. After the third time, a script that is wrong, incomplete or of the wrong length fails the job with the reasons; weaker jokes or repetitions become warnings.
 - **The model writes only content**: the facts, the script, the review, which kind of picture each chunk gets, and the data in it with the words at which it changes. **Ordinary code does the rest**: it groups lines into chunks, plans shots, acting, reactions, sounds and effects by fixed rules (`agents/director.py`), and turns the storyboard into the timeline. Small local models are good at the first and bad at the second.
 - **Pace**: the music has 120 beats a minute. Lines start on half beats and cuts sit on them; a shot lasts 0.75 to 2.5 s. The rules follow the reference video.
 - **Look**: at the start of `visual_planning` the model picks one of six colour schemes on offer and what moves behind each picture (`agents/stylist.py`). The six come from sixteen, without those of the last videos, because small models write the same colours for every topic. Code makes all theme colours from a scheme's four and changes their brightness until every text can be read on every background. Every second picture has a neighbouring background colour. The storyboard keeps the result in `look`.
@@ -624,6 +624,21 @@ Python package `orchestrator`, FastAPI on `127.0.0.1:8090`. One process owns the
 - `visual_planning` lets the engine check every picture at once, in a scratch folder. The model gets the engine's messages and mends its picture. After the last attempt the beats that are wrong are left out, and if nothing useful is left, the chunk shows its most important words instead, with a warning. Decoration that the engine rejects is left out by code, and pictures that do not fit are made smaller.
 - Pausing takes effect between stages, or between frames of a render, whose finished chunks are kept. Cancelling takes effect at once.
 - Only one process works on the queue (`worker.lock` beside the database). Commands and agents may open the database at the same time.
+
+**When something goes wrong.** A job must get over what does not need a person:
+
+| What happens | What the orchestrator does |
+|---|---|
+| The model or voice server does not answer, there is no memory for the model, or less than 1 GB of disk is free | It waits, asks again after 2 to 60 s, and says so in the log. That uses up no attempt. After `limits.wait_for_services_s` (30 minutes) the job fails. Pausing and cancelling work meanwhile. |
+| The model says nothing at all for `llm.timeout_s` | The question fails, a server of our own is restarted, and the stage tries again. Thoughts count as a sign of life, so a model may think for as long as it likes. |
+| The engine says nothing for 10 minutes | It is ended and started again. Every picture is a sign of life, so a slow render goes on. |
+| An unexpected error | The stage tries again, up to its attempts, after 2 and then 10 s. |
+| The orchestrator or the computer stops | At the next start the job goes on from the last finished stage. A pause or cancel that was asked for just before still counts. |
+| A power cut leaves empty or zeroed files | Files are written through to the disk before their record. A finished stage whose record or files are damaged is done again. A change by hand is not damage. |
+| The same stage ends the orchestrator 5 times in a row | The job fails with that reason, and the next one gets its turn. |
+| The database cannot be used for a moment | The worker waits up to a minute at a time and goes on. |
+
+**What the model is told.** Every retry says exactly what failed and where, in one form (`orchestrator/feedback.py`): the chunk, shot, line with its text, beat and action, field, and time in the video; what the model wrote there; what was measured; what is allowed; and what to do. The last answer is quoted if it is short enough. An answer in the wrong form, or one that was cut off, is asked for again at once, before the stage counts an attempt. A model that used up its room by thinking answers directly the second time. Mistakes that show only later, in the layout or the preview, go back in the same form to the stage that made them.
 
 ### 13.2 Quality checks
 
@@ -746,7 +761,7 @@ Module rule: `core` depends on nothing, `compile` and `rig` on `core` and each o
 - **Export**: whole videos through FFmpeg, compared picture by picture. CI has no hardware encoder, so only `libx264` is tested there.
 - **Agent interface**: every example in the manifest runs, every answer matches the operation's result schema, and `serve` and the MCP server make a project and a video. A new operation, action, effect or property without a description fails.
 - **Pipeline**: whole jobs with a canned model and a humming voice: mistakes in the script, in pictures and in answers are mended where they were made, limits end a job, approvals wait. The web interface refuses other hosts, web pages and wrong tokens.
-- **Recovery**: kill a render and a job at each stage, restart, and compare with an uninterrupted run.
+- **Recovery**: kill a render and a job at each stage, restart, and compare with an uninterrupted run (`orchestrator/tests/soak_test.py`, run by hand because it takes long). Outages, a full disk, a silent engine and model, damaged files and crash loops are unit tests.
 
 ## 17. Phases and exit checks
 

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import httpx
 
-from . import ProviderError
+from . import NoAnswer, ProviderError, Unavailable
 from .llm import THINKING, LocalLlm
 
 PART = re.compile(r"-(\d{5})-of-(\d{5})\.gguf$", re.I)
@@ -138,10 +138,16 @@ class Server:
                     pass
             return "ready" if self.healthy else "starting"
 
+    def said(self):
+        return self.log.read_text("utf-8", errors="replace") if self.log and self.log.exists() else ""
+
+    def lacks_memory(self):
+        low = self.said().lower()
+        return any(sign in low for sign in ("out of memory", "failed to allocate", "unable to allocate", "outofdevicememory", "bad_alloc"))
+
     def why(self):
         """Why the server ended, in words that help."""
-        code = self.process.returncode if self.process else None
-        text = self.log.read_text("utf-8", errors="replace") if self.log and self.log.exists() else ""
+        code, text = self.process.returncode if self.process else None, self.said()
         low = text.lower()
         if code in (0xC0000135, -1073741515):
             return "A Windows component is missing. Install the \"Microsoft Visual C++ Redistributable\" (x64) from Microsoft and try again."
@@ -149,7 +155,7 @@ class Server:
             return "This version of llama.cpp does not know this kind of model. Put a newer one on this computer and name its llama-server under paths.llama_server in config.json."
         if "not within the file bounds" in low:
             return "The model file is not complete. Download it again."
-        if any(sign in low for sign in ("out of memory", "failed to allocate", "unable to allocate", "outofdevicememory", "bad_alloc")):
+        if self.lacks_memory():
             return "There is not enough free memory for the model. Close other programs and try again."
         lines = [re.sub(r"^[\d.]+ [A-Z] ", "", line).strip() for line in text.splitlines() if line.strip()]
         said = [line for line in lines if "error" in line.lower() or "failed" in line.lower()] or lines[-1:]
@@ -244,7 +250,8 @@ class GgufLlm(LocalLlm):
         while (state := self.server.state(plan)) != "ready":
             check()
             if state == "failed":
-                raise ProviderError(f"The model {self.name} could not be started. {self.server.why()}")
+                # Memory comes back when another program ends, so that is worth waiting for.
+                raise (Unavailable if self.server.lacks_memory() else ProviderError)(f"The model {self.name} could not be started. {self.server.why()}")
             if state == "stopped":
                 raise ProviderError("The model was stopped while it was loading.")
             if time.monotonic() - begun > LOADING_S:
@@ -254,10 +261,21 @@ class GgufLlm(LocalLlm):
         self.endpoint = self.server.address + "/v1"
         self.http.headers["Authorization"] = f"Bearer {self.server.key}"
 
-    def generate_json(self, role, prompt, schema, system="", check=lambda: None, attempt=0, think=False):
+    def generate_json(self, role, prompt, schema, system="", check=lambda: None, attempt=0, think=False, waiting=lambda: None):
         self.spent = None
-        self._load(check)
-        return super().generate_json(role, prompt, schema, system, check, attempt, think)
+        self._load(waiting)
+        try:
+            return super().generate_json(role, prompt, schema, system, check, attempt, think, waiting)
+        except NoAnswer:
+            self.server.stop()  # It is stuck. The next question starts it anew.
+            raise
+
+    def build(self):
+        """The size of the files. Reading tens of gigabytes for a hash would take minutes."""
+        try:
+            return {"version": f"{self.model().bytes} bytes"}
+        except ProviderError:
+            return {}
 
     def _count(self, text):
         try:

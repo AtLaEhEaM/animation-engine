@@ -26,7 +26,7 @@
     "timeout_s": 600,
     "max_attempts": 3,
     "context_tokens": 16384,
-    "reasoning_effort": "none"
+    "reasoning_effort": "high"
   },
   "tts": {
     "provider": "kokoro_onnx",
@@ -61,7 +61,8 @@
   },
   "limits": {
     "max_duration_ms": 75000,
-    "max_concurrent_jobs": 1
+    "max_concurrent_jobs": 1,
+    "wait_for_services_s": 1800
   },
   "approvals": []
 }

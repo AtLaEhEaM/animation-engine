@@ -35,66 +35,91 @@
  ],
  "scriptwriter": [
   {
-   "title": "Stop checking everything",
-   "exchanges": [
+   "title": "Death by phone book",
+   "statement": {
+    "annotation": "dry, like a doctor",
+    "expression": "annoyed",
+    "mood": "red",
+    "actions": [
+     "point"
+    ],
+    "text": "You just read a million names, one by one."
+   },
+   "consequence": {
+    "annotation": "red, certain",
+    "expression": "annoyed",
+    "mood": "red",
+    "actions": [],
+    "text": "You will die of old age in that damn phone book."
+   },
+   "reaction": {
+    "annotation": "shouting, hands up",
+    "expression": "panicked",
+    "actions": [
+     "gesture"
+    ],
+    "text": "What? I only wanted to call my dentist!"
+   },
+   "steps": [
     {
-     "balthazar": {
-      "annotation": "exhausted, rushing in",
-      "expression": "exhausted",
-      "actions": [
-       "check_watch"
-      ],
-      "text": "I have checked nine hundred names. By hand."
-     },
      "octopus": [
       {
-       "annotation": "purple, smug",
+       "annotation": "purple, counting",
+       "expression": "focused",
+       "mood": "purple",
+       "actions": [
+        "explain"
+       ],
+       "text": "Minute one. Sixty names, one every second."
+      },
+      {
+       "annotation": "smug, floating closer",
        "expression": "smug",
        "mood": "purple",
        "actions": [],
-       "text": "One by one? How very human of you."
+       "text": "Your list is sorted, and you ignore it."
       }
-     ]
+     ],
+     "balthazar": {
+      "annotation": "proud",
+      "expression": "smug",
+      "actions": [
+       "shrug"
+      ],
+      "text": "Sixty is great! I am a damn machine."
+     }
     },
     {
-     "balthazar": {
-      "annotation": "annoyed",
-      "expression": "angry",
-      "actions": [
-       "gesture"
-      ],
-      "text": "How else would I find thirty-one?"
-     },
      "octopus": [
       {
-       "annotation": "yellow, excited",
+       "annotation": "yellow, louder",
        "expression": "excited",
        "mood": "yellow",
        "actions": [
-        "point"
+        "react"
        ],
-       "text": "Your list is sorted. So look in the middle first."
+       "text": "Hour one. Three thousand six hundred names."
       },
       {
        "annotation": "purple, explaining",
        "expression": "focused",
        "mood": "purple",
        "actions": [
-        "explain"
+        "point"
        ],
-       "text": "The middle is nineteen. That is too small."
+       "text": "Every look removes one single name."
       }
-     ]
+     ],
+     "balthazar": {
+      "annotation": "whispering, leaning in",
+      "expression": "exhausted",
+      "actions": [
+       "check_watch"
+      ],
+      "text": "My coffee is cold and I need to pee."
+     }
     },
     {
-     "balthazar": {
-      "annotation": "smug",
-      "expression": "smug",
-      "actions": [
-       "shrug"
-      ],
-      "text": "Great. One down, nine hundred to go."
-     },
      "octopus": [
       {
        "annotation": "red, shocked",
@@ -103,100 +128,69 @@
        "actions": [
         "react"
        ],
-       "text": "No! Everything before nineteen is smaller too."
+       "text": "Day twelve. One million names, and you found him last."
       },
       {
-       "annotation": "purple, explaining",
-       "expression": "focused",
+       "annotation": "dry",
+       "expression": "smug",
        "mood": "purple",
-       "actions": [
-        "explain"
-       ],
-       "text": "So throw away the whole left half at once."
+       "actions": [],
+       "text": "Your dentist has retired by now."
       }
-     ]
-    },
-    {
+     ],
      "balthazar": {
-      "annotation": "surprised",
-      "expression": "surprised",
-      "actions": [
-       "react"
-      ],
-      "text": "Half of it? In one look?"
-     },
-     "octopus": [
-      {
-       "annotation": "yellow, happy",
-       "expression": "happy",
-       "mood": "yellow",
-       "actions": [
-        "point"
-       ],
-       "text": "Now look at the middle of the rest. Thirty-one. Found."
-      }
-     ]
-    },
-    {
-     "balthazar": {
-      "annotation": "confused",
+      "annotation": "touching his chin",
       "expression": "confused",
       "actions": [
        "think"
       ],
-      "text": "And with a million names?"
-     },
-     "octopus": [
-      {
-       "annotation": "purple, smug",
-       "expression": "smug",
-       "mood": "purple",
-       "actions": [
-        "explain"
-       ],
-       "text": "Twenty looks. Every look cuts the list in half."
-      }
-     ]
-    },
-    {
-     "balthazar": {
-      "annotation": "excited",
-      "expression": "excited",
-      "actions": [
-       "jump"
-      ],
-      "text": "Then I will use it on my messy desk!"
-     },
-     "octopus": [
-      {
-       "annotation": "red, annoyed",
-       "expression": "annoyed",
-       "mood": "red",
-       "actions": [],
-       "text": "Only if you sort it. No order, no halves."
-      }
-     ]
-    },
-    {
-     "balthazar": {
-      "annotation": "worried",
-      "expression": "worried",
-      "actions": [
-       "look_at"
-      ],
-      "text": "So I have to clean up first."
-     },
-     "octopus": [
-      {
-       "annotation": "green, satisfied",
-       "expression": "satisfied",
-       "mood": "green",
-       "actions": [],
-       "text": "Sort once, then halve your way to the answer."
-      }
-     ]
+      "text": "When did I get a beard?"
+     }
     }
-   ]
+   ],
+   "question": {
+    "annotation": "begging",
+    "expression": "worried",
+    "actions": [
+     "look_at"
+    ],
+    "text": "How do I find him before I die?"
+   },
+   "fix": [
+    {
+     "annotation": "yellow, excited",
+     "expression": "excited",
+     "mood": "yellow",
+     "actions": [
+      "explain"
+     ],
+     "text": "Open the book in the middle. He comes later, so throw away the first half."
+    },
+    {
+     "annotation": "green, calm",
+     "expression": "satisfied",
+     "mood": "green",
+     "actions": [
+      "point"
+     ],
+     "text": "Do it again. Twenty looks are enough for a million names."
+    }
+   ],
+   "joke": {
+    "annotation": "excited, jumping",
+    "expression": "excited",
+    "actions": [
+     "jump"
+    ],
+    "text": "Twenty? Then I can use the rest of the day to shave."
+   },
+   "lesson": {
+    "annotation": "green, satisfied",
+    "expression": "satisfied",
+    "mood": "green",
+    "actions": [],
+    "text": "Keep it sorted, and every look throws half of the shit away."
+   }
   }
  ],
  "script reviewer": [
@@ -417,6 +411,38 @@
     "rays",
     "dots"
    ]
+  }
+ ],
+ "story editor": [
+  {
+   "mistake": "He looks at every name of a sorted list, one after another.",
+   "truth": "The work grows with the length of the list, although the order would tell where to look.",
+   "statement": "You just read a million names, one by one.",
+   "consequence": "You will die of old age in that damn phone book.",
+   "counter": "names",
+   "growth": "He reads one name a second, so 60 a minute and 3600 an hour.",
+   "steps": [
+    {
+     "clock": "minute 1",
+     "count": 60,
+     "happens": "One name a second is sixty names a minute.",
+     "seen": "A small pile of pages."
+    },
+    {
+     "clock": "hour 1",
+     "count": 3600,
+     "happens": "The list does not get shorter in big pieces, only one name at a time.",
+     "seen": "A tower of pages."
+    },
+    {
+     "clock": "day 12",
+     "count": 1000000,
+     "happens": "The last name is found after a million looks.",
+     "seen": "Balthazar with a long white beard."
+    }
+   ],
+   "fix": "Look in the middle of the sorted list and throw away the half that cannot hold the name. Twenty looks are enough for a million names.",
+   "joke": "Balthazar has grown a beard."
   }
  ]
 }

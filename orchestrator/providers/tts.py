@@ -6,11 +6,12 @@ import base64, hashlib, io, json, math, os, queue, re, subprocess, tempfile, thr
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import ProviderError
+from . import ProviderError, Unavailable
 
 DURATIONS = "/encoder/Clip_output_0"  # Where Kokoro keeps the length of each sound, in steps of 25 ms.
 MARKS = "\u02c8\u02cc\u02d0"  # Stress and length: no sounds of their own.
 PUNCTUATION = ".,!?;:\"'()\u2014\u2026"
+PATIENCE = 900  # Seconds for one line, or for loading. Without a graphics card a long line takes minutes.
 LEVEL = 0.1  # Average level of the speech, so that all voices are equally loud. -20 dB.
 
 
@@ -30,6 +31,12 @@ class TtsProvider:
 
     def ready(self):
         """None, or what is missing."""
+
+    waiting = staticmethod(lambda: None)  # Called while a program works on a line. May raise to give up.
+
+    def build(self, voice):
+        """What tells this build of the voices from others, for the production report. May be empty."""
+        return {}
 
     def name_of(self, voice):
         """Who speaks with this voice."""
@@ -64,6 +71,10 @@ class KokoroOnnx(TtsProvider):
         except ImportError as error:
             return f"The Python package {error.name} is missing. Run: pip install -r orchestrator/requirements.txt"
         return None
+
+    def build(self, voice):
+        from ..documents import digest
+        return {"sha256": digest(self.model, self.voices)}
 
     def _load(self):
         if self.kokoro:
@@ -173,6 +184,8 @@ class KokoroServer(TtsProvider):
             answer.raise_for_status()
             body = answer.json()
             data = base64.b64decode(body["audio"])
+        except httpx.ConnectError:
+            raise Unavailable(f"No voice server answers at {self.endpoint}.") from None
         except (httpx.HTTPError, KeyError, ValueError) as error:
             raise ProviderError(f"The voice server failed: {error}") from None
         at = data.find(b"data", 12)
@@ -233,10 +246,14 @@ class QwenTts(TtsProvider):
         return self.guide.ready()
 
     def _answer(self, seconds):
-        try:
-            answer = self.answers.get(timeout=seconds)
-        except queue.Empty:
-            answer = None
+        answer, silent = None, 0
+        while silent < seconds:
+            try:
+                answer = self.answers.get(timeout=0.5)
+                break
+            except queue.Empty:
+                silent += 0.5  # Counted waits, not the clock: the computer may have slept.
+                self.waiting()
         if answer is None:
             self.release()
             raise ProviderError("The expressive voices stopped answering.")
@@ -264,7 +281,7 @@ class QwenTts(TtsProvider):
             answers.put(None)
         threading.Thread(target=listen, args=(self.process, self.answers), daemon=True).start()
         try:
-            self._answer(300)
+            self._answer(PATIENCE)
         except ProviderError:
             self.release()
             raise
@@ -288,7 +305,7 @@ class QwenTts(TtsProvider):
                 out = Path(folder) / f"{seed}.wav"
                 self.process.stdin.write(json.dumps({"text": text, "speaker": SPEAKERS[voice], "direction": direction or "Speak naturally.", "seed": seed, "out": str(out)}) + "\n")
                 self.process.stdin.flush()
-                self._answer(300)
+                self._answer(PATIENCE)
                 with wave.open(str(out)) as file:
                     rate, samples = file.getframerate(), np.frombuffer(file.readframes(file.getnframes()), "<i2") / 32768
                 samples = tightened(samples, rate)
@@ -322,6 +339,17 @@ class Voices(TtsProvider):
 
     def release(self):
         self.acting.release()
+
+    def build(self, voice):
+        return self.of(voice).build(voice)
+
+    @property
+    def waiting(self):
+        return self.acting.waiting
+
+    @waiting.setter
+    def waiting(self, value):
+        self.acting.waiting = value
 
     def synthesize(self, text, voice, speed=1.0, direction=""):
         return self.of(voice).synthesize(text, voice, speed, direction)

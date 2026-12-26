@@ -7,8 +7,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..agents import PROMPT_VERSION, director, illustrator, manner, researcher, reviewer, stylist, writer
-from ..documents import digest, file_digest, problems, read_json, require, write_json
+from ..documents import digest, file_digest, intact, problems, read_json, read_or_none, require, write_json
 from ..engine import EngineError
+from ..feedback import fault, of_engine
 from ..providers import ProviderError
 from ..providers.tts import save_line
 from . import pace, qa
@@ -103,9 +104,12 @@ def script(ctx):
     notes, last = ctx.notes("script"), ctx.job / "script/script.json"
     changes, previous = notes.get("changes", []), read_json(last) if notes.get("changes") and last.exists() else None
     revision = (previous or {"revision": 0})["revision"] + 1
+    planned = ctx.job / "script/plan.json"
+    idea = read_json(planned) if previous and planned.exists() else story_idea(ctx, brief, sheet)
+    write_json(ctx.out / "script/plan.json", idea)
     drafts = []
     for turn in range(ctx.attempts):
-        draft = writer.script(ctx.ask, brief, sheet, cast, revision, previous, changes)
+        draft = writer.script(ctx.ask, brief, sheet, cast, revision, idea, previous, changes)
         wrong = writer.faults(draft)
         if draft["lines"] and draft["lines"][-1]["speaker"] and not problems(draft, "script"):
             drafts.append((len(wrong), turn, draft))
@@ -122,6 +126,24 @@ def script(ctx):
     (ctx.out / "script/script.md").write_text(f"# {best['title']}\n\n" + "\n\n".join(f"**{line['speaker'].upper()}** ({line['annotation']}): \"{line['text']}\"" for line in best["lines"]) + "\n", encoding="utf-8")
 
 
+def story_idea(ctx, brief, sheet):
+    """The accusation, the consequence and the steps. The best of a few tries, kept for when the writer has to start again."""
+    kept = ctx.job / "state/ideas" / (digest(brief, sheet, ctx.llm.name, PROMPT_VERSION, ctx.notes("script").get("again", 0)) + ".json")
+    if kept.exists():
+        return read_json(kept)
+    ideas, wrong = [], []
+    for turn in range(ctx.attempts):
+        idea = writer.plan(ctx.ask, brief, sheet, ideas[-1][2] if ideas else None, wrong)
+        wrong = writer.flaws(idea)
+        ideas.append((len(wrong), turn, idea))
+        if not wrong:
+            break
+        ctx.log(f"Idea {turn + 1} is not good enough yet: {' '.join(wrong)}")
+    best = min(ideas, key=lambda each: each[:2])[2]
+    write_json(kept, best)
+    return best
+
+
 def script_review(ctx):
     sheet, said = read_json(ctx.job / "brief/fact_sheet.json"), read_json(ctx.job / "script/script.json")
     found = require(reviewer.review(ctx.ask, sheet, said), "script_review")
@@ -131,7 +153,7 @@ def script_review(ctx):
     rounds, serious = ctx.notes("script").get("round", 1), reviewer.serious(found)
     failed = ", ".join(check["id"] for check in found["checks"] if not check["passed"])
     if rounds < REVIEWS:
-        raise GoBack("script", [f"The reviewer is not satisfied with: {failed}."], {"round": rounds + 1, "changes": reviewer.wishes(found)})
+        raise GoBack("script", [f"The reviewer is not satisfied with: {failed}."], {"round": rounds + 1, "changes": reviewer.wishes(found, said)})
     if serious:
         raise StageError(f"After {REVIEWS} rounds the reviewer still finds mistakes: " + "; ".join(f"{c['id']}: {c['notes']}" for c in serious), permanent=True)
     ctx.warn(f"The reviewer would still improve: {failed}. Facts, completeness and length are fine, so the video is made.")
@@ -152,6 +174,7 @@ def voice(ctx):
     lengths = []
     if any(ctx.tts.acts(ctx.voice_of(who)[0]) for who in ("balthazar", "octopus")):
         ctx.llm.release()  # Both do not fit on the graphics card.
+    ctx.tts.waiting = ctx.check
     try:
         speak(ctx, said, lengths)
     finally:
@@ -173,8 +196,8 @@ def speak(ctx, said, lengths):
         direction = manner.direction(line) if ctx.tts.acts(name) else ""
         # Lines that were spoken before are kept, so a small change to the script costs one line.
         spoken = ctx.job / "state/voices" / digest(line["text"], name, speed, ctx.tts.name_of(name), loudness, direction)
-        if not (spoken / "voice.alignment.json").exists():
-            save_line(spoken, "voice", line["text"], ctx.tts.synthesize(line["text"], name, speed, direction), ctx.tts.name_of(name), name, speed, loudness)
+        if not (read_or_none(spoken / "voice.alignment.json") and intact(spoken / "voice.wav")):
+            save_line(spoken, "voice", line["text"], ctx.patiently(lambda: ctx.tts.synthesize(line["text"], name, speed, direction)), ctx.tts.name_of(name), name, speed, loudness)
         alignment = {**read_json(spoken / "voice.alignment.json"), "line_id": line["id"]}
         (ctx.out / "audio").mkdir(exist_ok=True)
         shutil.copyfile(spoken / "voice.wav", ctx.out / f"audio/{line['id']}.wav")
@@ -204,7 +227,8 @@ def visual_planning(ctx):
         try:
             build(ctx.engine, folder, project_id(ctx), said, board(), alignments, assets, terms, ctx.check)
         except (EngineError, ArithmeticError, LookupError, TypeError, ValueError) as error:  # One picture must not end the job.
-            raise PictureError({chunk["id"]: [f"It cannot be drawn: {error}"]}, {}) from error
+            told = [of_engine(each, chunk=chunk["id"]) for each in getattr(error, "errors", [])[:5]] or [fault(f"it cannot be drawn: {type(error).__name__}: {error}", chunk=chunk["id"])]
+            raise PictureError({chunk["id"]: told}, {}) from error
 
     for number, chunk in enumerate(story["chunks"], 1):
         ctx.progress(number - 1, len(story["chunks"]), "chunks")
@@ -215,24 +239,24 @@ def visual_planning(ctx):
         asked = redo.get(chunk["id"], {"times": 0, "mistakes": []})
         # A picture that was found for exactly this is taken again: after a crash, or when another chunk is redone.
         kept = ctx.job / "state/pictures" / (digest(chunk, spoken, running, terms_key(terms), ctx.llm.name, PROMPT_VERSION, asked) + ".json")
-        if kept.exists():
-            found = read_json(kept)
+        found = read_or_none(kept)
+        if found:
             try:
                 attempt(chunk, found)
                 before = found
                 continue
             except PictureError:
                 pass
-        mistakes, found = list(asked["mistakes"]), None
+        mistakes, last, found = list(asked["mistakes"]), None, None
         component = kinds[chunk["required_components"][0]]
         for turn in range(ctx.attempts if asked["times"] < REPAIRS else 0):
             ctx.check()
             try:
-                visual = illustrator.picture(ctx.ask, component, chunk, spoken, running, mistakes, sheet)
+                visual = illustrator.picture(ctx.ask, component, chunk, spoken, running, mistakes, sheet, last)
             except ProviderError as error:
                 if error.permanent:
                     raise
-                mistakes = [str(error)]
+                mistakes, last = getattr(error, "faults", None) or [str(error)], getattr(error, "answer", None) or ctx.last_answer
                 continue
             try:
                 attempt(chunk, visual)
@@ -241,21 +265,22 @@ def visual_planning(ctx):
             except PictureError as error:
                 mine = error.mistakes.get(chunk["id"]) or [str(error)]
                 ctx.log(f"The picture of {chunk['id']} does not work yet: {' '.join(mine[:3])}")
-                mistakes = mine[:5]
+                mistakes, last = mine, ctx.last_answer
                 if turn + 1 == ctx.attempts:
                     found = salvage(chunk, visual, error, attempt)
         if not found and component["id"] != "diagram.steps" and "diagram.steps" in kinds and asked["times"] < REPAIRS:
             # A list is the simplest picture that still explains something.
-            plan, mistakes = {**chunk, "visual_concept": f"The two to four main points of what is said, as a short list, each a phrase of two to five words. Each point appears when it is said. ({chunk['visual_concept']})"}, []
+            plan, last, mistakes = {**chunk, "visual_concept": f"The two to four main points of what is said, as a short list, each a phrase of two to five words. Each point appears when it is said. ({chunk['visual_concept']})"}, None, []
             for _ in range(2):
                 listed = None
                 try:
-                    listed = illustrator.picture(ctx.ask, kinds["diagram.steps"], plan, spoken, None, mistakes, sheet)
+                    listed = illustrator.picture(ctx.ask, kinds["diagram.steps"], plan, spoken, None, mistakes, sheet, last)
                     attempt(chunk, listed)
                     found = listed
                 except (PictureError, ProviderError) as error:
                     ctx.log(f"The list for {chunk['id']} does not work either: {error}")
-                    found, mistakes = salvage(chunk, listed, error, attempt) if listed and isinstance(error, PictureError) else None, [str(error)]
+                    found, mistakes = salvage(chunk, listed, error, attempt) if listed and isinstance(error, PictureError) else None, getattr(error, "faults", None) or getattr(error, "mistakes", {}).get(chunk["id"]) or [str(error)]
+                    last = getattr(error, "answer", None) or ctx.last_answer
                 if found:
                     ctx.log(f"{chunk['id']} shows a list instead.")
                     break
@@ -411,6 +436,22 @@ def judge(ctx, stage, scale):
     return qa.report(checks, video, made["warnings"])
 
 
+FIXES = {"no_frozen_picture": "add a beat on a word that is said at this time, or spread the beats over the lines", "text_size": "use fewer items and shorter texts, so that everything can be larger",
+         "safe_area": "use fewer items and shorter texts, so that the picture gets smaller", "nothing_covered": "use fewer items, so that the picture leaves room for the characters"}
+
+
+def seen_in_video(ctx, check):
+    """A failed check of the finished pictures, in the words that go back to the model: when, during which line and in which shot."""
+    warned = next((w for w in read_json(ctx.job / "state/preview_render.json")["warnings"] if w["message"] == check.get("measured")), {})
+    at, where = warned.get("time_ms"), {}
+    if at is not None:
+        resolved = read_json(ctx.job / "timeline/resolved.json")
+        line = next((l for l in resolved["audio"]["dialogue"] if l["start_ms"] <= at < l["end_ms"]), None)
+        shot = next((s for s in reversed(resolved["shots"]) if s["start_ms"] <= at), None)
+        where = {"at_ms": at, **({"line": line["id"], "says": line["text"]} if line else {}), **({"shot": shot["id"]} if shot else {})}
+    return fault(str(check.get("measured")), chunk=check["chunk_id"], fix=FIXES.get(check["id"]), **where)
+
+
 def preview_qa(ctx):
     found = require(judge(ctx, "preview_render", 0.5), "qa_report")
     write_json(ctx.out / "reports/preview_qa.json", found)
@@ -421,7 +462,7 @@ def preview_qa(ctx):
     blamed = {}
     for check in failed:
         if check["group"] == "animation" and "chunk_id" in check or check["id"] == "no_frozen_picture":
-            blamed.setdefault(check["chunk_id"], []).append(str(check.get("measured")))
+            blamed.setdefault(check["chunk_id"], []).append(seen_in_video(ctx, check))
     if len(failed) == sum(map(len, blamed.values())):
         raise GoBack("visual_planning", [said], redo_notes(ctx, blamed))
     raise StageError("The preview does not pass: " + said, permanent=True)
@@ -452,16 +493,19 @@ def packaging(ctx):
             raise StageError(f"{path} is missing.")
         outputs.append({"kind": kind, "path": path, "bytes": file.stat().st_size, "sha256": file_digest(file)})
     voices = {who: "{} at speed {}".format(*ctx.voice_of(who)) for who in ("balthazar", "octopus")}
+    sums = {(a["id"], a["version"]): a["sha256"] for a in read_json(ctx.config.path(ctx.config["paths"]["assets"]) / "manifest.json")["assets"]}
+    pinned = [{"id": a["id"], "version": a["version"], "sha256": sums[a["id"], a["version"]]} for a in read_json(ctx.job / "project.json")["assets"]]
     data = made["data"]
     write_json(ctx.out / "reports/production_report.json", require({
         "schema_version": "1.0", "kind": "production_report", "job_id": ctx.id, "engine_version": info["engine"]["version"],
         "schema_versions": {kind: "1.0" for kind in ("project", "timeline", "script", "storyboard")},
-        "models": [{"role": "language model", "name": ctx.llm.name}, *({"role": f"voice of {who}", "name": ctx.tts.name_of(ctx.voice_of(who)[0]), "version": name} for who, name in voices.items()),
+        "engine_sha256": file_digest(ctx.config.engine), "library_sha256": ctx.runner.library_digest(), "prompt_version": PROMPT_VERSION, "assets": pinned,
+        "models": [{"role": "language model", "name": ctx.llm.name, **ctx.llm.build()}, *({"role": f"voice of {who}", "name": ctx.tts.name_of(ctx.voice_of(who)[0]), "version": name, **ctx.tts.build(ctx.voice_of(who)[0])} for who, name in voices.items()),
                    {"role": "renderer", "name": " ".join(str(v) for k, v in data["renderer"].items() if k in ("backend", "device", "library", "driver_version"))}, {"role": "video encoder", "name": data["video_encoder"], "version": data["ffmpeg"][:80]}],
         "duration_ms": round(data["frames"] * 1000 * data["fps"]["den"] / data["fps"]["num"]), "checks": read_json(ctx.job / "reports/final_qa.json")["checks"],
         "frames_hash": digest([chunk["frames_hash"] for chunk in data["chunks"]]), "outputs": outputs,
         "warnings": made["warnings"] + [{"code": "W_PRODUCTION", "severity": "warning", "message": message} for message in ctx.warnings()],
-        "regenerated_chunks": sorted(ctx.notes("visual_planning"))}, "production_report"))
+        "regenerated_chunks": sorted(ctx.notes("visual_planning")), "tokens": ctx.tokens()}, "production_report"))
 
 
 BRIEF, SHEET, SCRIPT, STORY, BOARD, REVIEW = "brief/brief.json", "brief/fact_sheet.json", "script/script.json", "script/story_chunks.json", "storyboard/storyboard.json", "script/script_review.json"

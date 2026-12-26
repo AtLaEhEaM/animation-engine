@@ -6,6 +6,7 @@ without a change. Only its use is explained in USES, and sizes are left to the s
 import copy, json, re
 
 from ..documents import slug
+from ..feedback import block
 from ..providers import ProviderError
 from . import many, obj, one_of, text
 from .doubts import doubts, numbers
@@ -156,7 +157,7 @@ def find_word(line, wanted):
     return None
 
 
-def picture(ask, component, chunk, lines, running=None, mistakes=(), sheet=None):
+def picture(ask, component, chunk, lines, running=None, mistakes=(), sheet=None, last_answer=None):
     """A visual of the storyboard. `running` is the visual that this chunk goes on with, with all its beats so far."""
     actions = [a for a in component["actions"] if a["name"] not in SKIPPED_ACTIONS]
     said = "\n".join(f"{line['id']} {line['speaker'].upper()}: {line['text']}" for line in lines)
@@ -184,7 +185,7 @@ Rules:
 - Everything in props is there from the start, unless an action brings it in later. Do not bring in something that is already there, and do not use anything before it is there.
 - Count correctly: check every number and index against the props."""
     if mistakes:
-        prompt += "\n\nYour last answer could not be used:\n" + "\n".join(f"- {m}" for m in mistakes) + "\nAvoid these mistakes."
+        prompt += block(mistakes, last_answer)
     beat = lambda a: obj(action={"const": a["name"]}, line=one_of(line["id"] for line in lines), word=text(24), params=simple(a["params_schema"]) if a["params_schema"].get("properties") else obj())
     fields = {} if running else {"props": simple(component["props_schema"])}
     if component["id"] == "diagram.table":  # One row compares nothing.

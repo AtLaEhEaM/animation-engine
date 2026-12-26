@@ -1,5 +1,8 @@
 """Takes a job through its stages (SPEC.md section 13.1), and goes on where it stopped after a pause or a crash.
 
+What can go wrong on a computer that works alone is mended here: a stage that fails is tried again, a server that is
+away is waited for, and files that a power cut damaged are made again.
+
 A stage writes into a folder of its own. When it is done its files move into the job, and last of all a record is
 written with the hashes of what went in and what came out. A stage with a record whose inputs are still the same is
 skipped, so a job that is started again does only what is missing. Changing a file by hand, for example the
@@ -9,13 +12,16 @@ import json, shutil, threading, time, traceback
 from pathlib import Path
 
 from ..agents import PROMPT_VERSION
-from ..documents import digest, file_digest, read_json, replace, utc_now, write_json
+from ..documents import digest, file_digest, intact, read_json, read_or_none, replace, settle, utc_now, write_json
 from ..engine import EngineError
-from ..providers import ProviderError
+from ..feedback import block
+from ..providers import ProviderError, Unavailable, WrongAnswer
 from . import stages as all_stages
 from .stages import CHECKPOINTS, GoBack, StageError
 
 RECORDS, OUT = "state/stages", "state/out"
+PAUSES = (2, 10)  # Seconds before the second and the third attempt, if the computer and not the model was the reason.
+ROOM = 1 << 30  # Bytes that have to be free before a stage begins.
 
 
 class Stopped(BaseException):
@@ -33,15 +39,15 @@ class Record:
         self.folder = Path(folder)
 
     def stage(self, id):
-        path = self.folder / RECORDS / f"{id}.json"
-        return read_json(path) if path.exists() else None
+        """The record of a finished stage, or None. Without its record, a stage is simply done again."""
+        found = read_or_none(self.folder / RECORDS / f"{id}.json")
+        return found if isinstance(found, dict) and {"input_hash", "outputs"} <= found.keys() else None
 
     def forget(self, id):
         (self.folder / RECORDS / f"{id}.json").unlink(missing_ok=True)
 
     def notes(self, stage=None):
-        path = self.folder / "state/notes.json"
-        all = read_json(path) if path.exists() else {}
+        all = read_or_none(self.folder / "state/notes.json") or {}
         return all if stage is None else all.get(stage, {})
 
     def note(self, stage, notes):
@@ -83,6 +89,8 @@ class Context:
         self.out = self.job / OUT
         self.stage, self.asked, self.looked, self.told = None, 0, 0.0, 0.0
         self.written, self.warned = [], []
+        self.failed = None  # Why the attempt before this one failed: faults and the answer. The next question tells the model.
+        self.last_answer = None
 
     def begin(self, stage):
         shutil.rmtree(self.out, ignore_errors=True)
@@ -103,6 +111,39 @@ class Context:
             raise Stopped("cancelled")
         if wish == "pause" and pause:
             raise Stopped("paused")
+
+    def rest(self, seconds):
+        """Waits, but not longer than the job may go on."""
+        end = time.monotonic() + seconds
+        while (left := end - time.monotonic()) > 0:
+            self.check(pause=True)
+            self.runner.stopping.wait(min(left, 0.3))
+
+    def patiently(self, action):
+        """Does something that needs a server or free disk space. While that is missing it waits, so that a restart of
+        the model's server in the night costs minutes and not the job."""
+        end, wait = time.monotonic() + self.config["limits"].get("wait_for_services_s", 1800), 2
+        told = False
+        while True:
+            try:
+                result = action()
+                if told:
+                    self.log("It goes on.")
+                return result
+            except Unavailable as error:
+                left = end - time.monotonic()
+                if left <= 0:
+                    raise ProviderError(f"{error} The job waited long enough.", permanent=True) from None
+                if not told:
+                    self.log(f"{error} The job waits for up to {max(1, round(left / 60))} minutes and tries again.", severity="warning")
+                    told = True
+                self.rest(min(wait, left))
+                wait = min(60, wait * 2)
+
+    def room(self):
+        free = shutil.disk_usage(self.job).free
+        if free < ROOM:
+            raise Unavailable(f"The disk is almost full: {free / 1e9:.1f} GB are free, {ROOM / 1e9:.1f} GB are needed.")
 
     # ---- What a stage tells ----
 
@@ -147,21 +188,40 @@ class Context:
                 self.activity("model_generating")
             self.check()
 
+        def answered(prompt, attempt, think):
+            since, self.llm.spent = time.monotonic(), None
+            try:
+                return self.patiently(lambda: self.llm.generate_json(role, prompt, schema, system, check, attempt, think, self.check))
+            finally:
+                if self.llm.spent:  # Also for answers that could not be used, because they cost as much.
+                    with open(self.job / "state/tokens.jsonl", "a", encoding="utf-8") as file:
+                        file.write(json.dumps({"stage": self.stage, "role": role, "model": self.llm.name, **self.llm.spent, "seconds": round(time.monotonic() - since, 1)}) + "\n")
+
+        attempt = self.asked + 100 * self.notes(self.stage).get("again", 0)
+        told, self.failed = prompt + block(*self.failed) if self.failed else prompt, None
         try:
-            answer = self.llm.generate_json(role, prompt, schema, system, check, self.asked + 100 * self.notes(self.stage).get("again", 0), think)
+            try:
+                answer = answered(told, attempt, think)
+            except WrongAnswer as error:  # Once more at once, with the exact places. What fails again is for the stage.
+                self.log(f"The answer of the {role} has mistakes. It is told which and asked again. " + " ".join(error.faults), {"model": self.llm.name, "prompt": told, "answer": error.answer}, "warning", "model")
+                told, speaking = prompt + block(error.faults, error.answer), False
+                answer = answered(told, attempt + 50, think and not error.cut)  # Whoever thought until the room was used up answers directly now.
         finally:
             self.activity("engine_executing")
-            spent, seconds = self.llm.spent, round(time.monotonic() - begun, 1)
-            if spent:  # Also for answers that could not be used, because they cost as much.
-                with open(self.job / "state/tokens.jsonl", "a", encoding="utf-8") as file:
-                    file.write(json.dumps({"stage": self.stage, "role": role, "model": self.llm.name, **spent, "seconds": seconds}) + "\n")
+        prompt, self.last_answer = told, answer
+        seconds, spent = time.monotonic() - begun, self.llm.spent
         self.log(f"The {role} answered in {seconds:.0f} seconds.", {"model": self.llm.name, "prompt": prompt, "answer": answer, **({"tokens": spent} if spent else {})}, component="model")
         return answer
 
     def tokens(self):
         """What the model read and wrote for this video so far, in all tries."""
         file = self.job / "state/tokens.jsonl"
-        rows = [json.loads(line) for line in file.read_text("utf-8").splitlines()] if file.exists() else []
+        rows = []
+        for line in file.read_text("utf-8", errors="replace").splitlines() if file.exists() else []:
+            try:
+                rows.append(json.loads(line))
+            except ValueError:  # Cut off by a crash.
+                pass
         add = lambda rows: {"answers": len(rows), **{kind: sum(row.get(kind, 0) for row in rows) for kind in ("prompt", "answer", "thinking")}}
         return {**add(rows), "stages": {stage: add([row for row in rows if row["stage"] == stage]) for stage in dict.fromkeys(row["stage"] for row in rows)}}
 
@@ -183,13 +243,14 @@ class Runner:
     def __init__(self, store, config, engine, llm, tts, research):
         self.store, self.config, self.engine, self.llm, self.tts, self.research = store, config, engine, llm, tts, research
         self.stopping = threading.Event()
-        self.program = None
+        self.program = self.library = None
 
     # ---- One job ----
 
     def run(self, id):
-        """Works on a job until it is finished, fails, or has to stop. Never raises."""
+        """Works on a job until it is finished, fails, or has to stop. Raises only if the database cannot be used."""
         job = self.store.job(id)
+        self.program = self.library = None  # Either may have been updated since the last job.
         ctx = Context(self, job)
         ctx.job.mkdir(parents=True, exist_ok=True)
         try:
@@ -214,12 +275,11 @@ class Runner:
         number = 0
         while number < len(all_stages.STAGES):
             stage = all_stages.STAGES[number]
-            ctx.stage = stage.id
-            ctx.looked = 0
+            ctx.stage, ctx.looked, ctx.failed = stage.id, 0, None
             ctx.check(pause=True)
             hash = self.input_hash(ctx, stage)
             record = ctx.record.stage(stage.id)
-            if not (record and record["input_hash"] == hash and all((ctx.job / path).is_file() for path in record["outputs"])):
+            if not (record and record["input_hash"] == hash and all(intact(ctx.job / path) for path in record["outputs"])):
                 try:
                     record = self.work(ctx, stage, hash)
                 except GoBack as back:
@@ -251,13 +311,20 @@ class Runner:
             parts += [PROMPT_VERSION, ctx.llm.name]
         if stage.engine:
             self.program = self.program or file_digest(self.config.engine)
-            parts.append(self.program)
+            self.library = self.library or self.library_digest()
+            parts += [self.program, self.library]
         if stage.settings:
             parts.append(stage.settings(ctx))
         for path in stage.inputs:
             files = sorted((ctx.record.stage("voice") or {"outputs": {}})["outputs"]) if path == "audio/" else [path]
             parts += [part for file in files for part in (file, ctx.job / file)]
         return digest(*parts)
+
+    def library_digest(self):
+        """The versions of all pictures, sounds, fonts and templates. The manifest has the hash of every asset."""
+        templates = self.config.home / "templates"
+        files = [self.config.path(self.config["paths"]["assets"]) / "manifest.json", *sorted(templates.rglob("*.json"))]
+        return digest(*files)
 
     def work(self, ctx, stage, hash):
         """Tries a stage until it works or its attempts are used up. Returns its record."""
@@ -270,7 +337,9 @@ class Runner:
             ctx.log(f"{stage.id} starts." if attempt == 1 else f"{stage.id} starts again, attempt {attempt} of {ctx.attempts}.")
             ctx.begin(stage.id)
             begun, result, message = time.monotonic(), "failed", None
+            pause = 0
             try:
+                ctx.patiently(ctx.room)
                 stage.run(ctx)
                 ctx.activity("validating")
                 record = self.finish(ctx, stage, hash)
@@ -287,14 +356,18 @@ class Runner:
                 raise
             except Exception as error:
                 last, message = error, str(error) or type(error).__name__
-                known = isinstance(error, (StageError, ProviderError, EngineError, ConnectionError, OSError, ValueError))
-                final = not known or getattr(error, "permanent", False) or attempt == ctx.attempts
+                final = getattr(error, "permanent", False) or attempt == ctx.attempts
                 store.set_stage(ctx.id, stage.id, errors=(getattr(error, "errors", None) or [{"code": "E_STAGE", "severity": "error", "message": message}])[:20])
                 ctx.log(message, None if isinstance(error, (StageError, ProviderError)) else {"trace": traceback.format_exc()}, "error" if final else "warning")
                 if final:
                     raise
+                if stage.model and isinstance(error, (StageError, WrongAnswer)):
+                    ctx.failed = (error.faults, error.answer) if isinstance(error, WrongAnswer) else ([message], None)
+                if not isinstance(error, (StageError, ProviderError, EngineError)):
+                    pause = PAUSES[min(attempt, len(PAUSES)) - 1]
             finally:
                 store.run("UPDATE attempts SET ended_at = ?, result = ?, message = ? WHERE number = (SELECT MAX(number) FROM attempts WHERE job = ? AND stage = ?)", utc_now(), result, message, ctx.id, stage.id)
+            ctx.rest(pause)
         raise last
 
     def finish(self, ctx, stage, hash):
@@ -303,7 +376,10 @@ class Runner:
         made = [path.relative_to(ctx.out).as_posix() for path in sorted(ctx.out.rglob("*")) if path.is_file()]
         for path in made:
             (ctx.job / path).parent.mkdir(parents=True, exist_ok=True)
+            settle(ctx.out / path)
             replace(ctx.out / path, ctx.job / path)
+        for path in ctx.written:
+            settle(ctx.job / path)
         record = {"stage": stage.id, "input_hash": hash, "completed_at": utc_now(), "outputs": {path: file_digest(ctx.job / path) for path in made + ctx.written}, "warnings": ctx.warned}
         if hash:
             write_json(ctx.job / RECORDS / f"{stage.id}.json", record)
