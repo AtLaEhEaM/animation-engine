@@ -363,12 +363,15 @@ class Compiler:
         for name in special:
             self.stages.append({"id": name, "environment": "concept_stage"})
             self.backdrop(name, *SPECIAL[name], bright=True)
-        for cut, stop in zip(self.cuts, [c["start_ms"] for c in self.cuts[1:]] + [self.end]):
-            if cut["stage"] in special:  # Only one of them is in this picture.
-                other = "octopus" if cut["subject"] == "balthazar" else "balthazar"
-                self.clip(f"{cut['id']}_alone", type="set", target=other, property="visible", start_ms=cut["start_ms"], value=False)
-                if stop < self.end:
-                    self.clip(f"{cut['id']}_back", type="set", target=other, property="visible", start_ms=stop, value=True)
+        gone = None
+        for cut in self.cuts:  # A shot of one character shows that one only, not a hand of the other at the side.
+            alone = cut["stage"] in special or cut["preset"] == "character_closeup"
+            other = ("octopus" if cut["subject"].partition("#")[0] == "balthazar" else "balthazar") if alone else None
+            if other != gone:
+                for who, shown in ((gone, True), (other, False)):
+                    if who:
+                        self.clip(f"{cut['id']}_{who}_{'on' if shown else 'off'}", type="set", target=who, property="visible", start_ms=cut["start_ms"], value=shown)
+                gone = other
         for who, mark, facing, layer in (("balthazar", "left_near_monitor", "right", "characters_front"), ("octopus", "right_default", "left", "characters_front")):
             item = {"id": who, "type": "character", "character": who, "stages": [*self.rooms.values(), *special], "layer": layer, "facing": facing, "expression": looks[who]["expression"] if who in looks else "neutral"}
             if who == "octopus":

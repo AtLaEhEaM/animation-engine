@@ -89,6 +89,11 @@ def test_corrections(animator, folder):
         assert studio.store.job(id)["stages"][3]["status"] == "completed" and not problems(studio.store.job(id), "job")
         story = read_json(studio.folder(id) / "script/story_chunks.json")["chunks"]
         assert not problems(read_json(studio.folder(id) / "storyboard/storyboard.json"), "storyboard")
+        # A shot of one character shows that one only, and both are there at the end.
+        clips = read_json(studio.folder(id) / "timeline/timeline.json")["clips"]
+        shown = sorted((c for c in clips if c["type"] == "set" and c["property"] == "visible" and c["target"] in ("balthazar", "octopus")), key=lambda c: c["start_ms"])
+        assert shown and {c["target"]: c["value"] for c in shown} == {"balthazar": True, "octopus": True}
+        assert len({(c["target"], c["start_ms"]) for c in shown}) == len(shown)
         warned = read_json(studio.folder(id) / "state/stages/research.json")["warnings"]
         assert "language model alone" in warned[0]
 
