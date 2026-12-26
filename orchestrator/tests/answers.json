@@ -368,7 +368,11 @@
   {
    "source": "an endless phone book",
    "mood": "tidy panic",
-   "scheme": "ice cave", "places": ["library", "inside_computer"],
+   "scheme": "ice cave",
+   "places": [
+    "library",
+    "inside_computer"
+   ],
    "backgrounds": [
     "rays",
     "dots",
@@ -516,100 +520,123 @@
   {
    "parts": [
     {
+     "name": "body",
+     "on": "",
+     "height": "middle",
+     "side": "middle",
+     "w": 100,
+     "h": 40,
      "shape": "box",
-     "x": 45,
-     "y": 60,
-     "w": 60,
-     "h": 30,
-     "turn": 0,
-     "color": "yellow"
+     "color": "yellow",
+     "lean": 0,
+     "behind": false
     },
     {
+     "name": "cabin",
+     "on": "body",
+     "height": "above",
+     "side": "left",
+     "w": 45,
+     "h": 90,
      "shape": "box",
-     "x": 35,
-     "y": 38,
-     "w": 24,
-     "h": 24,
-     "turn": 0,
-     "color": "blue"
+     "color": "blue",
+     "lean": 0,
+     "behind": false
     },
     {
+     "name": "wheel",
+     "on": "body",
+     "height": "below",
+     "side": "both",
+     "w": 30,
+     "h": 75,
      "shape": "circle",
-     "x": 28,
-     "y": 82,
-     "w": 20,
-     "h": 20,
-     "turn": 0,
-     "color": "black"
+     "color": "black",
+     "lean": 0,
+     "behind": false
     },
     {
-     "shape": "circle",
-     "x": 62,
-     "y": 82,
-     "w": 20,
+     "name": "arm",
+     "on": "body",
+     "height": "above",
+     "side": "far_right",
+     "w": 70,
      "h": 20,
-     "turn": 0,
-     "color": "black"
-    },
-    {
      "shape": "stick",
-     "x": 95,
-     "y": 5,
-     "w": 8,
-     "h": 8,
-     "turn": 0,
-     "color": "grey"
+     "color": "grey",
+     "lean": -30,
+     "behind": false
+    },
+    {
+     "name": "cover",
+     "on": "body",
+     "height": "middle",
+     "side": "middle",
+     "w": 150,
+     "h": 300,
+     "shape": "box",
+     "color": "red",
+     "lean": 0,
+     "behind": false
     }
    ]
   },
   {
    "parts": [
     {
+     "name": "body",
+     "on": "",
+     "height": "middle",
+     "side": "middle",
+     "w": 100,
+     "h": 40,
      "shape": "box",
-     "x": 45,
-     "y": 60,
-     "w": 60,
-     "h": 30,
-     "turn": 0,
-     "color": "yellow"
+     "color": "yellow",
+     "lean": 0,
+     "behind": false
     },
     {
+     "name": "cabin",
+     "on": "body",
+     "height": "above",
+     "side": "left",
+     "w": 45,
+     "h": 90,
      "shape": "box",
-     "x": 35,
-     "y": 38,
-     "w": 24,
-     "h": 24,
-     "turn": 0,
-     "color": "blue"
+     "color": "blue",
+     "lean": 0,
+     "behind": false
     },
     {
+     "name": "wheel",
+     "on": "body",
+     "height": "below",
+     "side": "both",
+     "w": 30,
+     "h": 75,
      "shape": "circle",
-     "x": 28,
-     "y": 82,
-     "w": 20,
-     "h": 20,
-     "turn": 0,
-     "color": "black"
+     "color": "black",
+     "lean": 0,
+     "behind": false
     },
     {
-     "shape": "circle",
-     "x": 62,
-     "y": 82,
-     "w": 20,
+     "name": "arm",
+     "on": "body",
+     "height": "above",
+     "side": "far_right",
+     "w": 70,
      "h": 20,
-     "turn": 0,
-     "color": "black"
-    },
-    {
      "shape": "stick",
-     "x": 82,
-     "y": 50,
-     "w": 40,
-     "h": 8,
-     "turn": -30,
-     "color": "grey"
+     "color": "grey",
+     "lean": -30,
+     "behind": false
     }
    ]
+  }
+ ],
+ "prop finder": [
+  {
+   "drawing": "truck"
   }
  ]
 }
