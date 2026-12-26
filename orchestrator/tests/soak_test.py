@@ -121,6 +121,9 @@ def work(animator, folder):
         if fault:
             fate.die(fault)
 
+    # A video avoids the colours of the last ones. Here all have to look the same, so that they can be compared.
+    for name in ("look", "fallback"):
+        setattr(stages.stylist, name, lambda *given, choose=getattr(stages.stylist, name): choose(*given[:-1]))
     runner.replace = unlucky_move
     for stage in stages.STAGES:
         stage.run = unlucky(stage.id, stage.run)
