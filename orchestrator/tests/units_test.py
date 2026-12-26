@@ -566,6 +566,7 @@ def test_scenes(folder):
              {"action": "grow", "line": "line_01", "word": "just", "params": {"thing": "mail"}}, {"action": "tick", "line": "line_01", "word": "just", "params": {"thing": "whale"}}, {"action": "fly_to", "line": "line_01", "word": "just", "params": {"thing": "the_password", "to": "moon"}}]
     wrong = scenes.faults(things, cast, beats, lines, chunk)
     assert len(wrong) == 3 and "beat 4 (grow)" in wrong[0] and "whale" in wrong[1] and "moon" in wrong[2], wrong
+    assert [beat["action"] for beat in scenes.working(things, cast, beats, lines, chunk)] == ["shake", "appear", "burst"]
 
     # A scene that goes on knows what is still there.
     more = {"beats": [{"action": "fall_in", "thing": "mail", "line": "line_01", "word": "just"}]}
@@ -606,20 +607,24 @@ def test_opening(folder):
 
 
 def test_own_drawings(folder):
-    """Code looks at what the model drew, and the better of its tries is kept."""
-    part = lambda shape, x, y, w, h, color: {"shape": shape, "x": x, "y": y, "w": w, "h": h, "turn": 0, "color": color}
-    good = [part("box", 50, 60, 80, 60, "red"), part("circle", 50, 60, 30, 30, "white")]
-    assert not scenes.flaws(good)
-    bad = [part("circle", 50, 60, 30, 30, "white"), part("box", 50, 60, 80, 40, "red"), part("circle", 50, 5, 8, 8, "blue")]
-    found = scenes.flaws(bad)
-    assert len(found) == 2 and "touches nothing" in found[0] and "down" in found[0] and "cannot be seen" in found[1] and "red box" in found[1], found
-    picture = scenes.as_letters(good).splitlines()
-    assert len(picture) == 25 and picture[15][25] == "B" and picture[15][8] == "A" and picture[0] == "." * 50
-    tries = [{"parts": bad}, {"parts": good}, {"parts": bad}]
-    prompts = []
-    ask = lambda role, prompt, schema, system="", think=False: prompts.append(prompt) or tries[len(prompts) - 1]
-    assert scenes.draw(ask, "a red box", "a scene") == [{k: v for k, v in each.items() if k != "turn"} for each in good] and len(prompts) == 2
-    assert "touches nothing" in prompts[1] and "Each letter" in prompts[1]
+    """The model says what sits where on what. Code finds the numbers, looks at the drawing, and takes no bad one."""
+    part = lambda name, on, height, side, w, h, shape="circle", color="red", lean=0, behind=False: dict(zip(scenes.KEYS, (name, on, height, side, w, h, shape, color, lean, behind)))
+    face = [part("Head", "", "middle", "middle", 100, 100), part("eye", "head", "upper", "both", 20, 20, color="white"), part("ear", "Head", "above", "both", 20, 30, "triangle", "red", 20, True), part("nose", "nobody", "middle", "middle", 20, 20, color="black")]
+    drawn = scenes.build(face)
+    assert [each["shape"] for each in drawn] == ["triangle", "triangle", "circle", "circle", "circle", "circle"], "ears are behind the head"
+    ears, head, eyes = drawn[:2], drawn[2], drawn[3:5]
+    assert ears[0]["turn"] == -20 and ears[1]["turn"] == 20 and all(ear["y"] < head["y"] - head["h"] / 2 for ear in ears)
+    assert abs(eyes[0]["x"] + eyes[1]["x"] - 2 * head["x"]) < 0.3 and all(scenes.inside(head, eye["x"], eye["y"]) for eye in eyes)
+    assert not scenes.flaws(drawn) and all(not scenes.flaws(scenes.build([dict(zip(scenes.KEYS, each)) for each in plan])) for plan in scenes.PLANS.values())
+    hidden = [*face, part("mask", "head", "middle", "middle", 120, 120, "box", "blue")]
+    found = scenes.flaws(scenes.build(hidden))
+    assert found and "cannot be seen" in found[0] and "blue box" in found[0], found
+    prompts, tries = [], [{"parts": hidden}, {"parts": face}]
+    ask = lambda role, prompt, schema, system="", think=False: prompts.append(prompt) or tries[min(len(prompts), len(tries)) - 1]
+    assert scenes.draw(ask, "a red face", "a scene") == drawn and len(prompts) == 2 and "cannot be seen" in prompts[1]
+    prompts.clear()
+    tries[1] = tries[0]
+    assert scenes.draw(ask, "a red face", "a scene") is None and len(prompts) == 3
 
 
 def test_picture_plan(folder):

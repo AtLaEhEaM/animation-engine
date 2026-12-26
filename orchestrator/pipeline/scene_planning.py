@@ -20,6 +20,12 @@ class Budget:
     def left(self):
         return time.monotonic() < self.end
 
+    def share(self, count):
+        """The part of one picture if so many are still to be made, so that a hard one does not use up the time of the rest."""
+        out = Budget(0)
+        out.end = min(self.end, time.monotonic() + max(0, self.end - time.monotonic()) / max(1, count) * 1.5)
+        return out
+
 
 def assemble(chunk, lines, running, things, cast, beats, answer, drawings):
     by_id, order = {line["id"]: line for line in lines}, [line["id"] for line in lines]
@@ -47,6 +53,11 @@ def design(ctx, chunk, lines, running, mistakes, sheet, attempt, budget, counter
         things, cast, beats = scenes.tidy(answer, running)
         scenes.recount(things, beats, counters or {})
         wrong = scenes.faults(things, cast, beats, lines, chunk, running)
+        if wrong and turn:  # Small models repeat a mistake. Without the wrong beats the scene may still be good.
+            fine = scenes.working(things, cast, beats, lines, chunk, running)
+            if not scenes.faults(things, cast, fine, lines, chunk, running):
+                ctx.log(f"The scene of {chunk['id']} is taken without {len(beats) - len(fine)} beats that do not work: {' '.join(wrong[:3])}")
+                beats, wrong = fine, []
         if wrong:
             ctx.log(f"The scene of {chunk['id']} does not work yet: {' '.join(wrong[:3])}")
             mistakes, last = wrong, answer
@@ -84,12 +95,16 @@ def finish(ctx, chunk, lines, running, things, cast, beats, answer, drawn, attem
         ctx.check()
         if each["looks"] not in drawn:
             try:
-                drawn[each["looks"]] = scenes.draw(ctx.ask, each["looks"], chunk["visual_concept"], budget.left(), budget.left())
-                ctx.log(f"Drew {each['id']} for {chunk['id']}: {each['looks']}", {"parts": drawn[each["looks"]]})
+                parts = scenes.draw(ctx.ask, each["looks"], chunk["visual_concept"], budget.left())
+                drawn[each["looks"]] = parts or scenes.nearest(ctx.ask, each["looks"])
+                ctx.log(f"Drew {each['id']} for {chunk['id']}: {each['looks']}" if parts else f"No good drawing of {each['id']} came out, so {chunk['id']} takes the ready {drawn[each['looks']]}.", {"parts": parts})
             except ProviderError as error:
                 if error.permanent:
                     raise
                 return [fault(f"the drawing of {each['id']} did not work", chunk=chunk["id"], field=f"things {each['id']}, drawing", fix="take ready things only")]
+        if isinstance(drawn[each["looks"]], str):
+            each["drawing"] = drawn[each["looks"]]
+            continue
         drawings[each["id"]] = drawn[each["looks"]]
         left, top, right, bottom = around(drawings[each["id"]])
         if right - left < 2 or bottom - top < 2:

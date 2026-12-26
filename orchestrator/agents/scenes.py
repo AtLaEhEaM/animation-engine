@@ -1,8 +1,8 @@
 """Invents scenes: a place, things and characters that show an idea as something that everybody has seen.
 
 The model says what is there and what happens, in words such as "left" and "big"; pipeline/scenery.py finds the room and
-moves it. Things that are not in the kit are drawn by the model from simple shapes. It cannot see, so code looks at the
-drawing for it, tells what is wrong, and shows it as letters.
+moves it. Things that are not in the kit are drawn by the model: it says what sits where on what, code finds the numbers,
+looks at the result and says what is wrong.
 """
 import copy, json, math, re
 
@@ -34,9 +34,7 @@ EXAMPLE = {  # About something that the channel hardly asks for, because small m
     "things": [{"id": "my_coffee", "drawing": "coffee", "looks": "", "spot": "left", "level": "air", "size": "small", "label": ""}, {"id": "red_car", "drawing": "car", "looks": "", "spot": "middle", "level": "ground", "size": "big", "label": "thread A"},
                {"id": "lorry", "drawing": "truck", "looks": "", "spot": "far_right", "level": "ground", "size": "big", "label": "thread B"}, {"id": "bridge", "drawing": OWN, "looks": "a narrow stone bridge with one arch", "spot": "middle", "level": "ground", "size": "huge", "label": ""}],
     "beats": [{"action": "fly_to", "thing": "red_car", "to": "bridge", "line": "line_07", "word": "enters"}, {"action": "shake", "thing": "lorry", "line": "line_07", "word": "refuses"}, {"action": "write", "thing": "red_car", "text": "STUCK", "line": "line_08", "word": "forever"}]}
-DRAWN = {name: [{key: part.get(key, 0) for key in ("shape", "x", "y", "w", "h", "turn", "color")} for part in kit.PROPS[name]["parts"]] for name in ("robot", "cake")}
 GRID = 100
-MOST_PARTS = 16
 
 
 def schema(lines, running=None):
@@ -66,11 +64,11 @@ Give only beats: what happens next. Bring in nothing new."""
 
 Things that are ready:
 {kit.listing()}
-For anything else that the idea needs, take "{OWN}" and say in looks what it looks like, in shapes and colours. Do that once, at most twice, for the thing that makes the scene special. looks is empty for ready things.
+For anything else that the idea needs, take "{OWN}" and say in looks what it is and what it looks like, for example "a snail with a brown shell". Do that at most once, for the one thing that makes the scene special. It is one animal, object or figure and never has words on it. looks is empty for ready things.
 
 Fields:
 - cast: Balthazar (a tired programmer) and the octopus, if they are in it. Someone who does something himself is funnier than someone who watches. holds is the id of the thing in the hand, on the id of the thing that he stands on, both empty if there is none.
-- things: 2 to 5. spot is the place from left to right, level is ground, air or sky. Spread them out. label is what the thing stands for, in one or two words, on the things that mean something; empty for the others.
+- things: 2 to 5. spot is the place from left to right, level is ground, air or sky. Spread them out. label is what the thing stands for, in one or two words, on the two or three things that mean something; empty for the others. Fish swim on the ground of the ocean, not in the air.
 """
     prompt = f"""Build one scene of a funny cartoon that explains programming.
 
@@ -218,6 +216,18 @@ def bring(name, things, person):
 
 def faults(things, cast, beats, lines, chunk, running=None):
     """What is wrong with a scene, in words for the model."""
+    return [told for _, told in trouble(things, cast, beats, lines, chunk, running)]
+
+
+def working(things, cast, beats, lines, chunk, running=None):
+    """The beats that are left without the wrong ones."""
+    while bad := {number for number, _ in trouble(things, cast, beats, lines, chunk, running) if number}:
+        beats = [beat for number, beat in enumerate(beats, 1) if number not in bad]
+    return beats
+
+
+def trouble(things, cast, beats, lines, chunk, running=None):
+    """Pairs of the number of the beat, or None, and what is wrong."""
     out, where = [], {"chunk": chunk["id"]}
     ids, people = {each["id"] for each in things}, {each["who"] for each in cast}
     texts = {line["id"]: line["text"] for line in lines}
@@ -227,28 +237,28 @@ def faults(things, cast, beats, lines, chunk, running=None):
         params = beat["params"]
         if beat["action"] == "act":
             if params["who"] not in people:
-                out.append(fault(f"{params['who']} is not in the scene", allowed=", ".join(people) or "nobody", fix=None if running else "add him to cast, or use another beat", **place))
+                out.append((number, fault(f"{params['who']} is not in the scene", allowed=", ".join(people) or "nobody", fix=None if running else "add him to cast, or use another beat", **place)))
             continue
         if params["thing"] not in ids:
-            out.append(fault("there is no thing with this id", wrote=params["thing"], allowed=", ".join(sorted(ids)), **place))
+            out.append((number, fault("there is no thing with this id", wrote=params["thing"], allowed=", ".join(sorted(ids)), **place)))
             continue
         if beat["action"] == "fly_to" and params["to"] not in ids | people | set(SPOTS):
-            out.append(fault("it flies to something that is not in the scene", wrote=params["to"], allowed=", ".join(sorted(ids | people)) + " or a spot", **place))
+            out.append((number, fault("it flies to something that is not in the scene", wrote=params["to"], allowed=", ".join(sorted(ids | people)) + " or a spot", **place)))
         if beat["action"] == "fly_to" and params["to"] == params["thing"]:
-            out.append(fault("a thing cannot fly to itself", wrote=params["to"], fix="name where it goes", **place))
+            out.append((number, fault("a thing cannot fly to itself", wrote=params["to"], fix="name where it goes", **place)))
         if beat["action"] in FIRST_SEEN:
             there[params["thing"]] = True
         elif not there[params["thing"]]:
-            out.append(fault(f"{params['thing']} is used before it is there or after it is gone", fix="bring it in with appear or fall_in first, or put this beat earlier", **place))
+            out.append((number, fault(f"{params['thing']} is used before it is there or after it is gone", fix="bring it in with appear or fall_in first, or put this beat earlier", **place)))
         if beat["action"] in ("burst", "vanish"):
             there[params["thing"]] = False
     for each in things:
         if each["drawing"] == OWN and not each.get("looks"):
-            out.append(fault("a thing that you draw yourself needs a description", field=f"things {each['id']}, looks", fix="say what it looks like, or take a ready drawing", **where))
+            out.append((None, fault("a thing that you draw yourself needs a description", field=f"things {each['id']}, looks", fix="say what it looks like, or take a ready drawing", **where)))
     if len(beats) < 2:
-        out.append(fault("almost nothing happens", measured=f"{len(beats)} beats", allowed="3 to 5", fix="show what is said as something that moves", **where))
+        out.append((None, fault("almost nothing happens", measured=f"{len(beats)} beats", allowed="3 to 5", fix="show what is said as something that moves", **where)))
     if not running and len({each["id"] for each in things} & set(slug(each["id"]) for each in EXAMPLE["things"])) >= 2:
-        out.append(fault("this is the scene of the example", fix="build a scene for the idea of this part", **where))
+        out.append((None, fault("this is the scene of the example", fix="build a scene for the idea of this part", **where)))
     return out
 
 
@@ -297,9 +307,51 @@ Judge as someone who knows nothing about programming.
 
 # ---- Things that the model draws ----
 
-def drawing_schema():
+HEIGHTS = {"above": None, "upper": -0.25, "middle": 0, "lower": 0.25, "below": None}
+SIDES = {"far_left": (-1,), "left": (-0.25,), "middle": (0,), "right": (0.25,), "far_right": (1,), "both": (-0.25, 0.25), "both_far": (-1, 1)}
+PLANS = {  # How a small model draws well: it says what sits where on what, and code finds the numbers.
+    "a snail": [("body", "", "middle", "middle", 100, 30, "pill", "tan", 0, False), ("shell", "body", "above", "middle", 70, 210, "circle", "brown", 0, False), ("inner shell", "shell", "middle", "middle", 55, 55, "ring", "dark_brown", 0, False),
+                ("head", "body", "above", "far_right", 28, 95, "circle", "tan", 0, False), ("feeler", "head", "above", "both", 14, 80, "stick", "tan", 15, True), ("eye", "head", "upper", "both", 28, 30, "circle", "black", 0, False), ("mouth", "head", "lower", "middle", 45, 20, "smile", "black", 0, False)],
+    "a toaster with two slices": [("case", "", "middle", "middle", 100, 66, "round_box", "silver", 0, False), ("slice", "case", "above", "both", 34, 60, "round_box", "tan", 0, True), ("lever", "case", "middle", "far_right", 10, 30, "box", "black", 0, False),
+                ("button", "case", "lower", "left", 14, 21, "circle", "red", 0, False), ("foot", "case", "below", "both", 16, 14, "box", "black", 0, True)]}
+KEYS = ("name", "on", "height", "side", "w", "h", "shape", "color", "lean", "behind")
+
+
+def plan_schema():
     number = lambda low, high: {"type": "integer", "minimum": low, "maximum": high}
-    return obj(parts=many(obj(shape=one_of(SHAPES), x=number(-20, 120), y=number(-20, 120), w=number(1, 140), h=number(1, 140), turn=number(-180, 180), color=one_of(COLORS)), 3, MOST_PARTS))
+    return obj(parts=many(obj(name=text(20), on=text(20, 0), height=one_of(HEIGHTS), side=one_of(SIDES), w=number(3, 300), h=number(3, 300), shape=one_of(SHAPES), color=one_of(COLORS), lean=number(-90, 90), behind={"type": "boolean"}), 4, 12))
+
+
+def build(plan):
+    """The parts of a drawing on the grid of 100, from what sits where on what."""
+    known, order = {}, []  # The boxes by name, and the parts from the back to the front.
+    for number, part in enumerate(plan):
+        name, on = slug(part["name"]), slug(part["on"]) if part["on"] else ""
+        parents = known.get(on) or (known[next(iter(known))] if number else [(50.0, 50.0, 100.0, 100.0, 1)])
+        mine = []
+        for x, y, width, height, flip in parents[:2]:
+            w, h = (width * part["w"] / 100, height * part["h"] / 100) if number else (part["w"], part["h"])
+            if part["shape"] in ("circle", "ring", "gear", "star", "spiky", "heart") and number and part["on"]:  # Round things stay round, whatever they sit on.
+                w = h = math.sqrt(w * h)
+            for share in SIDES[part["side"]] if number else (0,):
+                share *= flip
+                outside = part["height"] in ("above", "below")
+                dx = share * width if abs(share) < 1 else math.copysign(width * 0.42 if outside else width / 2 + w * 0.32, share)
+                dy = HEIGHTS[part["height"]] * height if not outside else (height / 2 + h * 0.3) * (-1 if part["height"] == "above" else 1)
+                if not number:
+                    dx = dy = 0
+                side = -1 if share < 0 and part["side"] in ("both", "both_far") else 1
+                mine.append((x + dx, y + dy, w, h, side))
+        made = [{"shape": part["shape"], "x": x, "y": y, "w": w, "h": h, "color": part["color"], **({"turn": part["lean"] * side} if part["lean"] else {})} for x, y, w, h, side in mine]
+        known.setdefault(name, mine)
+        order = made + order if part["behind"] else order + made
+    boxes = [extent(part) for part in order]
+    left, top, right, bottom = (f(box[i] for box in boxes) for i, f in enumerate((min, min, max, max)))
+    k = 100 / max(right - left, bottom - top, 1)
+    out = []
+    for part in order:
+        out.append({**part, "x": round((part["x"] - (left + right) / 2) * k + 50, 1), "y": round((part["y"] - (top + bottom) / 2) * k + 50, 1), "w": round(max(1, part["w"] * k), 1), "h": round(max(1, part["h"] * k), 1)})
+    return out
 
 
 def letters(count):
@@ -333,7 +385,7 @@ def inside(part, x, y):
 
 
 def as_letters(parts, columns=50, rows=25):
-    """The drawing as text: each letter is the part that is seen there. A model that cannot see can read this."""
+    """The drawing as text: each letter is the part that is seen there."""
     out = []
     for row in range(rows):
         y = (row + 0.5) * GRID / rows
@@ -372,48 +424,44 @@ def flaws(parts):
     return out
 
 
-def draw(ask, looks, picture, looks_again=True, think=True):
-    """The parts of a thing that is not in the kit. The model draws it, then looks at it as letters and corrects it."""
-    rules = f"""The grid goes from 0,0 (upper left) to 100,100 (lower right). x and y are the middle of a part, w and h its width and height, turn turns it clockwise in degrees. Later parts cover earlier ones.
-Shapes: {", ".join(SHAPES)}. A stick is a bar with round ends. half_circle, triangle and arch have their flat side down; bowl has it up. ring, arc, hook, squiggle and smile are lines.
-Colours: {", ".join(COLORS)}.
-All shapes get a dark outline and shading by themselves."""
+def draw(ask, looks, picture, think=True):
+    """The parts of a thing that is not in the kit, or None if no good drawing came out."""
+    example = lambda plan: json.dumps([dict(zip(KEYS, part)) for part in plan])
     prompt = f"""Draw this for a cartoon: {looks}
 It belongs to this scene: {picture}
 
-{rules}
+You build it from simple parts, like a toy. The first part is the body, the largest one. Every other part sits on a part before it.
+- name: what the part is. on: the name of the part it sits on, empty for the first.
+- height: above (stands on top of it), upper, middle, lower (on its face), or below (hangs under it).
+- side: left, middle, right, or both (a pair, such as eyes, ears or feet: give it once). far_left, far_right and both_far stick out at the sides, such as arms, wings or handles.
+- w, h: width and height in percent of the part it sits on. The first part has w and h of up to 100.
+- shape: {", ".join(SHAPES)}. A stick is a bar with round ends. half_circle, triangle and arch have their flat side down, bowl has it up. ring, arc, hook, squiggle and smile are lines.
+- color: {", ".join(COLORS)}.
+- lean: degrees, usually 0. Of a pair, the left one leans the other way.
+- behind: true if the part is behind the body, such as a tail or feet.
+Outlines and shading come by themselves. No letters.
 
 Two good drawings of other things:
-robot: {json.dumps(DRAWN['robot'])}
-piece of cake: {json.dumps(DRAWN['cake'])}
+a snail: {example(PLANS["a snail"])}
+a toaster with two slices: {example(PLANS["a toaster with two slices"])}
 
-Think of the two or three things that make it recognisable at once, then build it like that: first the large shapes at the back, then the parts on them, last the small details such as eyes, buttons or bolts. Parts that belong together touch or overlap. Use 5 to 12 parts and the whole grid. Straight parts stand straight."""
-    clean = lambda answer: [{k: v for k, v in part.items() if k != "turn" or v} for part in answer["parts"]]
-    parts = clean(ask("prop artist", prompt, drawing_schema(), "You draw clear, funny cartoon things from simple shapes.", think=think))
-    best = (len(flaws(parts)), parts)
-    for turn in range(2 if looks_again else 0):
-        found = flaws(parts)
-        if turn and not found:
-            break
-        listing = "\n".join(f"{name}: {json.dumps(part)}" for name, part in zip(letters(len(parts)), parts))
-        again = f"""You drew this for a cartoon: {looks}
-
-Its parts:
-{listing}
-
-{rules}
-
-This is how it looks. Each letter is the part that is seen there, a dot is empty:
-{as_letters(parts)}
-{"What is wrong with it:" + chr(10) + chr(10).join("- " + each for each in found) if found else ""}
-Would everybody recognise it at once? Correct what is wrong, in the wrong place, has the wrong size or is missing, and keep what is good. Give all parts again."""
+Which two or three things make {looks.split(",")[0]} recognisable at once? Make those large, in the colours that everybody expects. Animals and people have a head with eyes. Use 6 to 12 parts."""
+    system, mistakes, last = "You draw clear, funny cartoon things from simple shapes.", None, None
+    for turn in range(3):
         try:
-            parts = clean(ask("prop artist", again, drawing_schema(), "You look closely at your own drawings and improve them.", think=think))
+            last = ask("prop artist", prompt + (block(mistakes, last) if mistakes else ""), plan_schema(), system, think=think and not turn)
         except ProviderError as error:
             if error.permanent:
                 raise
-            break  # The first drawing is kept.
-        now = len(flaws(parts))
-        if now <= best[0]:
-            best = (now, parts)
-    return best[1]
+            mistakes, last = getattr(error, "faults", None) or [str(error)], None
+            continue
+        parts = build(last["parts"])
+        mistakes = flaws(parts)
+        if not mistakes:
+            return parts
+    return None
+
+
+def nearest(ask, looks):
+    """The ready thing that comes closest to a description."""
+    return ask("prop finder", f"A cartoon needs this: {looks}\n\nThese drawings are ready: {kit.listing()}.\n\nWhich one can take its place best, so that the joke still works?", obj(drawing=one_of(kit.PROPS)))["drawing"]
