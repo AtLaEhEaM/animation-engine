@@ -104,9 +104,12 @@ def script(ctx):
     notes, last = ctx.notes("script"), ctx.job / "script/script.json"
     changes, previous = notes.get("changes", []), read_json(last) if notes.get("changes") and last.exists() else None
     revision = (previous or {"revision": 0})["revision"] + 1
+    planned = ctx.job / "script/plan.json"
+    idea = read_json(planned) if previous and planned.exists() else story_idea(ctx, brief, sheet)
+    write_json(ctx.out / "script/plan.json", idea)
     drafts = []
     for turn in range(ctx.attempts):
-        draft = writer.script(ctx.ask, brief, sheet, cast, revision, previous, changes)
+        draft = writer.script(ctx.ask, brief, sheet, cast, revision, idea, previous, changes)
         wrong = writer.faults(draft)
         if draft["lines"] and draft["lines"][-1]["speaker"] and not problems(draft, "script"):
             drafts.append((len(wrong), turn, draft))
@@ -123,6 +126,24 @@ def script(ctx):
     (ctx.out / "script/script.md").write_text(f"# {best['title']}\n\n" + "\n\n".join(f"**{line['speaker'].upper()}** ({line['annotation']}): \"{line['text']}\"" for line in best["lines"]) + "\n", encoding="utf-8")
 
 
+def story_idea(ctx, brief, sheet):
+    """The accusation, the consequence and the steps. The best of a few tries, kept for when the writer has to start again."""
+    kept = ctx.job / "state/ideas" / (digest(brief, sheet, ctx.llm.name, PROMPT_VERSION, ctx.notes("script").get("again", 0)) + ".json")
+    if kept.exists():
+        return read_json(kept)
+    ideas, wrong = [], []
+    for turn in range(ctx.attempts):
+        idea = writer.plan(ctx.ask, brief, sheet, ideas[-1][2] if ideas else None, wrong)
+        wrong = writer.flaws(idea)
+        ideas.append((len(wrong), turn, idea))
+        if not wrong:
+            break
+        ctx.log(f"Idea {turn + 1} is not good enough yet: {' '.join(wrong)}")
+    best = min(ideas, key=lambda each: each[:2])[2]
+    write_json(kept, best)
+    return best
+
+
 def script_review(ctx):
     sheet, said = read_json(ctx.job / "brief/fact_sheet.json"), read_json(ctx.job / "script/script.json")
     found = require(reviewer.review(ctx.ask, sheet, said), "script_review")
@@ -132,7 +153,7 @@ def script_review(ctx):
     rounds, serious = ctx.notes("script").get("round", 1), reviewer.serious(found)
     failed = ", ".join(check["id"] for check in found["checks"] if not check["passed"])
     if rounds < REVIEWS:
-        raise GoBack("script", [f"The reviewer is not satisfied with: {failed}."], {"round": rounds + 1, "changes": reviewer.wishes(found)})
+        raise GoBack("script", [f"The reviewer is not satisfied with: {failed}."], {"round": rounds + 1, "changes": reviewer.wishes(found, said)})
     if serious:
         raise StageError(f"After {REVIEWS} rounds the reviewer still finds mistakes: " + "; ".join(f"{c['id']}: {c['notes']}" for c in serious), permanent=True)
     ctx.warn(f"The reviewer would still improve: {failed}. Facts, completeness and length are fine, so the video is made.")
@@ -484,7 +505,7 @@ def packaging(ctx):
         "duration_ms": round(data["frames"] * 1000 * data["fps"]["den"] / data["fps"]["num"]), "checks": read_json(ctx.job / "reports/final_qa.json")["checks"],
         "frames_hash": digest([chunk["frames_hash"] for chunk in data["chunks"]]), "outputs": outputs,
         "warnings": made["warnings"] + [{"code": "W_PRODUCTION", "severity": "warning", "message": message} for message in ctx.warnings()],
-        "regenerated_chunks": sorted(ctx.notes("visual_planning"))}, "production_report"))
+        "regenerated_chunks": sorted(ctx.notes("visual_planning")), "tokens": ctx.tokens()}, "production_report"))
 
 
 BRIEF, SHEET, SCRIPT, STORY, BOARD, REVIEW = "brief/brief.json", "brief/fact_sheet.json", "script/script.json", "script/story_chunks.json", "storyboard/storyboard.json", "script/script_review.json"
