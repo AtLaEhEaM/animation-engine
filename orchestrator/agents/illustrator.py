@@ -1,4 +1,7 @@
-"""Decides what is shown while the characters talk: one kind of picture for each chunk, then its content.
+"""Decides what is shown while the characters talk: one clear thing for each chunk.
+
+The model only names the thing, what happens to it and at which word. pipeline/scene_planning.py finds its drawing and
+pipeline/showing.py puts it into the picture. Lessons about programming may also have a few technical pictures.
 
 What a component is and can do comes from the capability manifest, so a new component of the engine can be used here
 without a change. Only its use is explained in USES, and sizes are left to the storyboard compiler.
@@ -6,12 +9,18 @@ without a change. Only its use is explained in USES, and sizes are left to the s
 import copy, json, re
 
 from ..documents import slug
+from ..feedback import block
+from ..pictures import places
+from ..providers import ProviderError
 from . import many, obj, one_of, text
+from .doubts import doubts, numbers
 from .mend import mend
 from .researcher import as_text
 from .reviewer import WORDS_PER_SECOND
+from .subject import programming
 
 USES = {
+    "scene": "one large, clear drawing of a thing, or of two things side by side",
     "code.window": "a few lines of real source code",
     "code.terminal": "a program that runs, its output or an error message",
     "diagram.flowchart": "steps, decisions, calls that lead to other calls, or parts of a system that send something to each other",
@@ -35,12 +44,21 @@ TEXT = {
     "example": {"props": {"lines": [{"text": "MEMORY", "color": "white"}, {"text": "LEAK", "color": "red"}]}}}
 
 
+SCENE = {"id": "scene", "description": "One clear thing.", "props_schema": obj(), "actions": [{"name": "appear"}], "example": {"props": {}}}
+HAPPENS = {  # What the model may let happen, in its words, and the action of the engine.
+    "pops up": "appear", "falls in": "fall_in", "shakes": "shake", "grows": "grow", "explodes": "burst", "goes to the other one": "fly_to", "is wrong, crossed out": "cross_out", "is right, ticked": "tick"}
+TECHNICAL = 2  # So many pictures of a video may be code, diagrams or charts.
+WORDS = 1  # So many may be only huge words.
+
+
 def estimate(line):
     return round(len(line["text"].split()) / WORDS_PER_SECOND * 1000) + 100
 
 
-def split(lines, least=5, most=8):
-    """Cuts the lines into chunks of about 7 seconds, best where Balthazar starts something new."""
+def split(lines, least=5, most=12):
+    """Cuts the lines into chunks of about 6 seconds. Each begins with something that Octavius explains, because the picture is
+    seen while he talks, and ends with Balthazar's answer."""
+    new = [i == 0 or line["speaker"] == "octopus" and (lines[i - 1]["speaker"] == "balthazar" or "gauge" in line) for i, line in enumerate(lines)]
     lengths, count, best = [estimate(line) for line in lines], len(lines), {(0, 0): (0.0, [])}
     for chunks in range(1, most + 1):
         for end in range(1, count + 1):
@@ -48,7 +66,7 @@ def split(lines, least=5, most=8):
                 if (chunks - 1, begin) not in best:
                     continue
                 seconds = sum(lengths[begin:end]) / 1000
-                cost = (seconds - 7) ** 2 + (30 * (seconds - 10) if seconds > 10 else 0) + (30 * (4 - seconds) if seconds < 4 else 0) + (0 if lines[begin]["speaker"] == "balthazar" or begin == 0 else 4)
+                cost = (seconds - 6) ** 2 + (30 * (seconds - 10) if seconds > 10 else 0) + (30 * (3 - seconds) if seconds < 3 else 0) + (0 if new[begin] else 12) + (0 if any(line["speaker"] == "octopus" for line in lines[begin:end]) else 60) + 60 * sum("gauge" in line for line in lines[begin + 1:end])
                 total = best[chunks - 1, begin][0] + cost
                 if (chunks, end) not in best or total < best[chunks, end][0]:
                     best[chunks, end] = (total, best[chunks - 1, begin][1] + [(begin, end)])
@@ -59,36 +77,92 @@ def split(lines, least=5, most=8):
 def available(components):
     """The manifest's components that a chunk can be built on, and big words."""
     known = {c["id"]: c for c in components if c["actions"] and c["id"] in USES}
-    return {**{name: known[name] for name in USES if name in known}, "text": TEXT}
+    return {"scene": SCENE, **{name: known[name] for name in USES if name in known}, "text": TEXT}
 
 
-def concepts(ask, sheet, script, components):
-    """story_chunks.json: which lines belong together, and what each part shows."""
+def concepts(ask, sheet, script, components, idea=None):
+    """story_chunks.json: which lines belong together, and what each part shows. `idea` is the writer's plan of the story."""
     parts, choices = split(script["lines"]), available(components)
-    listing = "\n\n".join(f"Part {i}:\n" + "\n".join(f"  {line['speaker'].upper()}: {line['text']}" for line in part) for i, part in enumerate(parts, 1))
-    prompt = f"""Plan the pictures of an animated lesson of about a minute. While the characters talk, the video cuts between them and one picture for each part.
+    technical = programming(sheet["topic"])
+    kinds = choices if technical else {"scene": choices["scene"]}
+    answer = shows(ask, sheet, parts, kinds, idea)
+    plans = sober(answer, parts, as_text(sheet))
+    chunks = []
+    for number, (part, plan) in enumerate(zip(parts, plans), 1):
+        kind = plan["kind"]
+        chunks.append({"id": f"chunk_{number:02}", "line_ids": [line["id"] for line in part], "estimated_duration_ms": max(1000, min(15000, sum(map(estimate, part)))), "visual_concept": in_words(plan),
+                       "preset": "concept_stage", "camera_note": "new picture", "required_assets": [], "required_components": [kind], "transition": "zoom_through" if number == 2 else "wipe_left" if number % 3 == 0 else "cut",
+                       **({"shows": {key: value for key, value in plan.items() if key != "kind"}} if kind == "scene" else {})})
+    return {"schema_version": "1.0", "kind": "story_chunks", "script_revision": script["revision"], "chunks": chunks}
+
+
+def in_words(plan):
+    """What a part shows, for people and for the other pictures."""
+    many_of = f"{plan['how_many']:,} times " if plan["how_many"] > 1 else ""
+    return f"{many_of}{plan['what']}" + (f", and {plan['beside']}" if plan["beside"] else "") + f". It {plan['happens']}." + (" Balthazar is there." if plan["balthazar"] else "")
+
+
+def shows(ask, sheet, parts, kinds, idea=None, mistakes=(), last=None):
+    """What each part shows, in words. `mistakes` are what was wrong with an earlier answer."""
+    def spoken(line):
+        gauge = line.get("gauge")
+        return f"  {line['speaker'].upper()}: {line['text']}" + (f" [on screen: {gauge['clock']}, {gauge['count']:,} {gauge['unit']}]" if gauge else "")
+
+    listing = "\n\n".join(f"Part {i}:\n" + "\n".join(map(spoken, part)) for i, part in enumerate(parts, 1))
+    choice = "" if len(kinds) == 1 else f"""
+- kind: "scene" for nearly all parts. Another kind only where the viewer has to see the real thing, such as the line of code that is wrong, or the line that is right: at most {TECHNICAL} parts. The kinds are:
+{chr(10).join(f"    - {name}: {USES[name]}" for name in kinds)}"""
+    prompt = f"""Choose the pictures of a short animated video. While Octavius talks, one large drawing fills the screen. While Balthazar answers, his face is seen.
+
+The topic: {sheet['topic']}
 
 The facts:
 {as_text(sheet)}
+{f"What the viewer has to know at the end: {idea['answer']}" if idea and idea.get("answer") else ""}
+{"The real things that it is about: " + ", ".join(step["thing"] for step in idea["steps"] if "thing" in step) + "." if idea and any("thing" in step for step in idea["steps"]) else ""}
 
 The script, in {len(parts)} parts:
 {listing}
 
-Kinds of pictures:
-{chr(10).join(f"- {name}: {USES[name]}" for name in choices)}
+Rules:
+- One clear thing in each picture. A viewer without sound sees at once what is talked about.
+- Show the real thing itself. If the part is about pistons, show a piston. If it is about the whole engine, show the engine.
+- A comparison from everyday life is welcome where it helps to understand, but only after the real thing was seen, and never more than two in the video. For example, phishing: Balthazar in a boat, and passwords bite.
+- Each part shows something else than the part before, or something else happens to it.
 
-For each part give:
-- picture: exactly what is drawn, with real names and values from the script, and what moves in it. One or two sentences. Only things that the chosen kind can draw. The characters stand beside it: never mention them, what they do or how they feel.
-- kind: the kind of picture that explains this part best. Take "text" for at most two parts, best for the first or the last.
-- goes_on: true if this part goes on with the same picture as the part before, for example because the example is taken one step further. The kind must then be the same. Two or three parts on one picture explain better than a new picture each time."""
-    schema = obj(parts=many(obj(picture=text(300), kind=one_of(choices), goes_on={"type": "boolean"}), len(parts), len(parts)))
-    answer = ask("animation director", prompt, schema, "You plan clear, simple pictures for technical videos.")
-    chunks = []
-    for number, (part, plan) in enumerate(zip(parts, answer["parts"]), 1):
-        goes_on = plan["goes_on"] and number > 1 and chunks[-1]["required_components"] == [plan["kind"]] and plan["kind"] != "text"
-        chunks.append({"id": f"chunk_{number:02}", "line_ids": [line["id"] for line in part], "estimated_duration_ms": max(1000, min(15000, sum(map(estimate, part)))), "visual_concept": plan["picture"],
-                       "preset": "concept_stage", "camera_note": "goes on with the picture before" if goes_on else "new picture", "required_assets": [], "required_components": [plan["kind"]], "transition": "cut" if goes_on else "zoom_through" if number == 2 else "wipe_left"})
-    return {"schema_version": "1.0", "kind": "story_chunks", "script_revision": script["revision"], "chunks": chunks}
+For each part:{choice}
+- what: the thing to see, as you would order the drawing: one to three words, a solid thing with a shape, such as "V8 engine", "crankshaft", "heart" or "banknote". Never an idea or a layout such as power, V-shape or danger: then take the thing that has it.
+- how_many: 1 for nearly all, also for a thing that has many parts. The exact number where the number is the point, such as 8 for eight cylinders. A large number for a heap that buries everything.
+- beside: a second thing, only if the part compares two things or something goes from one to the other. Else empty.
+- label: what is written under the thing: its name or the one number that counts, at most 14 letters. beside_label: the same for the second thing, else empty.
+- happens: what the thing does.
+- moment: the word that is spoken when it happens, copied from what Octavius says in this part.
+- balthazar: true only if he himself does something with the thing in a comparison. Then he stands beside it in place. Else false.
+- place: where that is. "stage" if balthazar is false."""
+    if mistakes:
+        prompt += block(mistakes, last)
+    fields = dict(what=text(40), how_many={"type": "integer", "minimum": 1, "maximum": 1000000000}, beside=text(40, 0), label=text(14, 0), beside_label=text(14, 0), happens=one_of(HAPPENS), moment=text(24), balthazar={"type": "boolean"}, place=one_of(places.PLACES))
+    if len(kinds) > 1:
+        fields = {"kind": one_of(kinds), **fields}
+    found = ask("animation director", prompt, obj(parts=many(obj(**fields), len(parts), len(parts))), "You make difficult things clear with one simple picture at a time.", think=True)
+    return [{"kind": "scene", **each} for each in found["parts"]]
+
+
+def sober(plans, parts, facts):
+    """Turns pictures into scenes where the director took too many technical ones, or a chart that has nothing to compare."""
+    out, technical, words = [], 0, 0
+    for part, plan in zip(parts, plans):
+        kind = plan["kind"]
+        if kind == "diagram.chart" and len(numbers(" ".join(line["text"] for line in part) + " " + facts)) < 2:
+            kind = "scene"
+        if kind == "text":
+            words += 1
+            kind = kind if words <= WORDS else "scene"
+        elif kind != "scene":
+            technical += 1
+            kind = kind if technical <= TECHNICAL else "scene"
+        out.append({**plan, "kind": kind})
+    return out
 
 
 def simple(schema, depth=0):
@@ -133,7 +207,7 @@ def described(component):
         return "; ".join(out) or "none"
     actions = [a for a in component["actions"] if a["name"] not in SKIPPED_ACTIONS]
     example = {k: v for k, v in component["example"]["props"].items() if k not in LAYOUT}
-    return "\n".join([f"{component['id']}: {component['description']}", f"props: {fields(component['props_schema'])}", f"Example of props: {json.dumps(example, ensure_ascii=False)}", "Actions:"]
+    return "\n".join([f"{component['id']}: {component['description']}", f"props: {fields(component['props_schema'])}", f"Example of props, about another topic, so take only its form and none of its words: {json.dumps(example, ensure_ascii=False)}", "Actions:"]
                      + [f"- {a['name']}: {a['description']} Example of params: {json.dumps(a['example'].get('params', {}), ensure_ascii=False)}" for a in actions])
 
 
@@ -151,7 +225,7 @@ def find_word(line, wanted):
     return None
 
 
-def picture(ask, component, chunk, lines, running=None, mistakes=(), sheet=None):
+def picture(ask, component, chunk, lines, running=None, mistakes=(), sheet=None, last_answer=None):
     """A visual of the storyboard. `running` is the visual that this chunk goes on with, with all its beats so far."""
     actions = [a for a in component["actions"] if a["name"] not in SKIPPED_ACTIONS]
     said = "\n".join(f"{line['id']} {line['speaker'].upper()}: {line['text']}" for line in lines)
@@ -179,13 +253,17 @@ Rules:
 - Everything in props is there from the start, unless an action brings it in later. Do not bring in something that is already there, and do not use anything before it is there.
 - Count correctly: check every number and index against the props."""
     if mistakes:
-        prompt += "\n\nYour last answer could not be used:\n" + "\n".join(f"- {m}" for m in mistakes) + "\nAvoid these mistakes."
+        prompt += block(mistakes, last_answer)
     beat = lambda a: obj(action={"const": a["name"]}, line=one_of(line["id"] for line in lines), word=text(24), params=simple(a["params_schema"]) if a["params_schema"].get("properties") else obj())
     fields = {} if running else {"props": simple(component["props_schema"])}
     if component["id"] == "diagram.table":  # One row compares nothing.
         fields.get("props", {}).get("properties", {}).get("rows", {})["minItems"] = 2
     fields["beats"] = many({"anyOf": [beat(a) for a in actions]}, 1, 6)
     answer = tidy(component["id"], ask("illustrator", prompt, obj(**fields), "You fill in exact data for technical diagrams. You never invent actions or parameters."))
+    if not running:
+        wrong = doubts(component["id"], answer["props"], component["example"]["props"], f"{said} {chunk['visual_concept']}", as_text(sheet) if sheet else "")
+        if wrong:
+            raise ProviderError(" ".join(wrong))
     by_id, beats, last = {line["id"]: line for line in lines}, [], (0, -1)
     order = [line["id"] for line in lines]
     for each in answer["beats"]:

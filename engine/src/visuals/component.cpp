@@ -11,7 +11,7 @@ const std::vector<ComponentType>& component_types() {
     static const std::vector<ComponentType> all = [] {
         std::vector<ComponentType> out;
         for (const auto make : {code_window_type, code_terminal_type, diagram_box_type, diagram_connector_type, diagram_flowchart_type, diagram_table_type, diagram_graph_type,
-                                diagram_chart_type, diagram_steps_type, diagram_math_type, memory_stack_heap_type, memory_blocks_type, data_array_type, ui_clock_type, ui_meter_type})
+                                diagram_chart_type, diagram_steps_type, diagram_math_type, memory_stack_heap_type, memory_blocks_type, data_array_type, ui_clock_type, ui_meter_type, backdrop_pattern_type})
             out.push_back(make());
         return out;
     }();

@@ -130,5 +130,6 @@ ComponentType memory_blocks_type();
 ComponentType data_array_type();
 ComponentType ui_clock_type();
 ComponentType ui_meter_type();
+ComponentType backdrop_pattern_type();
 
 }  // namespace ae

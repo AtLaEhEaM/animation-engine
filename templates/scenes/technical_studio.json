@@ -134,7 +134,37 @@
         "y": -54,
         "width": 2112,
         "height": 1004
-      }
+      },
+      "paint": "wall",
+      "art": [
+        {"shape": "rect", "at": [1056, 839], "size": [2112, 330], "corner_radius": 0, "fill": "wall_shade"},
+        {"shape": "line", "points": [[88, 0], [88, 674]], "stroke": "wall_shade", "stroke_width": 5},
+        {"shape": "line", "points": [[264, 0], [264, 674]], "stroke": "wall_shade", "stroke_width": 5},
+        {"shape": "line", "points": [[440, 0], [440, 674]], "stroke": "wall_shade", "stroke_width": 5},
+        {"shape": "line", "points": [[616, 0], [616, 674]], "stroke": "wall_shade", "stroke_width": 5},
+        {"shape": "line", "points": [[792, 0], [792, 674]], "stroke": "wall_shade", "stroke_width": 5},
+        {"shape": "line", "points": [[968, 0], [968, 674]], "stroke": "wall_shade", "stroke_width": 5},
+        {"shape": "line", "points": [[1144, 0], [1144, 674]], "stroke": "wall_shade", "stroke_width": 5},
+        {"shape": "line", "points": [[1320, 0], [1320, 674]], "stroke": "wall_shade", "stroke_width": 5},
+        {"shape": "line", "points": [[1496, 0], [1496, 674]], "stroke": "wall_shade", "stroke_width": 5},
+        {"shape": "line", "points": [[1672, 0], [1672, 674]], "stroke": "wall_shade", "stroke_width": 5},
+        {"shape": "line", "points": [[1848, 0], [1848, 674]], "stroke": "wall_shade", "stroke_width": 5},
+        {"shape": "line", "points": [[2024, 0], [2024, 674]], "stroke": "wall_shade", "stroke_width": 5},
+        {"shape": "rect", "at": [1056, 675], "size": [2132, 22], "corner_radius": 0, "fill": "wood", "stroke": "ink", "stroke_width": 7},
+        {"shape": "rect", "at": [176, 828], "size": [140, 220], "corner_radius": 8, "fill": "wall", "stroke": "ink", "stroke_width": 5},
+        {"shape": "rect", "at": [352, 828], "size": [140, 220], "corner_radius": 8, "fill": "wall", "stroke": "ink", "stroke_width": 5},
+        {"shape": "rect", "at": [528, 828], "size": [140, 220], "corner_radius": 8, "fill": "wall", "stroke": "ink", "stroke_width": 5},
+        {"shape": "rect", "at": [704, 828], "size": [140, 220], "corner_radius": 8, "fill": "wall", "stroke": "ink", "stroke_width": 5},
+        {"shape": "rect", "at": [880, 828], "size": [140, 220], "corner_radius": 8, "fill": "wall", "stroke": "ink", "stroke_width": 5},
+        {"shape": "rect", "at": [1056, 828], "size": [140, 220], "corner_radius": 8, "fill": "wall", "stroke": "ink", "stroke_width": 5},
+        {"shape": "rect", "at": [1232, 828], "size": [140, 220], "corner_radius": 8, "fill": "wall", "stroke": "ink", "stroke_width": 5},
+        {"shape": "rect", "at": [1408, 828], "size": [140, 220], "corner_radius": 8, "fill": "wall", "stroke": "ink", "stroke_width": 5},
+        {"shape": "rect", "at": [1584, 828], "size": [140, 220], "corner_radius": 8, "fill": "wall", "stroke": "ink", "stroke_width": 5},
+        {"shape": "rect", "at": [1760, 828], "size": [140, 220], "corner_radius": 8, "fill": "wall", "stroke": "ink", "stroke_width": 5},
+        {"shape": "rect", "at": [1936, 828], "size": [140, 220], "corner_radius": 8, "fill": "wall", "stroke": "ink", "stroke_width": 5},
+        {"shape": "rect", "at": [2112, 828], "size": [140, 220], "corner_radius": 8, "fill": "wall", "stroke": "ink", "stroke_width": 5},
+        {"shape": "rect", "at": [1056, 987], "size": [2132, 34], "corner_radius": 0, "fill": "wood", "stroke": "ink", "stroke_width": 7}
+      ]
     },
     {
       "id": "floor",
@@ -147,7 +177,27 @@
         "y": 950,
         "width": 2112,
         "height": 184
-      }
+      },
+      "paint": "floor",
+      "art": [
+        {"shape": "rect", "at": [1056, 7], "size": [2112, 14], "corner_radius": 0, "fill": "floor_shade"},
+        {"shape": "line", "points": [[0, 0], [0, 36.8]], "stroke": "floor_shade", "stroke_width": 5},
+        {"shape": "line", "points": [[520, 0], [520, 36.8]], "stroke": "floor_shade", "stroke_width": 5},
+        {"shape": "line", "points": [[1040, 0], [1040, 36.8]], "stroke": "floor_shade", "stroke_width": 5},
+        {"shape": "line", "points": [[1560, 0], [1560, 36.8]], "stroke": "floor_shade", "stroke_width": 5},
+        {"shape": "line", "points": [[2080, 0], [2080, 36.8]], "stroke": "floor_shade", "stroke_width": 5},
+        {"shape": "line", "points": [[0, 36.8], [2112, 36.8]], "stroke": "floor_shade", "stroke_width": 6},
+        {"shape": "line", "points": [[230, 36.8], [230, 98.1]], "stroke": "floor_shade", "stroke_width": 5},
+        {"shape": "line", "points": [[750, 36.8], [750, 98.1]], "stroke": "floor_shade", "stroke_width": 5},
+        {"shape": "line", "points": [[1270, 36.8], [1270, 98.1]], "stroke": "floor_shade", "stroke_width": 5},
+        {"shape": "line", "points": [[1790, 36.8], [1790, 98.1]], "stroke": "floor_shade", "stroke_width": 5},
+        {"shape": "line", "points": [[0, 98.1], [2112, 98.1]], "stroke": "floor_shade", "stroke_width": 6},
+        {"shape": "line", "points": [[460, 98.1], [460, 184]], "stroke": "floor_shade", "stroke_width": 5},
+        {"shape": "line", "points": [[980, 98.1], [980, 184]], "stroke": "floor_shade", "stroke_width": 5},
+        {"shape": "line", "points": [[1500, 98.1], [1500, 184]], "stroke": "floor_shade", "stroke_width": 5},
+        {"shape": "line", "points": [[2020, 98.1], [2020, 184]], "stroke": "floor_shade", "stroke_width": 5},
+        {"shape": "line", "points": [[0, 0], [2112, 0]], "stroke": "ink", "stroke_width": 8}
+      ]
     },
     {
       "id": "acoustic_panels",
@@ -160,7 +210,17 @@
         "y": 20,
         "width": 520,
         "height": 110
-      }
+      },
+      "art": [
+        {"shape": "path", "path": "M5.0 2.0L69.28571428571429 14.73469387755102L37.142857142857146 80.6530612244898Z", "fill": "accent", "stroke": "ink", "stroke_width": 5},
+        {"shape": "path", "path": "M79.28571428571429 14.73469387755102L143.57142857142858 23.224489795918366L111.42857142857144 91.26530612244898Z", "fill": "warn", "stroke": "ink", "stroke_width": 5},
+        {"shape": "path", "path": "M153.57142857142858 23.224489795918366L217.85714285714286 27.46938775510204L185.71428571428572 97.63265306122449Z", "fill": "danger", "stroke": "ink", "stroke_width": 5},
+        {"shape": "path", "path": "M227.85714285714286 27.46938775510204L292.14285714285717 27.46938775510204L260.0 99.75510204081633Z", "fill": "ok", "stroke": "ink", "stroke_width": 5},
+        {"shape": "path", "path": "M302.14285714285717 27.46938775510204L366.42857142857144 23.224489795918366L334.28571428571433 97.63265306122449Z", "fill": "accent", "stroke": "ink", "stroke_width": 5},
+        {"shape": "path", "path": "M376.42857142857144 23.224489795918366L440.7142857142857 14.734693877551024L408.57142857142856 91.26530612244899Z", "fill": "warn", "stroke": "ink", "stroke_width": 5},
+        {"shape": "path", "path": "M450.7142857142857 14.734693877551024L515.0 2.0L482.8571428571429 80.6530612244898Z", "fill": "danger", "stroke": "ink", "stroke_width": 5},
+        {"shape": "polyline", "points": [[0, 0], [74.3, 12.7], [148.6, 21.2], [222.9, 25.5], [297.1, 25.5], [371.4, 21.2], [445.7, 12.7], [520, 0]], "stroke": "ink", "stroke_width": 6}
+      ]
     },
     {
       "id": "shelf_left",
@@ -170,11 +230,26 @@
       "z": 1,
       "box": {
         "x": 40,
-        "y": 340,
+        "y": 440,
         "width": 150,
         "height": 24
       },
-      "optional": true
+      "optional": true,
+      "art": [
+        {"shape": "rect", "at": [22, -31], "size": [20, 62], "corner_radius": 3, "fill": "#E4572E", "stroke": "ink", "stroke_width": 5},
+        {"shape": "line", "points": [[17, -46], [27, -46]], "stroke": "ink", "stroke_width": 3},
+        {"shape": "rect", "at": [46.5, -45.5], "size": [27, 91], "corner_radius": 3, "fill": "#F3A712", "stroke": "ink", "stroke_width": 5},
+        {"shape": "line", "points": [[38, -75], [55, -75]], "stroke": "ink", "stroke_width": 3},
+        {"shape": "rect", "at": [73.5, -43], "size": [25, 86], "corner_radius": 3, "fill": "#2E86AB", "stroke": "ink", "stroke_width": 5},
+        {"shape": "line", "points": [[66, -70], [81, -70]], "stroke": "ink", "stroke_width": 3},
+        {"shape": "rect", "at": [98.5, -40.5], "size": [23, 81], "corner_radius": 3, "fill": "#A23B72", "stroke": "ink", "stroke_width": 5},
+        {"shape": "line", "points": [[92, -65], [105, -65]], "stroke": "ink", "stroke_width": 3},
+        {"shape": "rect", "at": [121.5, -38], "size": [21, 76], "corner_radius": 3, "fill": "#F7EFDC", "stroke": "ink", "stroke_width": 5},
+        {"shape": "line", "points": [[116, -60], [127, -60]], "stroke": "ink", "stroke_width": 3},
+        {"shape": "rect", "at": [75, 12], "size": [166, 24], "corner_radius": 4, "fill": "wood", "stroke": "ink", "stroke_width": 7},
+        {"shape": "path", "path": "M18 24L18 62L50 24Z", "fill": "wood", "stroke": "ink", "stroke_width": 5},
+        {"shape": "path", "path": "M132 24L132 62L100 24Z", "fill": "wood", "stroke": "ink", "stroke_width": 5}
+      ]
     },
     {
       "id": "shelf_right",
@@ -184,11 +259,25 @@
       "z": 1,
       "box": {
         "x": 1730,
-        "y": 340,
+        "y": 440,
         "width": 150,
         "height": 24
       },
-      "optional": true
+      "optional": true,
+      "art": [
+        {"shape": "rect", "at": [23.5, -40.5], "size": [23, 81], "corner_radius": 3, "fill": "#A23B72", "stroke": "ink", "stroke_width": 5},
+        {"shape": "line", "points": [[17, -65], [30, -65]], "stroke": "ink", "stroke_width": 3},
+        {"shape": "rect", "at": [46.5, -38], "size": [21, 76], "corner_radius": 3, "fill": "#F7EFDC", "stroke": "ink", "stroke_width": 5},
+        {"shape": "line", "points": [[41, -60], [52, -60]], "stroke": "ink", "stroke_width": 3},
+        {"shape": "rect", "at": [72, -35.5], "size": [28, 71], "corner_radius": 3, "fill": "#5FAD56", "stroke": "ink", "stroke_width": 5},
+        {"shape": "line", "points": [[63, -55], [81, -55]], "stroke": "ink", "stroke_width": 3},
+        {"shape": "path", "path": "M116 -34C70 -58 74 -96 94 -104C110 -86 114 -60 116 -34Z", "fill": "#4E9F5B", "stroke": "ink", "stroke_width": 5},
+        {"shape": "path", "path": "M116 -34C162 -52 160 -90 142 -100C124 -84 118 -60 116 -34Z", "fill": "#6CBF6A", "stroke": "ink", "stroke_width": 5},
+        {"shape": "path", "path": "M92 -40L140 -40L133 0L99 0Z", "fill": "#E4572E", "stroke": "ink", "stroke_width": 5},
+        {"shape": "rect", "at": [75, 12], "size": [166, 24], "corner_radius": 4, "fill": "wood", "stroke": "ink", "stroke_width": 7},
+        {"shape": "path", "path": "M18 24L18 62L50 24Z", "fill": "wood", "stroke": "ink", "stroke_width": 5},
+        {"shape": "path", "path": "M132 24L132 62L100 24Z", "fill": "wood", "stroke": "ink", "stroke_width": 5}
+      ]
     },
     {
       "id": "main_monitor",
@@ -205,7 +294,8 @@
       "screen": {
         "virtual_width": 1600,
         "virtual_height": 900
-      }
+      },
+      "paint": "background"
     },
     {
       "id": "left_monitor",
@@ -222,7 +312,8 @@
       "screen": {
         "virtual_width": 800,
         "virtual_height": 450
-      }
+      },
+      "paint": "background"
     },
     {
       "id": "right_monitor",
@@ -239,7 +330,8 @@
       "screen": {
         "virtual_width": 800,
         "virtual_height": 450
-      }
+      },
+      "paint": "background"
     },
     {
       "id": "desk",
@@ -252,7 +344,19 @@
         "y": 800,
         "width": 1040,
         "height": 200
-      }
+      },
+      "art": [
+        {"shape": "rect", "at": [520, 115], "size": [972, 170], "corner_radius": 0, "fill": "floor_shade", "stroke": "ink", "stroke_width": 7},
+        {"shape": "rect", "at": [155, 80.5], "size": [210, 65], "corner_radius": 6, "fill": "wood", "stroke": "ink", "stroke_width": 5},
+        {"shape": "rect", "at": [155, 151.5], "size": [210, 65], "corner_radius": 6, "fill": "wood", "stroke": "ink", "stroke_width": 5},
+        {"shape": "ellipse", "at": [155, 80.5], "size": [22, 22], "fill": "warn", "stroke": "ink", "stroke_width": 4},
+        {"shape": "ellipse", "at": [155, 151.5], "size": [22, 22], "fill": "warn", "stroke": "ink", "stroke_width": 4},
+        {"shape": "rect", "at": [885, 80.5], "size": [210, 65], "corner_radius": 6, "fill": "wood", "stroke": "ink", "stroke_width": 5},
+        {"shape": "rect", "at": [885, 151.5], "size": [210, 65], "corner_radius": 6, "fill": "wood", "stroke": "ink", "stroke_width": 5},
+        {"shape": "ellipse", "at": [885, 80.5], "size": [22, 22], "fill": "warn", "stroke": "ink", "stroke_width": 4},
+        {"shape": "ellipse", "at": [885, 151.5], "size": [22, 22], "fill": "warn", "stroke": "ink", "stroke_width": 4},
+        {"shape": "rect", "at": [520, 17], "size": [1064, 34], "corner_radius": 8, "fill": "wood", "stroke": "ink", "stroke_width": 7}
+      ]
     },
     {
       "id": "keyboard",
@@ -265,7 +369,12 @@
         "y": 782,
         "width": 280,
         "height": 24
-      }
+      },
+      "art": [
+        {"shape": "rect", "at": [140, 12], "size": [280, 24], "corner_radius": 6, "fill": "#F7EFDC", "stroke": "ink", "stroke_width": 5},
+        {"shape": "line", "points": [[12, 8.6], [268, 8.6]], "stroke": "ink", "stroke_width": 3},
+        {"shape": "line", "points": [[12, 16.3], [268, 16.3]], "stroke": "ink", "stroke_width": 3}
+      ]
     },
     {
       "id": "mouse",
@@ -278,7 +387,10 @@
         "y": 784,
         "width": 44,
         "height": 22
-      }
+      },
+      "art": [
+        {"shape": "path", "path": "M0 22Q0 0 22.0 0Q44 0 44 22Z", "fill": "#F7EFDC", "stroke": "ink", "stroke_width": 5}
+      ]
     },
     {
       "id": "coffee_cup",
@@ -292,7 +404,13 @@
         "width": 48,
         "height": 62
       },
-      "optional": true
+      "optional": true,
+      "art": [
+        {"shape": "ellipse", "at": [52, 27.9], "size": [26, 32], "fill": "#FFFFFF", "stroke": "ink", "stroke_width": 5},
+        {"shape": "rect", "at": [24, 31], "size": [48, 62], "corner_radius": 8, "fill": "danger", "stroke": "ink", "stroke_width": 5},
+        {"shape": "rect", "at": [24, 24.6], "size": [48, 12], "corner_radius": 0, "fill": "#F7EFDC"},
+        {"shape": "rect", "at": [24, 31], "size": [48, 62], "corner_radius": 8, "fill": "#00000000", "stroke": "ink", "stroke_width": 5}
+      ]
     }
   ],
   "framings": [

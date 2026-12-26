@@ -684,6 +684,20 @@ Shakes the picture during the clip.
 {"action": "shake", "duration_ms": 1000, "id": "camera_shake", "params": {"amplitude": 18}, "start_ms": 0, "target": "camera", "type": "action"}
 ```
 
+## `wobble`
+
+Sways a little for the whole clip, as if a person held the camera.
+
+| Name | Value | Default | Meaning |
+| --- | --- | --- | --- |
+| `amplitude` | number, 0 to 200 | `7` | How far it moves from the middle. In world units. |
+| `frequency` | number, 0.1 to 30 | `0.5` | Shakes per second. In Hz. |
+| `tilt` | number, 0 to 10 | `0.35` | How far it leans to either side. In degrees. |
+
+```json
+{"action": "wobble", "duration_ms": 1000, "id": "camera_wobble", "params": {"amplitude": 10}, "start_ms": 0, "target": "camera", "type": "action"}
+```
+
 ## `zoom_to`
 
 Changes the zoom and keeps it.

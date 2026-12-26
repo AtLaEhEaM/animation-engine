@@ -120,3 +120,4 @@ dialog::backdrop { background: rgb(0 0 0 / .6); }
 dialog h2 { margin-top: 0; }
 dialog p { margin: 8px 0 16px; }
 button.danger { border-color: var(--bad); color: var(--bad); }
+#download { margin-top: 10px; }

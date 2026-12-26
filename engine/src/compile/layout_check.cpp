@@ -4,6 +4,8 @@
 #include <cmath>
 #include <map>
 #include <set>
+#include <string>
+#include <tuple>
 
 namespace ae {
 namespace {
@@ -32,6 +34,7 @@ public:
             shown_.clear();
             hidden_.clear();
             for (const Layer& layer : stage.layers) {
+                if (layer.id == "background") continue;  // Scenery, not to be read, and it may run off the picture.
                 const Affine view = layer.screen_space ? Affine{} : view_of(camera, project_.width, project_.height);
                 for (const std::size_t node : layer.nodes) look(stage, node, view, 1.0, false);
             }
@@ -93,7 +96,12 @@ private:
         const double y = project_.height * kSafeArea - 1.0;
         if (box.left() >= x && box.top() >= y && box.right() <= project_.width - x && box.bottom() <= project_.height - y) return;
         outside_.insert(node.id);
-        warn(node, "W_OUTSIDE_SAFE_AREA", "\"" + node.id + "\" comes closer than 5% to the edge of the picture, where some players hide it.");
+        // The side where it is worst, in pixels, so that whoever mends it knows by how much.
+        const std::tuple<double, double, const char*> sides[] = {{box.left(), x, "left"}, {box.top(), y, "top"}, {project_.width - box.right(), x, "right"}, {project_.height - box.bottom(), y, "bottom"}};
+        const auto& [gap, needed, side] = *std::ranges::max_element(sides, {}, [](const auto& each) { return std::get<1>(each) - std::get<0>(each); });
+        const auto pixels = std::lround(gap);
+        warn(node, "W_OUTSIDE_SAFE_AREA", "\"" + node.id + "\" " + (pixels < 0 ? "goes " + std::to_string(-pixels) + " pixels beyond" : "is " + std::to_string(pixels) + " pixels from") + " the " + side + " edge of the picture. It has to stay " +
+                 std::to_string(std::lround(needed + 1.0)) + " pixels away, because some players hide what is closer.");
     }
 
     // Everything in `shown_` was drawn before the character, so it is behind.

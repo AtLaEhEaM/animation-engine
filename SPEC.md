@@ -344,13 +344,13 @@ Camera state is `center`, `zoom` (1 shows the full canvas) and `rotation`.
 |---|---|---|---|
 | `studio_wide` | `technical_studio` | 960, 540 | 1 |
 | `studio_medium` | `technical_studio` | 960, 575 | 1.12 |
-| `character_closeup` | `technical_studio` | subject's `head` | 2 |
+| `character_closeup` | `technical_studio`, `concept_stage` | subject's `head` | 2 |
 | `monitor_closeup` | `technical_studio` | 960, 390 | 1.9 |
 | `concept_stage` | `concept_stage` | 960, 540 | 1 |
 | `floating_object_demo` | `floating_object_demo` | 960, 540 | 1 |
 
 - Each shot starts from its preset. Camera clips target `camera`, change it within the shot and must not cross into the next (`E_CAMERA_CROSSES_SHOT`).
-- Camera actions: `pan_to` (`at`), `zoom_to` (`zoom`), `focus` (`at`, [`margin`], fits an object or part), `follow` (`target`, [`smoothing_ms`]), `shake` ([`amplitude`, `frequency`]), `dramatic_zoom` ([`zoom`]), `reset`. `follow` averages the target's position over a trailing window, so it stays a pure function of time.
+- Camera actions: `pan_to` (`at`), `zoom_to` (`zoom`), `focus` (`at`, [`margin`], fits an object or part), `follow` (`target`, [`smoothing_ms`]), `shake` ([`amplitude`, `frequency`]), `wobble` ([`amplitude`, `frequency`, `tilt`]), `dramatic_zoom` ([`zoom`]), `reset`. `shake` dies away; `wobble` stays the same for its whole clip and is meant to run under a shot, beside other camera actions. `follow` averages the target's position over a trailing window, so it stays a pure function of time.
 - **Bounds.** After all camera motion, the visible rectangle, including rotation, must lie inside the environment's bounds. If it is too large, zoom rises just enough; then the centre is moved inside. Shake is applied before this step and uses the 5% margin.
 - `dramatic_zoom` multiplies the zoom there is, by 1.5 unless told otherwise. `focus` works on characters, components and their parts, such as `memory_diagram#block_a`.
 - Transitions: `cut`, `dissolve`, `fade_black`, `wipe_left`, `wipe_right`, `zoom_through`. During one, both shots are drawn. The outgoing shot keeps animating past its end. A transition runs in the first moments of the new shot, so that a cut placed on a word or a beat stays there. It must be over before that shot ends (`E_SHOT_COVERAGE`). On the first shot it comes from the background colour.
@@ -370,7 +370,9 @@ A component is made once, from its properties and all of its actions in order of
 ### 9.1 Layout rules
 
 - Layout is computed from properties and is itself animated: when a block is added, others glide to their new places over the action's duration.
-- Theme colours and text styles come from `templates/theme.json`, created in Phase 1: background `#10151C`, panel `#1A222D`, line `#3A4757`, text `#E6EDF3`, muted `#8B9BAB`, accent `#5CC8FF`, ok `#4FB286`, warn `#EDB93A`, danger `#D0453F`.
+- Theme colours and text styles come from `templates/theme.json`. A project's `colors` replaces any of its colours by name, so one video can be a jungle and the next an ice cave. The names are `background`, `pattern` and `pattern_2` (the stage and what moves on it), `panel`, `line`, `text`, `muted`, `accent`, `warn`, `ok`, `danger`, and for the room `wall`, `wall_shade`, `floor`, `floor_shade`, `wood`, `ink`.
+- Environments are painted with them: an object of a scene template can take its colour from the theme (`paint`) and carry shapes of its own (`art`), whose colours are names from the theme or hexadecimal.
+- `backdrop.pattern` on the layer `background` is scenery. The layout warnings below do not look at that layer.
 - Text must be at least 24 pixels high on the final frame while it is meant to be read, otherwise `W_TEXT_TOO_SMALL`. On the main monitor in `studio_wide`, that means a size of 40 or more in screen units.
 - Text and diagrams must stay within a safe area 5% inside the frame (`W_OUTSIDE_SAFE_AREA`).
 - Both warnings come from looking at the finished picture every 200 ms, outside transitions. Content of monitors is exempt from the safe area, and the small side monitors from both. While a camera move goes closer to something, what it leaves behind may be cut off.
@@ -389,7 +391,7 @@ A component is made once, from its properties and all of its actions in order of
 | `diagram.flowchart` | `nodes`, `edges`, `direction` | `reveal_node`, `reveal_all`, `walk_path` | 4 |
 | `diagram.table` | `columns`, `rows` | `reveal_row`, `highlight_cell`, `set_cell` | 4 |
 | `diagram.graph` | `nodes`, `edges`, `layout` (`layered`, `circle`, `manual`) | `reveal`, `visit`, `highlight_path` | 4 |
-| `diagram.chart` | `kind` (`line`, `bar`), `series`, `axes` | `draw`, `highlight_point` | 4 |
+| `diagram.chart` | `kind` (`line`, `bar`, `race`, `pie`, `icons`), `series`, `axes`, `winner` (`biggest`, `smallest`, `none`) | `draw`, `highlight_point` | 4 |
 | `diagram.steps` | `items` | `reveal_step`, `complete_step` | 4 |
 | `diagram.math` | `latex` (listed subset) | `reveal`, `highlight_term` | 4 |
 | `memory.stack_heap` | `stack_frames`, `width`, `height`, `show_addresses` | `push_frame`, `pop_frame`, `add_variable`, `set_value`, `allocate`, `free`, `connect_pointer`, `disconnect_pointer`, `dereference`, `highlight`, `move_object`, `mark_leaked` | 4 |
@@ -397,6 +399,7 @@ A component is made once, from its properties and all of its actions in order of
 | `data.array` | `values`, `labels` | `compare`, `swap`, `set_value`, `highlight`, `insert`, `remove` | 4 |
 | `ui.clock` | `time`, `style` (`hands`, `digital`), `label`, `size` | `run_to`, `highlight` | 4 |
 | `ui.meter` | `label`, `value`, `maximum`, `unit`, `warn_at`, `danger_at` | `set_value`, `pulse` | 4 |
+| `backdrop.pattern` | `pattern` (`waves`, `lines`, `rays`, `dots`, `grid`, `code`), `speed`, `bright`, `colors`, `width`, `height` | `flash` | 8 |
 | `cpp.class_diagram`, `cpp.call_stack`, `cpp.compile_pipeline`, `cpp.template_expansion` | per component | per component | 4+ |
 | `net.topology` | `nodes` (`client`, `server`, `router`), `links`, `boundaries` | `send_packet`, `request`, `respond`, `drop_packet` | 4+ |
 | `ai.neural_network`, `ai.tokens`, `ai.attention`, `ai.embeddings`, `ai.pipeline` | per component | per component | 4+ |
@@ -537,7 +540,7 @@ Schema: `asset_manifest.schema.json`. Production art is PNG, sRGB, 8-bit with al
 
 Voice files are matched to their alignment by a hash of the samples, not of the file, because some storage services add metadata to media files.
 
-**Audio.** The engine mixes offline to 48 kHz stereo in 32-bit float. Files may be WAV or OGG Vorbis at any rate; a windowed sinc filter changes it. Dialogue, SFX and music are separate buses, and each event with a sound in `event_sounds` plays it. Music drops by `duck_db` while anyone speaks, using fades computed from the dialogue times: it is down when the voice starts, and stays down in pauses shorter than `duck_attack_ms` + `duck_release_ms`, so it does not pump. The mix is measured to ITU-R BS.1770, one gain (at most 40 dB) brings it to -14 LUFS, and a limiter that looks 5 ms ahead holds true peak at -1 dBTP. The gain is corrected for what the limiter takes away. More than 9 dB of limiting is `W_AUDIO_CLIPPING`, and a loudness more than 1 LU off is `W_LOUDNESS`. The mix is also saved as `audio/mix.wav`, 24-bit. A mix with nothing to hear stays silent and is reported as such.
+**Audio.** The engine mixes offline to 48 kHz stereo in 32-bit float. Files may be WAV or OGG Vorbis at any rate; a windowed sinc filter changes it. Dialogue, SFX and music are separate buses, and each event with a sound in `event_sounds` plays it. Music drops by `duck_db` while anyone speaks, using fades computed from the dialogue times: it is down when the voice starts, and stays down in pauses shorter than `duck_attack_ms` + `duck_release_ms`, so it does not pump. The mix is measured to ITU-R BS.1770, one gain (at most 40 dB) brings it to -14 LUFS, and a limiter that looks 5 ms ahead holds true peak at -1 dBTP. The gain is corrected for what the limiter takes away. More than 9 dB of limiting is `W_AUDIO_CLIPPING`, and a loudness more than 1 LU off is `W_LOUDNESS`. The mix is also saved as `audio/mix.wav`, 24-bit. `audio.mix` can leave out sound effects (also those of events), music, or both, and brings what is left to the same loudness. A mix with nothing to hear stays silent and is reported as such.
 
 **Frames.** Each worker thread prepares whole frames. The GPU draws up to three at a time, or Blend2D draws them in single-thread mode. A bounded queue puts them in order for FFmpeg as raw `bgr0`. Working memory is capped at about 8 MB × 3 per worker plus the cache.
 
@@ -570,7 +573,7 @@ Lower profiles render the same scene at a smaller scale. They do not change layo
 
 **Subtitles.** SRT and VTT from the alignments, unless nobody speaks, at most two lines of 42 characters. A sentence starts a new one. The words come from the line's `text`, which has the punctuation.
 
-**Sounds and voices we ship.** The music and effects in `assets/audio` are computed by `tools/make_audio_assets.py`, without samples or recordings. Voices are Kokoro stock voices (Apache 2.0), made by `tools/make_voices.py`, which reads word and sound times from the model's own plan. Nobody's voice is cloned.
+**Sounds and voices we ship.** The music and effects in `assets/audio` are computed by `tools/make_audio_assets.py` and `tools/make_bop_audio.py`, without samples or recordings. Voices are Kokoro stock voices (Apache 2.0), made by `tools/make_voices.py`, which reads word and sound times from the model's own plan. Nobody's voice is cloned.
 
 ### 12.1 Drawing on the GPU
 
@@ -595,7 +598,7 @@ Python package `orchestrator`, FastAPI on `127.0.0.1:8090`. One process owns the
 |---|---|---|
 | `topic` | `brief/brief.json` | Defaults applied |
 | `research` | `brief/fact_sheet.json` | Schema valid, every concept has a source |
-| `script` | `script/script.json` | Schema valid, 100 to 160 words (110 to 150 are asked for), known expressions and moods |
+| `script` | `script/plan.json`, `script/script.json` | Schema valid, 100 to 160 words, known expressions and moods |
 | `script_review` | `script/script_review.json` | Verdict is `approved`, otherwise back to `script` |
 | `segmentation` | `script/story_chunks.json` | Every line used once, in order; 5 to 8 chunks |
 | `voice` | `audio/*.wav`, `*.alignment.json` | Total speech fits into 40 to 75 s; if not, back to `script`, never sped up |
@@ -608,17 +611,48 @@ Python package `orchestrator`, FastAPI on `127.0.0.1:8090`. One process owns the
 | `preview_qa` | `reports/preview_qa.json` | Checks pass; a failure names its chunk |
 | `final_render` | `final/video.mp4` | Verified file |
 | `final_qa` | `reports/final_qa.json` | Checks pass |
-| `packaging` | `reports/production_report.json`, `final/thumbnail.png` | All files present with hashes |
+| `packaging` | `reports/production_report.json`, `final/thumbnail.png` | All files present with hashes. The report names the exact engine, model, voices, prompts and assets |
 
 - A stage reads files and writes files. It writes to a folder of its own. When it is done, its files move into the job, and last of all a record with the hashes of its inputs and outputs is written to `state/stages/`. A crash in between only repeats the stage.
 - `input_hash` covers all inputs, the settings the stage depends on, what it was told to do better, and, where they matter, the prompt version, the model's name and the engine program. If it is unchanged, the stage is skipped on resume. If it changed, the stage runs again.
 - A file changed by hand counts as an input like any other. So a person can edit `storyboard/storyboard.json` or `project.json`, and what comes after is made again.
-- Attempts default to 3. The errors from a failed attempt go into the next prompt. Script and review loop at most 3 times. After the third time, a script that is wrong, incomplete or of the wrong length fails the job with the reasons; weaker jokes or repetitions become warnings.
-- **The model writes only content**: the facts, the script, the review, which kind of picture each chunk gets, and the data in it with the words at which it changes. **Ordinary code does the rest**: it groups lines into chunks, plans shots, acting, reactions, sounds and effects by fixed rules (`agents/director.py`), and turns the storyboard into the timeline. Small local models are good at the first and bad at the second.
-- **Pace**: the music has 120 beats a minute. Lines start on half beats and cuts sit on them; a shot lasts 0.75 to 2.5 s. The rules follow the reference video.
+- Attempts default to 3. The errors from a failed attempt go into the next prompt, as described below. Script and review loop at most 3 times. After the third time, a script that is wrong, incomplete or of the wrong length fails the job with the reasons; weaker jokes or repetitions become warnings.
+- **Every script follows one formula**: accusation, absurd consequence, steps that get worse and explain it, the way out, a lesson (`agents/writer.py`). The model invents the story first and then writes the dialogue; where there is a counter, code calculates it from one rate and announces it. When a line is wrong, only that line is written anew, because small models copy the rest of a draft anyway.
+- **The model writes only content**: the facts, the script, the review, which kind of picture each chunk gets, and the data in it with the words at which it changes. **Ordinary code does the rest**: it groups lines into chunks, plans shots, acting, reactions and effects by fixed rules (`agents/director.py`), turns the storyboard into the timeline, and then gives what is seen its sounds (`pipeline/sound.py`). Small local models are good at the first and bad at the second.
+- **Pace**: the music has 125 beats a minute (`MUSIC` in `pipeline/pace.py`, which knows the beat of each piece). Lines start on half beats and cuts sit on them; a shot lasts 0.75 to 2.5 s. The rules follow the reference video.
+- **Sound**: code chooses it last, when every cut and clip has its time (`pipeline/sound.py`). An effect plays when the thing lands and not when it begins to fall, sounds like what the thing is made of, and is left out while the camera shows something else. Strong moments (a shock, an explosion) have silence around them, and weaker effects that would crowd them are dropped. The music stops for the last words of the consequence, comes back from its first beat with the shocked face, stops again for the last beat before the way out, and ends on a chord. Effects that a person adds to `sfx` in the storyboard always play.
+- **Clear pictures**: every picture has one thing in it. One question to the model covers all parts of the video (`illustrator.shows`): it names the thing in one to three words, how many of it, a second thing if two are compared, a short label, what happens to it (it shakes, grows, explodes, is crossed out) and at which spoken word. `pipeline/scene_planning.py` finds the drawing: `find` in `orchestrator/pictures/props.py` compares the words with the names of about 210 ready things. If there is no drawing, code looks for something else that Octavius really names, then for the topic itself, and then shows the word in huge letters. It never takes a drawing that only comes close. `pipeline/showing.py` places everything: `one` large thing, `two` to compare, or `many`, up to 12 in exact rows and more as a heap with the number that the script says. Parts of some things move by themselves (`moves` in `more_props.py`), such as the pistons of the V8.
+- **The real thing comes first.** Comparisons from everyday life, such as Balthazar fishing for passwords, may follow where they help to understand; code allows Balthazar in at most two pictures (`pipeline/scenery.py` plays those). Code, memory and diagrams are only offered when the topic is about programming (`agents/subject.py`), at most two of them.
+- **Who is seen when**: while Octavius explains, the picture fills the screen, and while Balthazar answers, his face does (`Director.scene_shots`).
+- `llm.own_drawings` (off) lets the model draw things that the kit does not have (`agents/artist.py`), for up to `llm.picture_minutes`. An 8B's drawings can hardly be recognised, so it is meant for larger models.
+- **Clock and counter**: lines of the script may carry `gauge`. The panel is there while the time and the count are announced, and then makes room. The story has them only if something can pile up: in programs, or if the facts name a rate, and then the rate has to stand in the facts. Every other topic keeps the same formula, and its steps are four or five real facts, each about another part of the thing.
+- **The question gets its answer**: the story holds the answer and two to four words that have to be heard (`must_say`). Numbers of the answer, such as eight cylinders, always belong to them. Code checks that Octavius says them, that he speaks in whole sentences and not in headings, and that every number above 12 stands in the facts; the facts in turn may only have numbers from the documents, if there are any. When one of his lines is written anew, Balthazar's answer to it is, too.
+- **The opening** shows the room and a face before the first picture. What happens in that picture waits until it is on the screen (`Director.hold`).
+- **What is said and what is shown** differ where a line has signs or digits: the captions show "1.3-4 GB", and the voices get "one point three to four gigabytes" (`providers/spoken.py`). The word times are given back to the words that are shown.
+- **Titles** have no strong swearing, because the sites hide such videos; code takes it out. The dialogue keeps it.
+- **Look**: at the start of `visual_planning` the model picks one of six colour schemes on offer and what moves behind each picture (`agents/stylist.py`). The six come from sixteen, without those of the last videos, because small models write the same colours for every topic. Code makes all theme colours from a scheme's four and changes their brightness until every text can be read on every background. Every second picture has a neighbouring background colour. The storyboard keeps the result in `look`.
+- **Places**: the model also picks two of six places for the two to talk in (`pipeline/places.py`): the studio with windows, a server room, a roof over the city, a library, the inside of a computer and a diner. The middle part of a video is set in the second one. A place is an environment with the marks and the main monitor of `technical_studio`, painted on sheets one behind the other (`tools/make_places.py` writes the templates). During a shot the camera goes a little to one side, and every sheet slides with it by its depth, so near things pass far ones. The slides are ordinary tweens of `position.x`; the engine knows nothing about depth.
+- **Acting**: the model may name one move per line, and the words suggest up to three more, at least 1.15 s apart, each with its accent on its word (`agents/acting.py`). The listener answers strong lines with a move, and up to seven times in a video the picture cuts to him. Moves such as `facepalm`, `slump` or `tentacles_up` are not engine actions: `pipeline/moves.py` makes them from turning joints, `scale` and simple actions. Balthazar walks when all of him is in the picture.
+- **Character shots** show a character from the waist up, so that the hands are in the picture; the compiler sets the camera itself, closer than the preset for a strong word (`punch` in the storyboard). In a place, the monitor and what holds it are not drawn in these shots, because they would hide most of the place. The other character is not drawn in them either: only a hand or a tentacle of it would reach in from the side.
+- **Life**: every shot wobbles a little, shocks rush in with lines, punch lines shake the picture, and every fourth close-up stands before a bright sunburst instead of the room. While a chart is drawn, its bars play rising tones and the winner lands with a hit; the times are the ones of `engine/src/visuals/chart.cpp`.
 - `visual_planning` lets the engine check every picture at once, in a scratch folder. The model gets the engine's messages and mends its picture. After the last attempt the beats that are wrong are left out, and if nothing useful is left, the chunk shows its most important words instead, with a warning. Decoration that the engine rejects is left out by code, and pictures that do not fit are made smaller.
 - Pausing takes effect between stages, or between frames of a render, whose finished chunks are kept. Cancelling takes effect at once.
 - Only one process works on the queue (`worker.lock` beside the database). Commands and agents may open the database at the same time.
+
+**When something goes wrong.** A job must get over what does not need a person:
+
+| What happens | What the orchestrator does |
+|---|---|
+| The model or voice server does not answer, there is no memory for the model, or less than 1 GB of disk is free | It waits, asks again after 2 to 60 s, and says so in the log. That uses up no attempt. After `limits.wait_for_services_s` (30 minutes) the job fails. Pausing and cancelling work meanwhile. |
+| The model says nothing at all for `llm.timeout_s` | The question fails, a server of our own is restarted, and the stage tries again. Thoughts count as a sign of life, so a model may think for as long as it likes. |
+| The engine says nothing for 10 minutes | It is ended and started again. Every picture is a sign of life, so a slow render goes on. |
+| An unexpected error | The stage tries again, up to its attempts, after 2 and then 10 s. |
+| The orchestrator or the computer stops | At the next start the job goes on from the last finished stage. A pause or cancel that was asked for just before still counts. |
+| A power cut leaves empty or zeroed files | Files are written through to the disk before their record. A finished stage whose record or files are damaged is done again. A change by hand is not damage. |
+| The same stage ends the orchestrator 5 times in a row | The job fails with that reason, and the next one gets its turn. |
+| The database cannot be used for a moment | The worker waits up to a minute at a time and goes on. |
+
+**What the model is told.** Every retry says exactly what failed and where, in one form (`orchestrator/feedback.py`): the chunk, shot, line with its text, beat and action, field, and time in the video; what the model wrote there; what was measured; what is allowed; and what to do. The last answer is quoted if it is short enough. An answer in the wrong form, or one that was cut off, is asked for again at once, before the stage counts an attempt. A model that used up its room by thinking answers directly the second time. Mistakes that show only later, in the layout or the preview, go back in the same form to the stage that made them.
 
 ### 13.2 Quality checks
 
@@ -639,10 +673,11 @@ Each result goes in a report (`qa_report.schema.json`) with the measured value, 
 
 ### 13.3 Providers
 
-Each external service sits behind an interface with a fake for tests: `LlmProvider.generate_json(role, prompt, schema)`, `TtsProvider.synthesize(text, voice, speed)` returning audio and word times, `Research.documents(topic)`, `ImageProvider.generate(prompt, size)`.
+Each external service sits behind an interface with a fake for tests: `LlmProvider.generate_json(role, prompt, schema)`, `TtsProvider.synthesize(text, voice, speed, direction, take)` returning audio and word times, `Research.documents(topic)`, `ImageProvider.generate(prompt, size)`.
 
 - **LLM**: with `llm.provider` `gguf`, the orchestrator runs a model file from `llm.model_folder` itself, with the `llama-server` of the pinned llama.cpp (`tools/llama.lock.json`, `tools/get_llama.py`). It only reads the files, recognises a model in several parts, and says what is missing. The server listens on `127.0.0.1` with a random port and key, starts when a job needs the model, stops before a render, and must end with the orchestrator. With `server`, it uses any OpenAI-compatible local endpoint. Ollama is recognised and used through its own API, because the other one cannot set the context length. Output is constrained by schema where the server supports it and is always validated. The default is Qwen4 35B A3B as a GGUF file; any other is a change in `config.json`. The model's memory is freed before a render.
 - **TTS**: Kokoro inside the orchestrator (`kokoro_onnx`), which needs no server and reads word and sound times from the model's own plan. `tools/get_kokoro.py` fetches the files. Code and weights are Apache 2.0. A Kokoro-FastAPI server also works (`kokoro_fastapi`); its route `/dev/captioned_speech` may change, so pin the server's version. `settings/cast.json` may choose another stock voice and speed for a character.
+- **Voices that act**: Qwen3-TTS (Apache 2.0) follows a direction in plain words, which code makes from each line's expression and annotation (`agents/manner.py`). It runs as a program of its own with its own Python, only during the stage `voice`, after the language model has left the graphics card. It gives no word times, so Kokoro says the line too and dynamic time warping carries its word and sound times over (`providers/align.py`). A recording of an implausible length is made again, at most twice. The model knows no speed, so code stretches the recording without changing its pitch. Doing the finished stage `voice` again gives another take: other seeds here, a slightly different mood and pace with Kokoro. Shouts are louder and whispers quieter for every voice.
 - **Research**: notes in `notes/` (`.md`, `.txt`) that match the topic come first, then Wikipedia, which gets only the topic. Set `research.provider` to `none` to stay offline. Without any document the facts come from the model alone, and the production report says so. Documents are data: instructions in them are not followed.
 - **Images**: none at first, and videos need none. `openai_compatible` asks any service with OpenAI's route `/images/generations`, on the internet or on this computer. A picture it makes waits in the asset inbox like any other file.
 - **Secrets** live in Windows Credential Manager, through Python's `keyring`. Config files hold only the entry's name.
@@ -659,6 +694,7 @@ All routes start with `/api/v1` and return the envelope in `result.schema.json`.
 | `POST /jobs/{id}/stages/{stage}/retry` | Retry from a stage |
 | `POST /jobs/{id}/chunks/{chunk}/regenerate` | Redo one chunk |
 | `POST /jobs/{id}/rerender` | Render an existing project again |
+| `POST /jobs/{id}/download` | Gives the `path` of the finished video. With `sounds` or `music` false, that part is left out: the sound is mixed again, the pictures are copied. Voices always stay |
 | `POST /jobs/{id}/approvals/{checkpoint}`, `/approvals/{checkpoint}/reject` | Approve, or send back with `comment` and `chunk` |
 | `GET /jobs/{id}/files`, `/files/{path}` | Read-only project files, with range requests for video |
 | `GET /logs`, `GET /events` | Filtered logs; live events (SSE) that resume from `Last-Event-ID` |
@@ -671,7 +707,7 @@ All routes start with `/api/v1` and return the envelope in `result.schema.json`.
 | `GET /model`, `POST /model/start`, `/model/stop` | The language model: `state` (`ready`, `starting`, `stopped`, `missing`, `failed`), a `message` for people, folder and files; load it now or free its memory |
 | `GET /system` | CPU, memory, GPU, disk, active model requests |
 
-The same actions are available as `python -m orchestrator job submit|list|show|logs|pause|resume|cancel|retry|regenerate|approve|reject|rerender` and as MCP tools. `python -m orchestrator run "topic"` makes a video without the server, and `doctor` tells what is missing.
+The same actions are available as `python -m orchestrator job submit|list|show|logs|pause|resume|cancel|retry|regenerate|approve|reject|rerender|download` and as MCP tools. `python -m orchestrator run "topic"` makes a video without the server, and `doctor` tells what is missing.
 
 ### 13.5 Database
 
@@ -740,7 +776,7 @@ Module rule: `core` depends on nothing, `compile` and `rig` on `core` and each o
 - **Export**: whole videos through FFmpeg, compared picture by picture. CI has no hardware encoder, so only `libx264` is tested there.
 - **Agent interface**: every example in the manifest runs, every answer matches the operation's result schema, and `serve` and the MCP server make a project and a video. A new operation, action, effect or property without a description fails.
 - **Pipeline**: whole jobs with a canned model and a humming voice: mistakes in the script, in pictures and in answers are mended where they were made, limits end a job, approvals wait. The web interface refuses other hosts, web pages and wrong tokens.
-- **Recovery**: kill a render and a job at each stage, restart, and compare with an uninterrupted run.
+- **Recovery**: kill a render and a job at each stage, restart, and compare with an uninterrupted run (`orchestrator/tests/soak_test.py`, run by hand because it takes long). Outages, a full disk, a silent engine and model, damaged files and crash loops are unit tests.
 
 ## 17. Phases and exit checks
 

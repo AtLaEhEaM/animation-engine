@@ -13,6 +13,7 @@ CREATE TABLE approvals (job TEXT NOT NULL, checkpoint TEXT NOT NULL, version TEX
 CREATE TABLE asset_reviews (number INTEGER PRIMARY KEY, file TEXT NOT NULL, sha256 TEXT NOT NULL, decision TEXT NOT NULL, comment TEXT, decided_at TEXT NOT NULL);
 CREATE INDEX events_of_job ON events(job, number);
 """]
+CRASHES = 5  # So many times in a row may the same stage take the orchestrator down with it.
 STAGE_LISTS = ("inputs", "outputs", "errors")
 
 
@@ -110,13 +111,26 @@ class Store:
             return found[0]["id"]
 
     def recover(self):
-        """After a crash: what was running goes back into the queue. Finished stages stay finished."""
+        """After a crash: what was running goes back into the queue. Finished stages stay finished. What a person asked
+        for in the meantime is done, and a stage that crashes everything again and again does not get another turn."""
+        self.run("UPDATE attempts SET ended_at = ?, result = 'interrupted' WHERE result IS NULL", utc_now())
         self.run("UPDATE stages SET status = 'pending', activity = 'none' WHERE status = 'running'")
-        jobs = [row["id"] for row in self.rows("SELECT id FROM jobs WHERE state = 'running'")]
-        for id in jobs:
+        jobs = self.rows("SELECT id, wish, current_stage FROM jobs WHERE state = 'running'")
+        for id, wish, stage in [(row["id"], row["wish"], row["current_stage"]) for row in jobs]:
+            last = [row["result"] for row in self.rows("SELECT result FROM attempts WHERE job = ? AND stage = ? ORDER BY number DESC LIMIT ?", id, stage, CRASHES)]
+            if wish in ("cancel", "pause"):
+                self.set_job(id, state={"cancel": "cancelled", "pause": "paused"}[wish], wish=None)
+                self.event({"cancel": "Cancelled.", "pause": "Paused. What is finished is kept."}[wish], job=id)
+                continue
+            if last == ["interrupted"] * CRASHES:
+                said = f"The orchestrator stopped {CRASHES} times in a row during {stage}, so this job may be the reason. The jobs after it go on. To try again: job resume."
+                self.set_stage(id, stage, status="failed", errors=[{"code": "E_STAGE", "severity": "error", "message": said}])
+                self.set_job(id, state="failed", wish=None)
+                self.event(said, job=id, stage=stage, severity="error")
+                continue
             self.set_job(id, state="queued")
             self.event("The orchestrator had stopped during this job. It goes on from the last finished stage.", job=id, severity="warning")
-        return jobs
+        return [row["id"] for row in jobs]
 
     # ---- Approvals ----
 

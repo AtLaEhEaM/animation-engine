@@ -1,10 +1,10 @@
 """What people and agents can do with jobs, and the worker that does the jobs. The web interface, the command line and
 the MCP tools all use this, so an action means the same everywhere."""
-import os, re, secrets, shutil, threading, time
+import os, re, secrets, shutil, subprocess, threading, time, traceback
 
 from . import providers
 from .documents import problems, replace, schema
-from .engine import Engine
+from .engine import Engine, EngineError
 from .providers.local_model import SERVER
 from .pipeline.runner import Record, Runner
 from .pipeline.stages import REJECTED, REPAIRS, REVIEWS, STAGES
@@ -24,6 +24,7 @@ class Missing(Refused):
 class Desk:
     def __init__(self, config, store=None):
         self.config, self.store = config, store or Store(config.database)
+        self.mixing = threading.Lock()
 
     def job(self, id):
         found = self.store.job(id)
@@ -119,7 +120,9 @@ class Desk:
                     record.again("visual_planning", "; ".join(pictures[chunk]["mistakes"]), chunk)
         elif stage not in ORDER:
             raise Refused(f"There is no stage called {stage}. The stages are: {', '.join(ORDER)}.")
-        if next(s for s in STAGES if s.id == stage).model:
+        # Finished recordings that are wanted again have to sound different. After a failure, the lines that worked are kept.
+        done = any(s["id"] == stage and s["status"] == "completed" for s in job["stages"])
+        if next(s for s in STAGES if s.id == stage).model or stage == "voice" and done:
             record.again(stage)
         else:
             record.forget(stage)
@@ -147,6 +150,37 @@ class Desk:
         self._reset(id, "final_render")
         self._queue(id, "Renders the video again.")
         return self.job(id)
+
+    def download(self, id, sounds=True, music=True):
+        """The finished video, without its sound effects or its music if they are not wanted. Returns the path of the file."""
+        job = self._idle(id)
+        folder, video = self.config.jobs / id, "final/video.mp4"
+        if next(s for s in job["stages"] if s["id"] == "final_render")["status"] != "completed" or not (folder / video).is_file():
+            raise Refused("The final video is not finished yet.")
+        if sounds and music:
+            return video
+        without = "sounds_and_music" if not sounds and not music else "music" if sounds else "sounds"
+        name = f"final/video_without_{without}.mp4"
+        with self.mixing:
+            if (folder / name).is_file() and (folder / name).stat().st_mtime >= (folder / video).stat().st_mtime:
+                return name
+            engine = Engine(self.config.engine, self.config.jobs, "cpu", home=self.config.home)  # Its own, so that it does not wait for a video that is being made.
+            sound, unfinished = folder / f"audio/mix_without_{without}.wav", folder / f"state/{without}.mp4"
+            try:
+                engine.do("audio.mix", project=str(folder), without=without)
+                # Only the sound is made anew. The pictures are copied as they are.
+                done = subprocess.run([self.config.tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-i", str(folder / video), "-i", str(sound), "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(unfinished)],
+                                      capture_output=True, timeout=300)
+                if done.returncode:
+                    raise Refused("FFmpeg could not make this version: " + done.stderr.decode(errors="replace")[:300])
+                replace(unfinished, folder / name)
+            except (EngineError, OSError, subprocess.TimeoutExpired) as error:
+                raise Refused(f"This version could not be made: {error}") from None
+            finally:
+                engine.close()
+                sound.unlink(missing_ok=True)
+                unfinished.unlink(missing_ok=True)
+        return name
 
     def approve(self, id, checkpoint, comment=None):
         self._waiting(id, checkpoint)
@@ -252,7 +286,7 @@ class Worker:
         self.engine = engine or Engine(config.engine, config.jobs, config["render"].get("renderer", "auto"), config.tool("ffmpeg"), config.home)
         made = providers.make(config)
         self.runner = Runner(store, config, self.engine, llm or made["llm"], tts or made["tts"], research or made["research"])
-        self.thread, self.now, self.settings = None, None, None
+        self.thread, self.now, self.settings, self.lost = None, None, None, False
 
     def start(self):
         """False if another process works on the jobs already."""
@@ -269,17 +303,34 @@ class Worker:
         self.settings = config
 
     def _loop(self):
+        trouble = 0
         while not self.runner.stopping.is_set():
-            if self.settings:
-                self.config, self.settings = self.settings, None
-                self.runner.config = self.config
-                self.runner.llm, self.runner.tts, self.runner.research = providers.make(self.config).values()
-            self.now = self.store.next_job()
-            if self.now:
-                self.runner.run(self.now)
-                self.now = None
-            else:
-                self.runner.stopping.wait(0.5)
+            try:
+                self._turn()
+                trouble = 0
+            except Exception as error:  # For example a full disk or a locked database. The worker must outlive it.
+                trouble += 1
+                try:
+                    self.store.event(f"The orchestrator could not go on: {error}. It tries again.", self.now, severity="error", data={"trace": traceback.format_exc()})
+                except Exception:
+                    pass
+                self.runner.stopping.wait(min(60, 2 ** trouble))
+                self.lost = True
+
+    def _turn(self):
+        if self.lost:
+            self.store.recover()
+            self.lost = False
+        if self.settings:
+            self.config, self.settings = self.settings, None
+            self.runner.config = self.config
+            self.runner.llm, self.runner.tts, self.runner.research = providers.make(self.config).values()
+        self.now = self.store.next_job()
+        if self.now:
+            self.runner.run(self.now)
+            self.now = None
+        else:
+            self.runner.stopping.wait(0.5)
 
     def stop(self):
         self.runner.stopping.set()

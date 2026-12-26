@@ -30,12 +30,20 @@ struct SpriteData {
     std::optional<Color> tint;
 };
 
+// A shape painted on such a box. Its place counts from the middle of the box.
+struct PlacedArt {
+    Affine at;
+    ShapeData shape;
+};
+
 // A box that belongs to the environment, drawn from its asset if the project pins it.
 struct EnvironmentBox {
     enum class Role { background, prop, screen, decoration };
     Role role = Role::background;
     Vec2 size;
     Color color;
+    Color ink;
+    std::vector<PlacedArt> art;
     std::string asset;
     Vec2 screen;  // Virtual size of the #screen slot, or 0, 0.
 };

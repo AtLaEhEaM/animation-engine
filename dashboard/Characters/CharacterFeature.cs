@@ -47,12 +47,14 @@ public static partial class CharacterFeature
         api.MapGet("", async (CastFile cast) =>
         {
             var voices = await Template(home, "voices.json");
+            var acting = await CanAct(home);
             var all = new JsonArray();
             foreach (var id in Ids)
             {
                 var saved = cast.Of(id);
                 var wardrobe = await Template(home, "wardrobes", id + ".json");
                 var offer = voices["characters"]![id]!;
+                if (!acting) offer["voices"] = new JsonArray([.. offer["voices"]!.AsArray().Where(voice => !Acts(voice!)).Select(voice => voice!.DeepClone())]);
                 all.Add(new JsonObject
                 {
                     ["id"] = id,
@@ -83,6 +85,23 @@ public static partial class CharacterFeature
             cast.Save(id, choice);
             return Results.NoContent();
         });
+    }
+
+    /// <summary>Voices that follow directions such as "whisper". They need a model of their own, named in config.json.</summary>
+    private static bool Acts(JsonNode voice) => voice["id"]!.GetValue<string>().StartsWith("qw_", StringComparison.Ordinal);
+
+    private static async Task<bool> CanAct(EngineHome home)
+    {
+        var path = Path.Combine(home.Folder, "config.json");
+        if (!File.Exists(path)) return false;
+        try
+        {
+            return !string.IsNullOrWhiteSpace(JsonNode.Parse(await File.ReadAllTextAsync(path))?["tts"]?["expressive"]?["model"]?.GetValue<string>());
+        }
+        catch (Exception problem) when (problem is System.Text.Json.JsonException or IOException or InvalidOperationException)
+        {
+            return false;  // The video service says what is wrong with the file.
+        }
     }
 
     private static async Task<JsonNode> Template(EngineHome home, params string[] path) =>

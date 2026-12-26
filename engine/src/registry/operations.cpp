@@ -314,11 +314,13 @@ Outcome mix_audio(const Session& session, const Json& params) {
     const auto checked = check_project(session, params["project"].get<std::string>(), out);
     if (!checked) return out;
     try {
-        const MixedSound mixed = mix_project(checked->valid, checked->library, out.diagnostics);
+        const std::string without = params.value("without", "");
+        const std::string name = without.empty() ? "audio/mix.wav" : "audio/mix_without_" + without + ".wav";
+        const MixedSound mixed = mix_project(checked->valid, checked->library, out.diagnostics, without != "sounds" && without != "sounds_and_music", without != "music" && without != "sounds_and_music");
         const auto wav = encode_wav(mixed.sound);
-        if (!write_file_atomic(checked->valid.files.folder / "audio" / "mix.wav", wav)) return fail(out, Exit::file_error, "E_IO", "Cannot write \"audio/mix.wav\".");
+        if (!write_file_atomic(checked->valid.files.folder / name, wav)) return fail(out, Exit::file_error, "E_IO", "Cannot write \"" + name + "\".");
         out.data = {{"audio", describe_mix(mixed)}, {"duration_ms", static_cast<std::int64_t>(mixed.sound.frames()) * 1000 / kSampleRate}};
-        out.outputs.push_back(output_of("audio", "audio/mix.wav", wav));
+        out.outputs.push_back(output_of("audio", name, wav));
     } catch (const ExportError& error) {
         fail(out, Exit::invalid, error.code, error.what());
     }
@@ -471,7 +473,8 @@ const std::vector<Operation>& operations() {
         {"engine.gpu_check", {"gpu-check"}, "", Access::render, "Draws up to 60 frames of a project with the graphics card and the CPU, and compares looks, repeatability and speed.", {project_folder()},
          parsed(R"json({ "type": "object", "required": ["renderer", "frames", "width", "height", "repeatable", "looks_the_same", "lowest_psnr_db", "largest_difference", "workers", "ms_per_frame"], "properties": { "repeatable": { "type": "boolean" }, "looks_the_same": { "type": "boolean" } } })json"),
          {{"project", "my_video"}}, gpu_check},
-        {"audio.mix", {"audio", "mix"}, "mix_audio", Access::render, "Mixes the sound of a project into audio/mix.wav and measures its loudness, without drawing anything. Rendering a video does this too.", {project_folder()},
+        {"audio.mix", {"audio", "mix"}, "mix_audio", Access::render, "Mixes the sound of a project into audio/mix.wav and measures its loudness, without drawing anything. Rendering a video does this too. With \"without\", it writes audio/mix_without_<what>.wav instead.",
+         {project_folder(), {"without", "--without", choice("What to leave out. Voices always stay.", {"sounds", "music", "sounds_and_music"})}},
          parsed(R"json({ "type": "object", "required": ["audio", "duration_ms"], "properties": { "duration_ms": { "type": "integer" }, "audio": { "type": "object", "required": ["silent"], "properties": { "silent": { "type": "boolean" }, "loudness_lufs": { "type": "number" }, "true_peak_db": { "type": "number" }, "gain_db": { "type": "number" }, "limiter_db": { "type": "number" } } } } })json"),
          {{"project", "my_video"}}, mix_audio},
         {"render.preview", {"render", "preview"}, "render_preview", Access::render, "Makes a small video with sound, of the whole project or one chunk, in previews/. Every preview gets a new number.", for_rendering({project_folder(), {"chunk", "--chunk", text("Only this chunk.")}, profile("preview")}),

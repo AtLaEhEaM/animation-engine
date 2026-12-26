@@ -72,10 +72,8 @@ def test_corrections(animator, folder):
     answers["script reviewer"].insert(0, unhappy)
     # The first draft is far too short.
     short = copy.deepcopy(answers["scriptwriter"][0])
-    short["exchanges"] = short["exchanges"][:6]
-    for turn in short["exchanges"]:
-        for line in [turn["balthazar"], *turn["octopus"]]:
-            line["text"] = "Too short."
+    for step in short["steps"]:
+        step["balthazar"]["text"] = step["octopus"]["text"] = "Too short."
     answers["scriptwriter"].insert(0, short)
     # A picture uses a cell that does not exist.
     kind = next(iter(k for k in answers["illustrator"] if k.startswith("memory.array") or k.startswith("diagram")))
@@ -85,25 +83,26 @@ def test_corrections(animator, folder):
         assert studio.attempts(id, "research") == ["failed", "completed"]
         assert studio.attempts(id, "script_review") == ["sent_back", "completed"] and studio.attempts(id, "script") == ["completed", "completed"]
         prompts = studio.asked("scriptwriter")
-        assert len(prompts) == 3 and "It has only" in prompts[1] and "Say that the list is sorted." in prompts[2]
+        assert len(prompts) == 2 and "It has only" in prompts[1]
+        assert ["Say that the list is sorted." in prompt for prompt in studio.asked("script doctor")] == [True], "only that line is written anew"
         assert studio.store.job(id)["stages"][3]["status"] == "completed" and not problems(studio.store.job(id), "job")
         story = read_json(studio.folder(id) / "script/story_chunks.json")["chunks"]
         assert not problems(read_json(studio.folder(id) / "storyboard/storyboard.json"), "storyboard")
+        # A shot of one character shows that one only, and both are there at the end.
+        clips = read_json(studio.folder(id) / "timeline/timeline.json")["clips"]
+        shown = sorted((c for c in clips if c["type"] == "set" and c["property"] == "visible" and c["target"] in ("balthazar", "octopus")), key=lambda c: c["start_ms"])
+        assert shown and {c["target"]: c["value"] for c in shown} == {"balthazar": True, "octopus": True}
+        assert len({(c["target"], c["start_ms"]) for c in shown}) == len(shown)
         warned = read_json(studio.folder(id) / "state/stages/research.json")["warnings"]
         assert "language model alone" in warned[0]
 
         # One chunk anew: its picture is asked for again, the others are not.
-        before = len(studio.asked("illustrator"))
-        chunk = next(c["id"] for c in story if c["required_components"] != ["text"] and c["camera_note"] == "new picture")
+        before = len(studio.asked("animation director"))
+        chunk = next(c["id"] for c in story if c["required_components"] == ["scene"])
         studio.desk.regenerate(id, chunk, "Fewer boxes, please.")
         studio.wait(id)
-        new = studio.asked("illustrator")[before:]
-        going_on = 1
-        for following in story[[c["id"] for c in story].index(chunk) + 1:]:
-            if not following["camera_note"].startswith("goes on"):
-                break
-            going_on += 1
-        assert 1 <= len(new) <= going_on and "Fewer boxes, please." in new[0], len(new)
+        new = studio.asked("animation director")[before:]
+        assert len(new) == 1 and "Fewer boxes, please." in new[0], len(new)
         assert studio.attempts(id, "voice") == ["completed"], "nothing before the picture is done again"
 
         # A change by hand counts, and only what depends on it is done again.
@@ -146,13 +145,14 @@ def test_limits(animator, folder):
     with Studio(animator, folder, answers, until="script_review") as studio:
         id = studio.desk.submit("Binary search")["id"]
         studio.wait(id, "failed")
-        assert studio.attempts(id, "script_review") == ["sent_back", "sent_back", "failed"]
+        assert studio.attempts(id, "script_review") == [*["sent_back"] * 5, "failed"]  # Once with new facts, too.
+        assert studio.attempts(id, "research") == ["completed"] * 2 and "It is wrong." in studio.asked("researcher")[1]
         assert "accuracy" in studio.desk.job(id)["stages"][3]["errors"][0]["message"]
         for review in studio.llm.answers["script reviewer"]:
             review["checks"]["accuracy"]["passed"] = True
         studio.desk.retry(id)  # Begins with a new script.
         studio.wait(id)
-        assert studio.attempts(id, "script_review")[3:] == ["completed"] and len(studio.attempts(id, "script")) == 4
+        assert studio.attempts(id, "script_review")[6:] == ["completed"] and len(studio.attempts(id, "script")) == 7
 
 
 def test_approvals(animator, folder):

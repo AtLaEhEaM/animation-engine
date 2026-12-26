@@ -38,7 +38,7 @@ struct RenderReport {
 RenderReport render_video(const Renderer& renderer, const ValidProject& valid, const Library& library, const RenderRequest& request, Diagnostics& diagnostics);
 
 // The sound of a whole project, with warnings about its levels. Throws ExportError.
-MixedSound mix_project(const ValidProject& valid, const Library& library, Diagnostics& diagnostics);
+MixedSound mix_project(const ValidProject& valid, const Library& library, Diagnostics& diagnostics, bool sounds = true, bool music = true);
 // Its levels, as the results of renders have them.
 Json describe_mix(const MixedSound& mixed);
 

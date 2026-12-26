@@ -85,6 +85,53 @@
           "transition": {
             "type": "string",
             "minLength": 1
+          },
+          "shows": {
+            "type": "object",
+            "description": "What a chunk with the component scene shows: one clear thing, named by the model. orchestrator/pipeline/scene_planning.py finds its drawing.",
+            "additionalProperties": false,
+            "required": [
+              "what",
+              "how_many",
+              "beside",
+              "label",
+              "beside_label",
+              "happens",
+              "moment",
+              "balthazar",
+              "place"
+            ],
+            "properties": {
+              "what": {
+                "type": "string",
+                "minLength": 1
+              },
+              "how_many": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "beside": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "beside_label": {
+                "type": "string"
+              },
+              "happens": {
+                "type": "string"
+              },
+              "moment": {
+                "type": "string"
+              },
+              "balthazar": {
+                "type": "boolean"
+              },
+              "place": {
+                "type": "string"
+              }
+            }
           }
         }
       },

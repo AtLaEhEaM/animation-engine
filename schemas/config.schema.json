@@ -119,10 +119,17 @@
           "type": "string",
           "enum": [
             "gguf",
-            "server"
+            "server",
+            "agent"
           ],
           "default": "server",
-          "description": "gguf: the engine runs a model file from model_folder itself. server: Ollama, LM Studio or another program at \"endpoint\" runs it."
+          "description": "gguf: the engine runs a model file from model_folder itself. server: Ollama, LM Studio or another program at \"endpoint\" runs it. agent: an agent such as Claude answers, through files in \"folder\"."
+        },
+        "folder": {
+          "type": "string",
+          "minLength": 1,
+          "default": "database/questions",
+          "description": "Where the questions to an agent are written, and where it puts its answers. Only for agent."
         },
         "model_folder": {
           "type": "string",
@@ -150,6 +157,18 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 10
+        },
+        "picture_minutes": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 240,
+          "default": 15,
+          "description": "How long the model may draw things itself for one video, if llm.own_drawings is on."
+        },
+        "own_drawings": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether the model draws things that the kit does not have. For large models: what an 8B draws can hardly be recognised. Without it, the video shows the word instead."
         },
         "secret_ref": {
           "type": "string",
@@ -246,6 +265,21 @@
               "maximum": 2
             }
           }
+        },
+        "expressive": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Voices that act, with the IDs qw_aiden, qw_ryan, qw_dylan and qw_fu. Only for kokoro_onnx, which gives their word times. Without it they are not on offer.",
+          "properties": {
+            "python": {
+              "type": "string",
+              "description": "The Python program of an environment with the package qwen-tts and PyTorch."
+            },
+            "model": {
+              "type": "string",
+              "description": "The folder of Qwen3-TTS-12Hz-1.7B-CustomVoice."
+            }
+          }
         }
       }
     },
@@ -338,6 +372,13 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 8
+        },
+        "wait_for_services_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 86400,
+          "default": 1800,
+          "description": "How long a job waits for a language model or voice server that does not answer, or for free disk space, before it fails."
         }
       }
     },

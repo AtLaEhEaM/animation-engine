@@ -82,6 +82,43 @@
             "type": "number",
             "minimum": 0,
             "maximum": 1
+          },
+          "part": {
+            "type": "string",
+            "enum": [
+              "statement",
+              "consequence",
+              "step",
+              "fix",
+              "lesson"
+            ],
+            "description": "Where the line stands in the formula of the video. Lines come in this order."
+          },
+          "gauge": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "clock",
+              "count",
+              "unit"
+            ],
+            "description": "The clock and the counter that are shown from this line on, until the next line that has them.",
+            "properties": {
+              "clock": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 14
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "unit": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 20
+              }
+            }
           }
         },
         "if": {

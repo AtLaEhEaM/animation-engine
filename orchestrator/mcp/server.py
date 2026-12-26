@@ -143,6 +143,8 @@ def job_tools(settings):
         ("cancel_job", "Stops a job.", ["id"], id, lambda desk, id: short(desk.cancel(id)), False),
         ("retry_job", "Does a stage of a job again, and what depends on it.", ["id"], {**id, "stage": text("By default the stage that failed.", enum=[stage.id for stage in STAGES])}, lambda desk, id, stage=None: short(desk.retry(id, stage)), False),
         ("regenerate_job_chunk", "Makes a new picture for one chunk of a job and renders the video again.", ["id", "chunk"], {**id, "chunk": text("For example chunk_03."), **comment}, lambda desk, **given: short(desk.regenerate(**given)), False),
+        ("download_job", "Gives the finished video of a job as a file, without its sound effects or its music if they are not wanted. Voices always stay.", ["id"], {**id, "sounds": {"type": "boolean", "description": "With sound effects. By default true."}, "music": {"type": "boolean", "description": "With background music. By default true."}},
+         lambda desk, id, sounds=True, music=True: {"video": f"{desk.job(id)['directory']}/{desk.download(id, sounds, music)}"}, False),
         ("reject_job", "Sends the work back that a job wants approved, with a comment.", ["id", "checkpoint", "comment"], {**id, **checkpoint, **comment, "chunk": text("Only the picture of this chunk.")}, lambda desk, **given: short(desk.reject(**given)), False)]
     # There is no tool to approve: approvals are there so that a person looks.
     return {name: (types.Tool(name=name, description=about, input_schema={"type": "object", "additionalProperties": False, "required": needed, "properties": fields},

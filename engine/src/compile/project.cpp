@@ -34,7 +34,8 @@ std::int64_t whole(const Json& value) { return static_cast<std::int64_t>(value.g
 class MeaningChecker {
 public:
     MeaningChecker(const ProjectFiles& files, const Library& library, Diagnostics& diagnostics)
-        : files_(files), library_(library), diagnostics_(diagnostics), project_(files.project.value()), timeline_(files.timeline.value()) {}
+        : files_(files), library_(library), diagnostics_(diagnostics), project_(files.project.value()), timeline_(files.timeline.value()),
+          theme_(library.theme_in(project_.value("colors", Json::object()))), look_(std::make_shared<const Theme>(Theme::from(theme_, library.look()->fonts))) {}
 
     void run(ValidProject& out) {
         check_stages();
@@ -54,6 +55,8 @@ public:
             // Distances need every value before them to be right.
             if (diagnostics_.ok()) finish_actions();
         }
+        out.theme = theme_;
+        out.look = look_;
         out.start_ms = std::move(start_);
         for (const auto& [id, item] : items_) out.length_ms.emplace(id, item.length_ms);
         out.clips = std::move(primitives_);
@@ -357,7 +360,7 @@ private:
             std::stable_sort(actions.begin(), actions.end(), [](const ComponentAction& a, const ComponentAction& b) { return std::pair(a.start, a.end) < std::pair(b.start, b.end); });
             bool ok = true;
             const std::string where = "/objects/" + std::to_string(objects_.at(id)) + "/props";
-            const ComponentPlan plan{props, actions, *library_.look(), [&](const ComponentProblem& problem) {
+            const ComponentPlan plan{props, actions, *look_, [&](const ComponentProblem& problem) {
                 ok = false;
                 Diagnostic out = problem.action ? in_timeline(problem.action->pointer, problem.code, problem.message) : in_project(where, problem.code, problem.message);
                 if (problem.action) out.time_ms = problem.action->start / kTicksPerMs;
@@ -365,7 +368,7 @@ private:
                 add(std::move(out));
             }};
             auto component = component_type_of(id)->make(plan);
-            if (ok) components_.emplace(id, std::make_shared<const PlacedComponent>(library_.look(), std::move(actions), std::move(component), !component_type_of(id)->refs.empty()));
+            if (ok) components_.emplace(id, std::make_shared<const PlacedComponent>(look_, std::move(actions), std::move(component), !component_type_of(id)->refs.empty()));
         }
         for (const PlaceToCheck& each : places_to_check_) {
             const auto component = components_.find(each.object);
@@ -1332,6 +1335,8 @@ private:
     Diagnostics& diagnostics_;
     const Json& project_;
     const Json& timeline_;
+    const Json theme_;
+    const std::shared_ptr<const Theme> look_;
 
     std::map<std::string, const Json*> stages_;  // Null if the stage's environment is unknown.
     std::map<std::string, const Json*> environment_objects_;
@@ -1410,7 +1415,7 @@ std::optional<ProjectFiles> load_project(const fs::path& folder, const Library& 
 }
 
 std::optional<ValidProject> check_meaning(ProjectFiles files, const Library& library, Diagnostics& diagnostics) {
-    ValidProject out{std::move(files), {}, {}, {}, {}, {}, {}, {}, {}};
+    ValidProject out{std::move(files), {}, {}, {}, {}, {}, {}, {}, {}, {}, {}};
     MeaningChecker(out.files, library, diagnostics).run(out);
     if (!diagnostics.ok()) return std::nullopt;
     return out;

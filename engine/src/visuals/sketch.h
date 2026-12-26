@@ -32,7 +32,7 @@ Box mapped(const Affine& map, const Box& box);
 
 // Colours and fonts of templates/theme.json.
 struct Theme {
-    Color background, panel, line, text, muted, accent, ok, warn, danger;
+    Color background, panel, line, text, muted, accent, ok, warn, danger, pattern, pattern_2, ink;
     std::map<std::string, FontMetrics> fonts;
 
     static Theme from(const Json& theme, std::map<std::string, FontMetrics> fonts);
