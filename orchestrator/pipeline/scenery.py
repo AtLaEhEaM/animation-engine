@@ -41,6 +41,7 @@ class Thing:
         self.parts = ready["parts"] if ready else drawing
         self.box = around(self.parts)
         self.rest = ready["rest"] if ready else "still"
+        self.moves = ready["moves"] if ready else {}
         self.points = {key: ready[key] for key in ("grip", "tip", "deck")} if ready else dict.fromkeys(("grip", "tip", "deck"))
         self.level = given.get("level", "ground") if not (sea and self.rest == "swim") else "ground"
         self.high = (ready["size"] if ready else OWN) * SIZES[given.get("size", "medium")] * scale
@@ -71,6 +72,9 @@ class Thing:
 
 
 class Scenery:
+    LABEL = 58  # The size of names.
+    fades = True  # Whether an explosion clears away.
+
     def __init__(self, compiler, id, stage, visual, beats, begin, until):
         self.c, self.id, self.stage = compiler, id, stage
         self.props, self.beats, self.begin, self.until = visual["props"], beats, begin, until
@@ -154,7 +158,7 @@ class Scenery:
                 continue
             center, level, wide, high, closest = seen[clip["params"]["at"]]
             margin = max(170, (1080 / closest - (wide if self.tall else high)) / 2)
-            labels = [(each.now[0], self.c.width_of(each.given["label"]) * 29) for each in self.things.values() if each.id in self.labelled and each.shown and each.name != "sign"]
+            labels = [(each.now[0], self.c.width_of(each.given["label"]) * self.LABEL / 2) for each in self.things.values() if each.id in self.labelled and each.shown and each.name != "sign"]
             people = [(each["x"], BODY[who][0] * SCALE[who] * self.zoom * 0.36) for who, each in self.cast.items() if self.name(who) != clip["params"]["at"]]  # Nobody is cut in half.
             for x, half in sorted([(x, half) for x, _, half, _, begin in self.words if begin < clip["start_ms"] + 1500] + labels + people, key=lambda each: abs(each[0] - center)):
                 view = self.w * max(1 / 8, min(1, max((wide + 2 * margin) / self.w, (high + 2 * margin) / self.h))) / 2
@@ -335,9 +339,11 @@ class Scenery:
         self.add(name, type="group", **self.home(thing.parent, z or thing.z), transform={"position": self.local(thing.parent, at or thing.at)})
         self.add(name + "_in", type="group", parent=name, z=0, transform={"position": [0, 0], "scale": [thing.side, 1]})
         number = 0
-        for part in thing.parts:
+        for place, part in enumerate(thing.parts):
             for shape in draw(part, thing.k * k, thing.pivot, 6 if thing.high * k > 120 else 4.5):
                 self.add(f"{name}_{number}", parent=name + "_in", z=number, **shape)
+                if place in thing.moves and not id:
+                    self.run(f"{name}_{number}", shape["transform"], thing.moves[place], part.get("turn", 0), thing.k * k)
                 number += 1
         if id:
             return name
@@ -355,6 +361,19 @@ class Scenery:
             self.label(thing, thing.given["label"])
         return name
 
+    def run(self, name, at, move, turn, k):
+        """A part that moves by itself: "spin" turns, and "pump" goes up and down along its own direction."""
+        kind, much, phase = move
+        begin = max(0, self.begin)
+        if kind == "spin":
+            length = min(self.until, self.c.end - 60) - begin
+            start = at.get("rotation", 0)
+            self.clip(name, "rotation", begin, length, from_=start, to=round(start + much * length * 0.24), easing="linear")
+            return
+        (x, y), angle = at["position"], math.radians(turn)
+        ends = [[round(x + side * much * k * math.sin(angle), 1), round(y - side * much * k * math.cos(angle), 1)] for side in (1, -1)]
+        self.loop(name, "position", ends[::-1] if phase else ends, 260)
+
     def safe(self, name, x, half):
         """Keeps words away from the edge, also while the camera moves. Those that the engine still complains about go further in."""
         x = max(self.w * 0.085 + half, min(self.w * 0.915 - half, x))
@@ -364,7 +383,7 @@ class Scenery:
         """Words on a sign, under what floats and over what stands. They stay in the picture and do not turn."""
         name = self.name(own or thing.id + "_label")
         board = thing.name == "sign"
-        size = 58 * (0.86 if self.tall else 1)
+        size = min(self.LABEL * (0.86 if self.tall else 1), self.w * 0.8 / self.c.width_of(text))
         half = self.c.width_of(text) * size / 2 + 16
         if board:
             size = min(size, thing.wide * 0.86 / self.c.width_of(text))
@@ -518,7 +537,7 @@ class Scenery:
     def do_pile_up(self, thing, params, begin):
         """One after another falls on the pile, or on the one that is there already. A number says how many there really are."""
         before = thing.pile
-        count = max(2, int(params.get("count", 12)))
+        count = max(2, int(params.get("count", self.props.get("count", 12))))
         rank = self.rank(count)
         shapes = sum(len(draw(part, thing.k, thing.pivot)) for part in thing.parts)
         shown = max(3, min(count, round(7 + (MOST_COPIES - 7) * rank), MOST_SHAPES // shapes)) - 1
@@ -621,7 +640,7 @@ class Scenery:
         for each in self.things.values():
             if each.id in self.labelled and each.shown and each.id not in self.coming and each is not thing:
                 there = each.top() - 40 if each.level == "ground" else each.middle()[1] + each.high * each.scale / 2 + 43
-                names.append((each.now[0], each.middle()[1] if each.name == "sign" else there, each.wide / 2 if each.name == "sign" else self.c.width_of(each.given["label"]) * 29 + 16, each.high / 2 if each.name == "sign" else 32))
+                names.append((each.now[0], each.middle()[1] if each.name == "sign" else there, each.wide / 2 if each.name == "sign" else self.c.width_of(each.given["label"]) * self.LABEL / 2 + 16, each.high / 2 if each.name == "sign" else 32))
         clear = lambda x, y: all(abs(x - nx) > half + wide or abs(y - ny) > size * 0.62 + high for nx, ny, wide, high in names)
         names += [(x, (top + bottom) / 2, wide * 0.8, (bottom - top) / 2) for x, top, bottom, wide in self.faces()]
         for dx, dy in sorted(((dx, dy) for dx in range(-8, 9) for dy in range(-10, 5)), key=lambda to: math.hypot(to[0] * self.w * 0.05, to[1] * size * 0.5)):
@@ -644,7 +663,7 @@ class Scenery:
             goal = (SPOTS.get(to, 0.5) * self.w, thing.middle()[1])
         self.show(thing, begin)
         if thing.id in self.labelled and thing.name != "sign":  # The label flies with it and stays in the picture.
-            half = self.c.width_of(thing.given["label"]) * 29 + 16
+            half = self.c.width_of(thing.given["label"]) * self.LABEL / 2 + 16
             goal = (max(self.w * 0.1 + half, min(self.w * 0.9 - half, goal[0])), goal[1])
         goal = (goal[0], goal[1] + (thing.high * thing.scale / 2 if thing.level == "ground" else 0))
         start, end = self.local(thing.parent, thing.now), self.local(thing.parent, goal)
@@ -705,7 +724,8 @@ class Scenery:
         self.c.clip(f"{name}_hide", type="set", target=name, property="opacity", start_ms=0, value=0)
         self.clip(name, "opacity", max(begin, 1), value=1)
         self.clip(name, "scale", begin, 520, keys=[(0, [0.2, 0.2], "ease_out"), (0.4, [1.15, 1.15], "ease_in_out"), (1, [0.95, 0.95], "linear")])
-        self.clip(name, "opacity", begin + 620, 260, to=0)
+        if self.fades:
+            self.clip(name, "opacity", begin + 620, 260, to=0)
         if not self.falls_off(thing, begin + 130):
             self.clip(self.name(thing.id), "opacity", begin + 130, value=0)
         for i in range(1, thing.copies + 1):  # The pile goes with it.
@@ -802,46 +822,46 @@ def rig(who, kept={}):
 # ---- Clock and counter ----
 
 def gauges(c):
-    """The clock and the counter that show how it gets worse. A line with a gauge changes them, and they go when the way out begins."""
+    """The clock and the counter that show how it gets worse. They are there while they are announced, large and in the middle,
+    and then make room for the picture."""
     lines = [line for line in c.lines if line.get("gauge")]
     if not lines:
         return
     tall = c.board.get("format", "wide") == "vertical"
-    stages, x, y = [stage["id"] for stage in c.stages], 108 if not tall else 70, 70 if not tall else 130
-    begin = c.starts[lines[0]["id"]]
-    after = [line for line in c.lines[c.lines.index(lines[-1]):] if line.get("part") in ("fix", "lesson")]
-    until = c.starts[after[0]["id"]] if after else c.end
+    stages = [stage["id"] for stage in c.stages]
+
     def counted(count, unit):
         return f"{count:,} {unit[:-1] if count == 1 and unit.endswith('s') and not unit.endswith('ss') else unit}".strip()
 
     texts = [counted(line["gauge"].get("count", 0), line["gauge"].get("unit", "")) for line in lines]
     clocks = [line["gauge"].get("clock", "") for line in lines]
-    big = min(72, (c.surface.room[0] - 200) / max(map(c.width_of, texts)))
-    wide = 190 + max(max(map(c.width_of, texts)) * big, max(map(c.width_of, clocks)) * 46) + 26
-    add = lambda id, z, at, **fields: c.objects.append({"id": id, "stages": stages, "layer": "overlay", "z": z, "transform": {"position": [round(v) for v in at]}, **fields})
-    add("gauge", 20, (x, y), type="group")
-    c.objects[-1]["transform"]["scale"] = [0.86, 0.86]
+    big = min(78, (c.surface.room[0] - 330) / max(map(c.width_of, texts)))
+    wide = 190 + max(max(map(c.width_of, texts)) * big, max(map(c.width_of, clocks)) * 50) + 40
+    grown = 1.1 if tall else 1.0
+    c.objects.append({"id": "gauge", "type": "group", "stages": stages, "layer": "overlay", "z": 20, "transform": {"position": [round((1080 if tall else 1920) / 2 - wide * grown / 2), 170 if tall else 60], "scale": [grown, grown]}})
 
     def inner(id, z, at, **fields):
         c.objects.append({"id": id, "parent": "gauge", "z": z, "transform": {"position": [round(v) for v in at]}, **fields})
 
-    inner("gauge_panel", 0, (wide / 2, 76), type="shape", shape="rect", size=[round(wide), 152], corner_radius=34, fill="#17131CD9", stroke="#FFFFFF", stroke_width=5)
+    inner("gauge_panel", 0, (wide / 2, 76), type="shape", shape="rect", size=[round(wide), 152], corner_radius=34, fill="#17131CF2", stroke="#FFFFFF", stroke_width=5)
     inner("gauge_face", 1, (82, 76), type="shape", shape="ellipse", size=[108, 108], fill="#FBF7EA", stroke="#D8483F", stroke_width=11)
     for name, long, thick in (("minute", 40, 8), ("hour", 26, 10)):
         inner("gauge_" + name, 2, (82, 76), type="shape", shape="line", points=[[0, 6], [0, -long]], stroke=INK, stroke_width=thick)
     room = wide - 170  # The words begin at the left edge of this room, whatever they are.
-    inner("gauge_time", 3, (160 + room / 2, 40), type="text", text=clocks[0] or " ", style="title", size=46, align="left", max_width=round(room), color="#FFFFFF")
+    inner("gauge_time", 3, (160 + room / 2, 40), type="text", text=clocks[0] or " ", style="title", size=50, align="left", max_width=round(room), color="#FFFFFF")
     inner("gauge_count", 3, (160 + room / 2, 104), type="text", text=texts[0] or " ", style="title", size=round(big), align="left", max_width=round(room), color=RISING[0])
-    if begin > 0:
+    if c.starts[lines[0]["id"]] > 0:
         c.clip("gauge_hide", type="set", target="gauge", property="visible", start_ms=0, value=False)
-        c.clip("gauge_show", type="set", target="gauge", property="visible", start_ms=begin, value=True)
-    if until < c.end:
-        c.clip("gauge_gone", type="set", target="gauge", property="visible", start_ms=until, value=False)
     before, turn = 0, 0
     for number, line in enumerate(lines):
         start, gauge = c.starts[line["id"]], line["gauge"]
         count, unit = gauge.get("count", 0), gauge.get("unit", "")
         color = RISING[min(len(RISING) - 1, round(number * (len(RISING) - 1) / max(1, len(lines) - 1)))]
+        gone = start + c.lengths[line["id"]] + 250
+        if start > 0:
+            c.clip(f"gauge_{number}_show", type="set", target="gauge", property="visible", start_ms=start, value=True)
+        if gone < c.end - 60:
+            c.clip(f"gauge_{number}_gone", type="set", target="gauge", property="visible", start_ms=gone, value=False)
         c.clip(f"gauge_{number}_time", type="set", target="gauge_time", property="text", start_ms=start, value=clocks[number] or " ")
         c.clip(f"gauge_{number}_color", type="set", target="gauge_count", property="color", start_ms=start, value=color)
         c.clip(f"gauge_{number}_minute", type="tween", target="gauge_minute", property="rotation", start_ms=start, duration_ms=900, **{"from": turn}, to=turn + 720, easing="ease_out")

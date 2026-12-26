@@ -13,7 +13,6 @@ from .acting import Actor, punchy
 OTHER = {"balthazar": "octopus", "octopus": "balthazar"}
 REACTIONS = {"surprised": ("surprised", "panicked", "shocked"), "annoyed": ("angry", "annoyed", "exhausted"), "confused": ("confused", "worried"), "delighted": ("excited", "happy", "satisfied", "smug")}
 LISTENING = {"balthazar": {"red": "worried", "yellow": "surprised", "purple": "confused", "green": "neutral"}, "octopus": {"confused": "smug", "worried": "smug", "excited": "annoyed", "smug": "annoyed", "angry": "satisfied", "panicked": "satisfied", "surprised": "smug", "exhausted": "focused", "neutral": "focused"}}
-WIDE_BEATS = {"fly_to", "pile_up", "fall_in", "burst", "grow"}  # In a scene, these need the whole picture.
 CLOSE_PARTS = {"memory.stack_heap": "id", "diagram.flowchart": "node", "diagram.graph": "node"}  # The parameter that names a part worth a close look.
 SHOCKED = ("shocked", "panicked", "surprised")
 AWAY = 4000  # After so long without a face, in ms, the next line begins with one.
@@ -160,59 +159,79 @@ class Director:
         return self.finished(chunk, out, until)
 
     def scene_shots(self, number, chunk, visual, until):
-        """A scene fills the picture, with its characters in it. Close looks at what just happened alternate with the
-        whole scene, and one face may come in between, where nothing happens."""
+        """While Octavius explains, the picture fills the screen. While Balthazar answers, his face does. Nothing is seen at the
+        same time as something else. A long explanation gets a closer look, or the face of the one who explains."""
         ids, id, out = chunk["line_ids"], visual["id"], []
         begin = 0 if not number else self.starts[ids[0]]
-        actors = {each["who"] for each in visual["props"].get("cast", [])}
-        ending = max(begin + 1000, until - 1750) if ids[-1] == self.order[-1] else until
+        final = ids[-1] == self.order[-1]
+        ending = max(begin + 1000, until - 1750) if final else until
 
         def cut(ms, **shot):
             ms = snap(ms)
             if out and ms - out[-1]["ms"] < GRID * 2:
-                return
+                return False
             line = next((each for each in reversed(ids) if self.starts[each] <= ms + GRID // 2), ids[0])
             out.append({"ms": ms, "line": line, **shot})
+            return True
 
         def scene(ms, focus=None):
             new = id not in self.seen
-            cut(ms, stage=id, preset="concept_stage", **({"transition": chunk.get("transition", "cut")} if new and number else {}), **({"focus": f"{id}#{focus}"} if focus else {}))
-            self.seen.add(id)
+            if cut(ms, stage=id, preset="concept_stage", **({"transition": chunk.get("transition", "cut")} if new and number else {}), **({"focus": f"{id}#{focus}"} if focus else {})):
+                self.seen.add(id)
 
-        if number:
-            scene(begin)
-        else:  # The hook: where we are, then the face, then the scene.
-            first, second = self.lines[ids[0]], self.starts[ids[1]] if len(ids) > 1 else until
-            cut(0, stage="studio", preset="studio_wide")
-            cut(min(1500, max(1000, second / 3)), stage="studio", preset="character_closeup", subject=first["speaker"])
-            scene(max(min(second, 3000), out[-1]["ms"] + GRID * 2))
-            self.hold(visual, out[-1]["ms"], until)
-        beats = [(self.time(beat["at"]), beat["action"], beat.get("params", {})) for beat in visual["beats"]]
-        faces = 0
-        while ending - out[-1]["ms"] > LONG:
-            since = out[-1]["ms"]
-            low, high = since + SHORT + 150, min(since + LONG + 100, ending - SHORT)
-            close = "focus" in out[-1]
-            here = [(ms, action, params) for ms, action, params in beats if low <= ms - 150 <= high]
-            if here and not close and here[0][1] not in WIDE_BEATS | {"vanish"} and (part := here[0][2].get("thing") or here[0][2].get("who")):
-                scene(here[0][0] - 150, part)
-            elif here and (close or out[-1]["stage"] != id):
-                scene(here[0][0] - 150)
+        def face(ms, who):
+            return cut(ms, stage="studio", preset="character_closeup", subject=who)
+
+        beats = [self.time(beat["at"]) for beat in visual["beats"]]
+        busy = lambda low, high: any(low <= ms < high for ms in beats)
+        spans = []  # Who talks, from when to when. Lines of one speaker after another are one.
+        for place, line in enumerate(ids):
+            start, stop = self.starts[line] if number or place else 0, self.starts[ids[place + 1]] if place + 1 < len(ids) else ending
+            who = self.lines[line]["speaker"]
+            if spans and spans[-1][0] == who:
+                spans[-1][2] = stop
             else:
-                line = next((each for each in ids if low <= self.starts[each] <= high and not any(self.starts[each] - 200 <= ms < self.starts[each] + SHORT + 200 for ms, _, _ in beats)), None)
-                if line and not faces and out[-1]["stage"] == id and (self.lines[line]["speaker"] not in actors or self.lines[line]["expression"] in SHOCKED):
-                    faces += 1
-                    cut(self.starts[line], stage="studio", preset="character_closeup", subject=self.lines[line]["speaker"])
-                elif out[-1]["stage"] != id or close:
-                    scene(since + (1250 if out[-1]["stage"] != id else 1750))
-                else:
-                    speaker = self.lines[out[-1]["line"]]["speaker"]
-                    gone = {params.get("thing") for ms, action, params in beats if action in ("burst", "vanish") and ms < since + LONG}
-                    recent = [params["thing"] for ms, _, params in beats if ms < since + 1500 and params.get("thing", None) not in {None, *gone}]
-                    scene(since + 2000, speaker if speaker in actors else recent[-1] if recent else None)
-            if out[-1]["ms"] <= since:
-                break
-        if ending < until:
+                spans.append([who, start, stop])
+        if not any(who == "octopus" for who, _, _ in spans):  # Then the picture comes after his face.
+            who, start, stop = spans[-1]
+            spans[-1:] = [[who, start, (start + stop) // 2], ["octopus", (start + stop) // 2, stop]]
+        if not number:  # The hook: where we are, then the face, then the picture.
+            cut(0, stage="studio", preset="studio_wide")
+            opening = self.starts[ids[1]] if len(ids) > 1 else until // 2
+            face(min(1500, max(1000, opening / 3)), self.lines[ids[0]]["speaker"])
+            spans = [[who, max(start, min(opening, 3400)), stop] for who, start, stop in spans if stop > min(opening, 3400)]
+        looks = 0
+        for who, start, stop in spans:
+            if who == "balthazar":
+                self.cuts += 1
+                face(start, who)
+                if stop - start > LONG + 400:
+                    middle = start + min((stop - start) // 2, LONG)
+                    cut(middle, **({"stage": "studio", "preset": "studio_medium"} if self.cuts % 2 else {"stage": "studio", "preset": "character_closeup", "subject": "octopus"}))
+                continue
+            new = id not in self.seen
+            scene(start)
+            if new:
+                self.hold(visual, out[-1]["ms"], until)
+                beats = [self.time(beat["at"]) for beat in visual["beats"]]
+            while stop - out[-1]["ms"] > LONG + 700:
+                since = out[-1]["ms"]
+                at = since + 2000
+                if out[-1]["stage"] != id:
+                    scene(since + 1500)
+                elif not busy(at - 900, at + 1700) and stop - at > 1200:
+                    looks += 1
+                    if looks % 2 or visual["props"].get("layout") != "one":
+                        face(at, "octopus")
+                    else:
+                        scene(at, "thing")
+                else:  # Something happens, so the picture stays until it has been seen.
+                    free = next((ms for ms in range(at, stop - 1200, GRID) if not busy(ms - 700, ms + 1500)), None)
+                    if free is None or not face(free, "octopus"):
+                        break
+                if out[-1]["ms"] <= since:
+                    break
+        if final and ending < until:
             cut(ending, stage="studio", preset="studio_wide")
         return self.finished(chunk, out, until)
 

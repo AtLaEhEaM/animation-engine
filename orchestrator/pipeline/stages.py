@@ -6,7 +6,7 @@ import contextlib, os, re, shutil, subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ..agents import PROMPT_VERSION, director, illustrator, manner, researcher, reviewer, scenes, stylist, writer
+from ..agents import PROMPT_VERSION, director, illustrator, manner, researcher, reviewer, stylist, writer
 from ..documents import digest, file_digest, intact, problems, read_json, read_or_none, require, write_json
 from ..engine import EngineError
 from ..feedback import fault, of_engine
@@ -82,7 +82,7 @@ def timing(script, alignments):
 
 def topic(ctx):
     given = ctx.brief
-    write_json(ctx.out / "brief/brief.json", {"topic": given["topic"].strip(), "details": given.get("details", []), "audience": given.get("audience", "beginner programmers"),
+    write_json(ctx.out / "brief/brief.json", {"topic": given["topic"].strip(), "details": given.get("details", []), "audience": given.get("audience", "curious people who know nothing about it yet"),
                                               "target_duration_ms": given["target_duration_ms"], "format": given.get("format", "wide"), **({"notes": given["notes"]} if given.get("notes") else {})})
 
 
@@ -124,7 +124,7 @@ def script(ctx):
     drafts = []
     for turn in range(ctx.attempts + 2):  # Mending a few lines is quick.
         draft = writer.script(ctx.ask, brief, sheet, cast, revision, idea, previous, changes)
-        wrong = writer.faults(draft, brief["topic"])
+        wrong = writer.faults(draft, brief["topic"], idea)
         if draft["lines"] and draft["lines"][-1]["speaker"] and not problems(draft, "script"):
             drafts.append((len(wrong), turn, draft))
         if not wrong:
@@ -132,7 +132,7 @@ def script(ctx):
         ctx.log(f"Draft {turn + 1} is not good enough yet: {' '.join(wrong)}")
         # Of a script that only got worse, the better one is mended again.
         best = min(drafts, key=lambda d: (d[0], -d[1])) if drafts else (0, 0, draft)
-        previous, changes = best[2], writer.faults(best[2], brief["topic"]) or wrong
+        previous, changes = best[2], writer.faults(best[2], brief["topic"], idea) or wrong
     if not drafts:
         raise StageError("The writer did not come up with a script that can be used.")
     best = min(drafts, key=lambda d: d[:2])[2]
@@ -150,7 +150,7 @@ def story_idea(ctx, brief, sheet):
     ideas, wrong = [], []
     for turn in range(ctx.attempts):
         idea = writer.plan(ctx.ask, brief, sheet, ideas[-1][2] if ideas else None, wrong)
-        wrong = writer.flaws(idea)
+        wrong = writer.flaws(idea, sheet)
         ideas.append((len(wrong), turn, idea))
         if not wrong:
             break
@@ -162,7 +162,7 @@ def story_idea(ctx, brief, sheet):
 
 def script_review(ctx):
     sheet, said = read_json(ctx.job / "brief/fact_sheet.json"), read_json(ctx.job / "script/script.json")
-    found = require(reviewer.review(ctx.ask, sheet, said), "script_review")
+    found = require(reviewer.review(ctx.ask, sheet, said, read_or_none(ctx.job / "script/plan.json")), "script_review")
     write_json(ctx.out / "script/script_review.json", found)
     if found["verdict"] == "approved":
         return
@@ -238,9 +238,9 @@ def visual_planning(ctx):
     lines, redo = {line["id"]: line for line in said["lines"]}, ctx.notes("visual_planning")
     folder, visuals = workshop(ctx, said), {}
     words = {id: each["words"] for id, each in alignments.items()}
-    before, look = None, chosen_look(ctx, said, story)
-    counters = scenes.counters(said["lines"])
-    budget = scene_planning.Budget(ctx.config["llm"].get("picture_minutes", 15))
+    look = chosen_look(ctx, said, story)
+    model = ctx.config["llm"]
+    planner = scene_planning.Planner(sheet, said, scene_planning.drawer(ctx, model.get("picture_minutes", 15)) if model.get("own_drawings") else None)
 
     def board():
         return director.Director(said, story, visuals, words, starts, end, look).storyboard(ctx.brief)
@@ -257,28 +257,39 @@ def visual_planning(ctx):
     for number, chunk in enumerate(story["chunks"], 1):
         ctx.progress(number - 1, len(story["chunks"]), "chunks")
         spoken = [lines[id] for id in chunk["line_ids"]]
-        running = None
-        if before and chunk["camera_note"].startswith("goes on") and before["component"] == chunk["required_components"][0]:
-            running = {**before, "beats": [b for v in visuals.values() if v["id"] == before["id"] for b in v["beats"]]}
         asked = redo.get(chunk["id"], {"times": 0, "mistakes": []})
         # A picture that was found for exactly this is taken again: after a crash, or when another chunk is redone.
-        kept = ctx.job / "state/pictures" / (digest(chunk, spoken, running, terms_key(terms), ctx.llm.name, PROMPT_VERSION, asked) + ".json")
+        kept = ctx.job / "state/pictures" / (digest(chunk, spoken, model.get("own_drawings", False), terms_key(terms), ctx.llm.name, PROMPT_VERSION, asked) + ".json")
         found = read_or_none(kept)
         if found:
             try:
                 attempt(chunk, found)
-                before = found
                 continue
             except PictureError:
                 pass
         mistakes, last, found = list(asked["mistakes"]), None, None
         component = kinds[chunk["required_components"][0]]
         if component["id"] == "scene" and asked["times"] < REPAIRS:
-            found = scene_planning.design(ctx, chunk, spoken, running, mistakes, sheet, attempt, budget.share(len(story["chunks"]) - number + 1), counters)
+            if mistakes:  # Something was wrong with it, or a person wants another one.
+                try:
+                    [again] = illustrator.shows(ctx.ask, sheet, [spoken], {"scene": component}, None, mistakes, chunk["shows"])
+                    chunk = {**chunk, "shows": {key: value for key, value in again.items() if key != "kind"}}
+                except ProviderError as error:
+                    if error.permanent:
+                        raise
+            found = planner.visual(chunk, spoken)
+            try:
+                if not found:
+                    ctx.log(f"There is no drawing of {chunk['shows']['what']} for {chunk['id']}, so it shows the word.")
+                    found = scene_planning.word_card(chunk, spoken, terms, illustrator.big_words)
+                attempt(chunk, found)
+            except PictureError as error:
+                ctx.log(f"The picture of {chunk['id']} does not work: {error}")
+                found = None
         for turn in range(ctx.attempts if component["id"] != "scene" and asked["times"] < REPAIRS else 0):
             ctx.check()
             try:
-                visual = illustrator.picture(ctx.ask, component, chunk, spoken, running, mistakes, sheet, last)
+                visual = illustrator.picture(ctx.ask, component, chunk, spoken, None, mistakes, sheet, last)
             except ProviderError as error:
                 if error.permanent:
                     raise
@@ -294,7 +305,7 @@ def visual_planning(ctx):
                 mistakes, last = mine, ctx.last_answer
                 if turn + 1 == ctx.attempts:
                     found = salvage(chunk, visual, error, attempt)
-        if not found and component["id"] != "diagram.steps" and "diagram.steps" in kinds and asked["times"] < REPAIRS:
+        if not found and component["id"] not in ("scene", "diagram.steps") and "diagram.steps" in kinds and asked["times"] < REPAIRS:
             # A list is the simplest picture that still explains something.
             plan, last, mistakes = {**chunk, "visual_concept": f"The two to four main points of what is said, as a short list, each a phrase of two to five words. Each point appears when it is said. ({chunk['visual_concept']})"}, None, []
             for _ in range(2):
@@ -311,11 +322,10 @@ def visual_planning(ctx):
                     ctx.log(f"{chunk['id']} shows a list instead.")
                     break
         if not found:
-            found = illustrator.big_words(chunk, spoken, terms)
+            found = scene_planning.word_card(chunk, spoken, terms, illustrator.big_words)
             attempt(chunk, found)
             ctx.warn(f"No diagram worked for {chunk['id']}, so it shows its most important words instead.")
         write_json(kept, found)
-        before = found
     final = board()
     final["chunks"] = [{k: v for k, v in chunk.items() if k != "effects" or v} for chunk in final["chunks"]]
     write_json(ctx.out / "storyboard/storyboard.json", require(final, "storyboard"))
@@ -332,7 +342,7 @@ def chosen_look(ctx, said, story):
         if board.parent.parent != ctx.job:
             recent.append(read_json(board).get("look", {}).get("scheme"))
     try:
-        found = stylist.look(ctx.ask, said, story, recent)
+        found = stylist.look(ctx.ask, said, story, recent, ctx.brief["topic"])
         ctx.log(f"Colours: {found['scheme']} ({found['mood']}).")
     except ProviderError as error:
         if error.permanent:

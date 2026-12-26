@@ -9,6 +9,7 @@ from . import places
 from .moves import FADE, MOVES
 from .pace import GRID, LONGEST, SHORTEST, plan
 from .scenery import Scenery, gauges
+from .showing import Showing
 from .sound import SoundDesign, of_chart, of_move, of_part, of_words
 
 HOLDING = {"highlight", "highlight_cell", "highlight_range", "highlight_point", "highlight_term", "compare", "dereference", "pulse"}  # They last as long as their clip.
@@ -460,11 +461,14 @@ class Compiler:
         for id, each in found.items():
             stage = "s_" + id
             self.stages.append({"id": stage, "environment": "concept_stage"})
+            other = self.board.get("look", {}).get("neighbour") if len(self.stages) % 2 else None
+            clear = "layout" in each["visual"]["props"]
+            if clear and each["visual"]["props"].get("place", "stage") == "stage":
+                self.backdrop(stage, each["background"], **({"colors": other} if other else {}))
             if each["visual"]["component"] == "scene":
-                Scenery(self, id, stage, each["visual"], each["beats"], each["from"], each["until"]).build()
+                (Showing if clear else Scenery)(self, id, stage, each["visual"], each["beats"], each["from"], each["until"]).build()
                 titles.append((each["from"], each["until"]))
                 continue
-            other = self.board.get("look", {}).get("neighbour") if len(self.stages) % 2 else None
             self.backdrop(stage, each["background"], **({"colors": other} if other else {}))
             if each["visual"]["component"] == "text":
                 self.big_words(id, stage, each)

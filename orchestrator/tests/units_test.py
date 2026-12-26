@@ -16,7 +16,7 @@ except ImportError as error:
     sys.exit(0)
 
 from orchestrator import config, control, engine, feedback
-from orchestrator.agents import doubts, illustrator, many, mend, obj, researcher, reviewer, scenes, stylist, text, writer
+from orchestrator.agents import artist, doubts, illustrator, many, mend, obj, researcher, reviewer, stylist, subject, text, writer
 from orchestrator.api import server, studio
 from orchestrator.assets import Library
 from orchestrator.documents import digest, file_digest, problems, read_json, slug, write_json
@@ -556,55 +556,48 @@ def test_drawing_kit(folder):
         left, top, right, bottom = shapes.around(prop["parts"])
         assert right - left > 10 and bottom - top > 10, name
         assert all(shapes.draw(part, 2.0) for part in prop["parts"]), name
-        assert f"{name}" in props.listing()
     for place in places.PLACES:
         for time in places.SKIES:
             for size in ((1920, 1080, 870), (1080, 1920, 1290)):
                 assert places.behind(place, *size, time, None, 7)[0], (place, time)
 
 
-def scene_answer():
-    return {"place": "ocean", "time": "day", "cast": [{"who": "balthazar", "spot": "left", "face": "smug", "holds": "Fishing rod", "on": ""}, {"who": "octopus", "spot": "right", "face": "happy", "holds": "", "on": ""}],
-            "things": [{"id": "The Password", "drawing": "key", "looks": "", "spot": "middle", "level": "ground", "size": "small", "label": "1234"}, {"id": "mail", "drawing": "envelope", "looks": "", "spot": "right", "level": "air", "size": "big", "label": ""}],
-            "beats": [{"action": "appear", "thing": "password", "line": "line_01", "word": "just"}, {"action": "fly_to", "thing": "the_password", "to": "Balthazar", "line": "line_01", "word": "password"}, {"action": "appear", "thing": "fishing_rod", "line": "line_01", "word": "just"},
-                      {"action": "fall_in", "thing": "mail", "line": "line_01", "word": "password"}, {"action": "fall_in", "thing": "mail", "line": "line_01", "word": "password"}]}
+def shown(what, **more):
+    return {"what": what, "how_many": 1, "beside": "", "label": "", "beside_label": "", "happens": "pops up", "moment": "", "balthazar": False, "place": "stage", **more}
 
 
-def test_scenes(folder):
-    """What a small model gets nearly right is understood, and the rest is told to it exactly."""
-    lines, chunk = [{"id": "line_01", "speaker": "octopus", "text": "You just gave away your password."}], {"id": "chunk_01", "visual_concept": "Phishing"}
-    things, cast, beats = scenes.tidy(scene_answer())
-    assert [each["id"] for each in things] == ["the_password", "mail", "fishing_rod"] and cast[0]["holds"] == "fishing_rod", (things, cast)
-    assert [beat["action"] for beat in beats] == ["appear", "fly_to", "fall_in", "pile_up"], "what is in a hand does not appear, and what is there does not fall in again"
-    assert beats[1]["params"] == {"thing": "the_password", "to": "balthazar"}
-    assert not scenes.faults(things, cast, beats, lines, chunk)
-    visual = scene_planning.assemble(chunk, lines, None, things, cast, beats, scene_answer(), {})
-    assert [beat["at"]["word"] for beat in visual["beats"]] == [1, 5, 5, 5] and "1234" in scenes.told(visual, lines) and "flies to: balthazar" in scenes.told(visual, lines)
-
-    beats = [{"action": "shake", "line": "line_01", "word": "just", "params": {"thing": "mail"}}, {"action": "appear", "line": "line_01", "word": "just", "params": {"thing": "mail"}}, {"action": "burst", "line": "line_01", "word": "just", "params": {"thing": "mail"}},
-             {"action": "grow", "line": "line_01", "word": "just", "params": {"thing": "mail"}}, {"action": "tick", "line": "line_01", "word": "just", "params": {"thing": "whale"}}, {"action": "fly_to", "line": "line_01", "word": "just", "params": {"thing": "the_password", "to": "moon"}}]
-    wrong = scenes.faults(things, cast, beats, lines, chunk)
-    assert len(wrong) == 3 and "beat 4 (grow)" in wrong[0] and "whale" in wrong[1] and "moon" in wrong[2], wrong
-    assert [beat["action"] for beat in scenes.working(things, cast, beats, lines, chunk)] == ["shake", "appear", "burst"]
-
-    # A scene that goes on knows what is still there.
-    more = {"beats": [{"action": "fall_in", "thing": "mail", "line": "line_01", "word": "just"}]}
-    assert scenes.tidy(more, visual)[2][0]["action"] == "pile_up"
-    gone = {**visual, "beats": visual["beats"] + [{"at": visual["beats"][0]["at"], "action": "burst", "params": {"thing": "mail"}}]}
-    assert scenes.tidy(more, gone)[2][0]["action"] == "fall_in"
+def test_find(folder):
+    """A drawing is taken only for what it really shows."""
+    right = {"a V8 engine": "v8_engine", "car engine": "v8_engine", "eight pistons": "piston", "the human brain": "brain", "crankshafts": "crankshaft", "family sedan": "sports_car", "passwords": "password", "dollar bills": "banknote", "small red car": "car"}
+    assert {what: props.find(what) for what in right} == right
+    assert not any(map(props.find, ("V", "power", "smoothness", "whisk", "squid", "")))
+    assert all(name in props.PROPS for name in props.CALLED)
 
 
-def test_one_number(folder):
-    """While the counter is on the screen, no pile shows another number."""
-    gauge = lambda count: {"clock": "minute 1", "count": count, "unit": "names"}
-    lines = [{"id": "a", "part": "statement"}, {"id": "b", "part": "step", "gauge": gauge(60)}, {"id": "c", "part": "step"}, {"id": "d", "part": "step", "gauge": gauge(3600)}, {"id": "e", "part": "fix"}]
-    shown = scenes.counters(lines)
-    assert {id: each["count"] for id, each in shown.items()} == {"b": 60, "c": 60, "d": 3600}
-    things = [{"id": "book", "drawing": "book", "label": "names"}, {"id": "cup", "drawing": "coffee"}]
-    beat = lambda action, thing, line, **params: {"action": action, "line": line, "word": "x", "params": {"thing": thing, **params}}
-    beats = [beat("pile_up", "cup", "c", count=1000000), beat("pile_up", "book", "c", count=12), beat("pile_up", "cup", "d", count=9), beat("pile_up", "book", "e", count=7), beat("pile_up", "book", "d", count=3), beat("write", "book", "d", text="x 99"), beat("write", "book", "d", text="80 names"), beat("write", "book", "d", text="404")]
-    scenes.recount(things, beats, shown)
-    assert [each["params"].get("count") for each in beats[:5]] == [None, 60, 3600, 7, 3] and [each["params"]["text"] for each in beats[5:]] == ["\u00d7 3,600", "\u00d7 3,600", "404"]
+def test_clear_pictures(folder):
+    """One thing in each picture, found by code, at a word that Octavius says. What cannot be drawn is a word and never something else."""
+    line = lambda id, who, text, **more: {"id": id, "speaker": who, "text": text, **more}
+    lines = [line("a", "balthazar", "What is that thing?"), line("b", "octopus", "Eight pistons push one crankshaft around.", part="step", gauge={"clock": "minute 1", "count": 3000, "unit": "bangs"})]
+    sheet = {"topic": "What is a V8 engine", "central_idea": "Eight cylinders.", "examples": [], "concepts": []}
+    planner = lambda: scene_planning.Planner(sheet, {"lines": lines})
+    visual = lambda shows, plan=None: (plan or planner()).visual({"id": "chunk_01", "shows": shows}, lines)
+    one = visual(shown("piston", label="piston", happens="explodes", moment="crankshaft"))
+    assert one["props"]["layout"] == "one" and [(beat["action"], beat["at"]["ref"], beat["at"]["word"]) for beat in one["beats"]] == [("appear", "b", 0), ("burst", "b", 4)]
+    eight = visual(shown("piston", how_many=8))
+    assert (eight["props"]["layout"], eight["props"]["count"]) == ("many", 8)
+    assert visual(shown("piston", how_many=70))["beats"][0]["params"]["count"] == 3000, "one picture shows one number"
+    two = visual(shown("inline engine", beside="V8 engine", happens="goes to the other one", moment="push"))
+    assert two["props"]["layout"] == "two" and [each["drawing"] for each in two["props"]["things"]] == ["inline_engine", "v8_engine"] and two["beats"][-1]["params"] == {"thing": "thing", "to": "other"}
+    him = visual(shown("password", balthazar=True, place="ocean", happens="goes to the other one"))
+    assert him["props"]["cast"][0]["holds"] == "rod" and "layout" not in him["props"]
+    assert visual(shown("firing order"))["props"]["things"][0]["drawing"] == "piston", "it is talked about"
+    lines[1]["text"] = "Torque comes early and stays flat."
+    again = planner()
+    assert visual(shown("firing order"), again)["props"]["things"][0]["drawing"] == "v8_engine" and visual(shown("firing order"), again) is None
+    card = scene_planning.word_card({"id": "chunk_01", "shows": shown("firing order")}, lines, set(), illustrator.big_words)
+    assert [each["text"] for each in card["props"]["lines"]] == ["FIRING", "ORDER"] and card["beats"][0]["at"]["ref"] == "b"
+    drawn = scene_planning.Planner(sheet, {"lines": lines}, lambda what, said: [{"shape": "circle", "x": 50, "y": 50, "w": 90, "h": 90, "color": "red"}])
+    assert visual(shown("firing order"), drawn)["props"]["drawings"]["thing"], "a model that may draw does so"
 
 
 def test_opening(folder):
@@ -627,33 +620,49 @@ def test_opening(folder):
 
 def test_own_drawings(folder):
     """The model says what sits where on what. Code finds the numbers, looks at the drawing, and takes no bad one."""
-    part = lambda name, on, height, side, w, h, shape="circle", color="red", lean=0, behind=False: dict(zip(scenes.KEYS, (name, on, height, side, w, h, shape, color, lean, behind)))
+    part = lambda name, on, height, side, w, h, shape="circle", color="red", lean=0, behind=False: dict(zip(artist.KEYS, (name, on, height, side, w, h, shape, color, lean, behind)))
     face = [part("Head", "", "middle", "middle", 100, 100), part("eye", "head", "upper", "both", 20, 20, color="white"), part("ear", "Head", "above", "both", 20, 30, "triangle", "red", 20, True), part("nose", "nobody", "middle", "middle", 20, 20, color="black")]
-    drawn = scenes.build(face)
+    drawn = artist.build(face)
     assert [each["shape"] for each in drawn] == ["triangle", "triangle", "circle", "circle", "circle", "circle"], "ears are behind the head"
     ears, head, eyes = drawn[:2], drawn[2], drawn[3:5]
     assert ears[0]["turn"] == -20 and ears[1]["turn"] == 20 and all(ear["y"] < head["y"] - head["h"] / 2 for ear in ears)
-    assert abs(eyes[0]["x"] + eyes[1]["x"] - 2 * head["x"]) < 0.3 and all(scenes.inside(head, eye["x"], eye["y"]) for eye in eyes)
-    assert not scenes.flaws(drawn) and all(not scenes.flaws(scenes.build([dict(zip(scenes.KEYS, each)) for each in plan])) for plan in scenes.PLANS.values())
+    assert abs(eyes[0]["x"] + eyes[1]["x"] - 2 * head["x"]) < 0.3 and all(artist.inside(head, eye["x"], eye["y"]) for eye in eyes)
+    assert not artist.flaws(drawn) and all(not artist.flaws(artist.build([dict(zip(artist.KEYS, each)) for each in plan])) for plan in artist.PLANS.values())
     hidden = [*face, part("mask", "head", "middle", "middle", 120, 120, "box", "blue")]
-    found = scenes.flaws(scenes.build(hidden))
+    found = artist.flaws(artist.build(hidden))
     assert found and "cannot be seen" in found[0] and "blue box" in found[0], found
     prompts, tries = [], [{"parts": hidden}, {"parts": face}]
     ask = lambda role, prompt, schema, system="", think=False: prompts.append(prompt) or tries[min(len(prompts), len(tries)) - 1]
-    assert scenes.draw(ask, "a red face", "a scene") == drawn and len(prompts) == 2 and "cannot be seen" in prompts[1]
+    assert artist.draw(ask, "a red face", "a scene") == drawn and len(prompts) == 2 and "cannot be seen" in prompts[1]
     prompts.clear()
     tries[1] = tries[0]
-    assert scenes.draw(ask, "a red face", "a scene") is None and len(prompts) == 3
+    assert artist.draw(ask, "a red face", "a scene") is None and len(prompts) == 3
 
 
 def test_picture_plan(folder):
-    """The director's plan: mostly scenes, whatever the model prefers."""
+    """The director's plan: mostly clear drawings, whatever the model prefers, and technical pictures only for programming."""
     part = [{"text": "Nothing to count here.", "speaker": "octopus"}]
-    plan = lambda *kinds: [{"picture": "x", "kind": kind, "goes_on": goes_on} for kind, goes_on in kinds]
-    out = illustrator.sober(plan(("text", False), ("diagram.chart", False), ("code.window", False), ("code.window", True), ("diagram.steps", False), ("diagram.table", False), ("text", False)), [part] * 7, "")
-    assert [each["kind"] for each in out] == ["text", "scene", "code.window", "code.window", "diagram.steps", "scene", "scene"], out
+    out = illustrator.sober([{"kind": kind} for kind in ("text", "diagram.chart", "code.window", "diagram.steps", "diagram.table", "text")], [part] * 6, "")
+    assert [each["kind"] for each in out] == ["text", "scene", "code.window", "diagram.steps", "scene", "scene"], out
     steps = [{"id": f"line_{i:02}", "speaker": "balthazar" if i % 3 == 0 else "octopus", "part": "step", "text": "one two three four five six", **({"gauge": {}} if i % 3 == 1 else {})} for i in range(1, 19)]
     assert [part[0]["id"] for part in illustrator.split(steps)] == ["line_01", "line_04", "line_07", "line_10", "line_13", "line_16"], "a new moment is a new picture"
+    assert subject.programming("Why forgetting delete after new leaks memory") and not subject.programming("what is a v8 engine") and subject.climbing("sleep", "Your heart beats 60 times per minute.") and not subject.climbing("what is a v8 engine", "Eight cylinders.")
+
+
+def test_any_subject(folder):
+    """The formula without a clock: real facts are the steps, and the question is answered."""
+    prompts = []
+    steps = [{"thing": thing, "happens": "It moves.", "seen": "It hits him."} for thing in ("piston", "crankshaft", "spark plug", "fuel")]
+    idea = {"answer": "A V8 is an engine with eight cylinders in a V.", "must_say": ["eight cylinders", "V"], "statement": "You just called it a big engine.", "consequence": "It will eat your damn wallet.", "steps": steps, "fix": "Count.", "joke": "Hungry.", "mistake": "m", "truth": "t"}
+    sheet = {"topic": "what is a v8 engine", "central_idea": "Eight cylinders.", "concepts": [], "examples": [], "misconceptions": [], "distinctions": [], "claims_to_avoid": []}
+    ask = lambda role, prompt, schema, system="", think=False: prompts.append((prompt, schema)) or idea
+    assert writer.plan(ask, {"topic": sheet["topic"], "audience": "x", "details": []}, sheet) == idea and "rate" not in prompts[0][1]["properties"] and "counter climbs" not in prompts[0][0]
+    assert not writer.flaws(idea, sheet) and not writer.climbs(idea) and "crankshaft: It moves." in writer.as_idea(idea)
+    assert "same thing" in writer.flaws({**idea, "steps": [steps[0], *steps[:3]]}, sheet)[0] and "not in the answer" in writer.flaws({**idea, "must_say": ["turbo"]}, sheet)[0]
+    line = lambda id, who, part, text: {"id": id, "speaker": who, "part": part, "text": text, "annotation": "x"}
+    script = {"word_count": 120, "lines": [line("line_01", "octopus", "step", "Your damn engine has a V shape."), line("line_02", "balthazar", "step", "A shit shape!"), line("line_03", "octopus", "fix", "So I just replace the crankshaft?")]}
+    found = " ".join(writer.faults(script, sheet["topic"], idea))
+    assert '"eight cylinders"' in found and 'says "V"' not in found and "Balthazar would say this" in found, found
 
 
 def test_sound(folder):

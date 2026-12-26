@@ -97,18 +97,12 @@ def test_corrections(animator, folder):
         assert "language model alone" in warned[0]
 
         # One chunk anew: its picture is asked for again, the others are not.
-        drawn = lambda: studio.asked("scene designer")
-        before = len(drawn())
-        chunk = next(c["id"] for c in story if c["required_components"] == ["scene"] and c["camera_note"] == "new picture")
+        before = len(studio.asked("animation director"))
+        chunk = next(c["id"] for c in story if c["required_components"] == ["scene"])
         studio.desk.regenerate(id, chunk, "Fewer boxes, please.")
         studio.wait(id)
-        new = drawn()[before:]
-        going_on = 1
-        for following in story[[c["id"] for c in story].index(chunk) + 1:]:
-            if not following["camera_note"].startswith("goes on"):
-                break
-            going_on += 1
-        assert 1 <= len(new) <= going_on and "Fewer boxes, please." in new[0], len(new)
+        new = studio.asked("animation director")[before:]
+        assert len(new) == 1 and "Fewer boxes, please." in new[0], len(new)
         assert studio.attempts(id, "voice") == ["completed"], "nothing before the picture is done again"
 
         # A change by hand counts, and only what depends on it is done again.

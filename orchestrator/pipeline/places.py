@@ -11,7 +11,7 @@ from ..documents import read_json
 SCENES = Path(__file__).resolve().parents[2] / "templates/scenes"
 PLAIN = "technical_studio"  # Has no depth. Storyboards that name no place are set there.
 PLACES = {
-    "loft": {"about": "a bright studio with big windows over the town: everyday programming, beginnings, anything else",
+    "loft": {"about": "a bright studio with big windows over the town: everyday life, beginnings, anything else",
              "depth": {"loft_sky": 0.8, "loft_clouds": 0.7, "loft_town": 0.5, "loft_trees": 0.34, "loft_wall": 0.12, "loft_things": 0.1, "loft_near": -0.35},
              "moves": [("drift", "loft_clouds", 7)]},
     "server_room": {"about": "rows of machines with blinking lights: servers, databases, the cloud, networks, load, outages",

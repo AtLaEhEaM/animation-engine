@@ -163,7 +163,12 @@
           "minimum": 0,
           "maximum": 240,
           "default": 15,
-          "description": "How long the model may think about the pictures of one video, draw things itself and correct them. After that it answers at once."
+          "description": "How long the model may draw things itself for one video, if llm.own_drawings is on."
+        },
+        "own_drawings": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether the model draws things that the kit does not have. For large models: what an 8B draws can hardly be recognised. Without it, the video shows the word instead."
         },
         "secret_ref": {
           "type": "string",

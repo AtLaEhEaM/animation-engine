@@ -279,11 +279,12 @@ class FakeLlm(LlmProvider):
             answer = json.loads(json.dumps(next(a for kind, a in answer.items() if f"The kind of picture is {kind}:" in prompt)))
         else:
             answer = json.loads(json.dumps(answer[min(sum(r == role for r, _ in self.asked), len(answer)) - 1]))
-        if role in ("illustrator", "scene designer"):
+        if role == "illustrator":
             lines = schema["properties"]["beats"]["items"]["anyOf"][0]["properties"]["line"]["enum"]
             for beat in answer["beats"]:
                 beat["line"] = lines[0] if beat["line"] == "*" else beat["line"]
             answer = {name: answer[name] for name in schema["properties"]}
         if role == "animation director":
-            answer["parts"] = answer["parts"][:schema["properties"]["parts"]["minItems"]]
+            parts = schema["properties"]["parts"]
+            answer["parts"] = [{name: part[name] for name in parts["items"]["properties"]} for part in answer["parts"][:parts["minItems"]]]
         return checked(role, answer, schema)

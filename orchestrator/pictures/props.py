@@ -1,14 +1,18 @@
 """Ready things for scenes. Each is drawn on a grid like the model's own things, in the short form of shapes.parts_of().
 
 size is the height in the world at size "medium"; Balthazar is about 530 high there. grip is where a hand holds it,
-tip where something hooks on, deck where somebody stands on it, and rest what it does by itself.
+tip where something hooks on, deck where somebody stands on it, and rest what it does by itself. moves says which of its
+parts move by themselves, as in more_props.py.
 """
+import re
+
+from .more_props import MORE
 from .shapes import around, parts_of
 
 
-def prop(size, about, drawing, grip=None, tip=None, deck=None, rest="still"):
+def prop(size, about, drawing, grip=None, tip=None, deck=None, rest="still", called="", moves=None):
     parts = parts_of(drawing)
-    return {"size": size, "about": about, "parts": parts, "grip": grip, "tip": tip, "deck": deck, "rest": rest, "box": around(parts)}
+    return {"size": size, "about": about, "called": called or about, "parts": parts, "grip": grip, "tip": tip, "deck": deck, "rest": rest, "moves": moves or {}, "box": around(parts)}
 
 
 PROPS = {
@@ -123,7 +127,39 @@ PROPS = {
     "snail": prop(170, "snail", "pill 50 84 120 26 tan; circle 40 48 74 74 brown; ring 40 48 42 42 dark_brown thick=7; stick 98 34 4 26 tan -15; stick 110 34 4 26 tan 15; circle 104 58 30 30 tan; circle 99 55 6 6 black flat; circle 110 55 6 6 black flat; smile 104 64 12 5 black thick=2"),
     "elephant": prop(430, "elephant", "box 14 88 20 30 grey; box 66 88 20 30 grey; circle 42 54 98 66 grey; circle 98 34 54 54 grey; circle 80 34 34 46 silver; stick 124 60 13 56 grey -12; circle 108 28 7 7 black flat; triangle 110 58 10 18 white 200")}
 
+PROPS.update({name: prop(size, called.split(",")[0], drawing, called=called, moves=moves[0] if moves else None) for name, (size, called, drawing, *moves) in MORE.items()})
+CALLED = {  # Other words for the things above.
+    "computer": "pc, desktop, programmer", "server": "data center, datacenter, data centre, website server, hosting", "phone": "smartphone, mobile, cell phone, app, notification", "email": "letter, message, mail, spam, phishing", "password": "passwords, login, credentials, pin",
+    "paper": "document, page, contract, note", "money_bag": "wealth, rich, wallet, profit, fortune, loot", "coin": "coins, bitcoin, penny, cent, currency", "clock": "time, hour, hours, minute, minutes, watch, delay", "house": "home, houses, building at home, family home", "tree": "trees, forest, wood",
+    "plant": "plants, seedling, growth of a plant", "rock": "stone, rocks, asteroid, meteor", "planet": "planets, saturn, jupiter", "cat": "cats, kitten", "truck": "lorry, van, delivery", "box": "boxes, package, parcel, container", "fire": "flame, flames, burning, burn, heat",
+    "explosion": "explosions, explode, bang, blast, boom, detonation", "bomb": "bombs, dynamite, threat", "gear": "cog, mechanism", "machine": "machinery, device", "robot": "ai, robots, bot, artificial intelligence, automation", "trash_can": "bin, garbage, rubbish, trash, waste",
+    "coffee": "caffeine, tea, espresso", "book": "books, library, textbook, knowledge", "key": "keys, access", "padlock": "lock, security, encryption, secure", "shield": "protection, defence, defense, firewall, immune system", "skull": "death, poison, danger, dead", "ghost": "ghosts, spirit",
+    "trophy": "trophies, prize, victory", "light_bulb": "idea, bulb, invention", "rocket": "rockets, spaceship, spacecraft, launch", "pizza": "slice, lunch", "magnet": "magnetism, magnetic field", "scales": "balance, scale", "ladder": "ladders",
+    "car": "taxi, cars on the road", "chicken": "hen", "hammer": "tool, tools, repair", "camera": "photo, picture, photograph", "boat": "rowing boat", "ship": "sailing ship, vessel", "fish": "fishes", "bottle": "bottles"}
 
-def listing():
-    """For the model: what there is, by name. Names say enough where nothing else is told."""
-    return ", ".join(name if each["about"].replace(" ", "_") == name else f"{name} ({each['about']})" for name, each in PROPS.items())
+
+def plain(words):
+    """Words without endings, so that pistons are a piston."""
+    return [word if len(word) < 4 or word.endswith("ss") else word.removesuffix("s") for word in re.findall(r"[a-z0-9]+", words.lower().replace("'s", ""))]
+
+
+NAMES = {}  # The words for a thing, and its drawing. What is drawn for exactly this word comes before what is only called so, too.
+for own in (True, False):
+    for name, each in PROPS.items():
+        about = [name.replace("_", " ")] if own else [*each["called"].split(","), *CALLED.get(name, "").split(",")]
+        for said in about:
+            if plain(said):
+                NAMES.setdefault(tuple(plain(said)), name)
+LONGEST = max(map(len, NAMES))
+
+
+def find(what, skip=()):
+    """The drawing of what these words name, or None. Never something that only comes close: a wrong picture is worse than
+    the word itself. The longest name counts, and of two the later, because a car engine is an engine."""
+    words = plain(what)
+    for length in range(min(LONGEST, len(words)), 0, -1):
+        for begin in range(len(words) - length, -1, -1):
+            name = NAMES.get(tuple(words[begin:begin + length]))
+            if name and name not in skip:
+                return name
+    return None

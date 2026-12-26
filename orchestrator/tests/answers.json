@@ -197,47 +197,150 @@
  ],
  "animation director": [
   {
-   "world": "The search is digging in the desert for one chest. Every hole is one look.",
    "parts": [
     {
-     "picture": "Balthazar stands before a mountain of books and one falls on him.",
+     "how_many": 1,
+     "beside": "",
+     "label": "phone book",
+     "beside_label": "",
+     "happens": "shakes",
+     "moment": "name",
+     "balthazar": false,
+     "place": "stage",
      "kind": "scene",
-     "goes_on": false
+     "what": "a phone book"
     },
     {
-     "picture": "More and more books pile up on Balthazar.",
+     "how_many": 1000000,
+     "beside": "",
+     "label": "names",
+     "beside_label": "",
+     "happens": "falls in",
+     "moment": "name",
+     "balthazar": false,
+     "place": "stage",
      "kind": "scene",
-     "goes_on": false
+     "what": "books"
     },
     {
-     "picture": "The pile bursts.",
+     "how_many": 8,
+     "beside": "",
+     "label": "8 hours",
+     "beside_label": "",
+     "happens": "pops up",
+     "moment": "name",
+     "balthazar": false,
+     "place": "stage",
      "kind": "scene",
-     "goes_on": true
+     "what": "eight clocks"
     },
     {
-     "picture": "The sorted list with its middle.",
+     "how_many": 1,
+     "beside": "",
+     "label": "",
+     "beside_label": "",
+     "happens": "pops up",
+     "moment": "name",
+     "balthazar": false,
+     "place": "stage",
      "kind": "data.array",
-     "goes_on": false
+     "what": "sorted list"
     },
     {
-     "picture": "The left half goes away.",
-     "kind": "data.array",
-     "goes_on": true
+     "how_many": 1,
+     "beside": "",
+     "label": "names",
+     "beside_label": "",
+     "happens": "explodes",
+     "moment": "name",
+     "balthazar": true,
+     "place": "office",
+     "kind": "scene",
+     "what": "book"
     },
     {
-     "picture": "How many looks a list of a million needs.",
+     "how_many": 1,
+     "beside": "",
+     "label": "",
+     "beside_label": "",
+     "happens": "pops up",
+     "moment": "name",
+     "balthazar": false,
+     "place": "stage",
      "kind": "diagram.chart",
-     "goes_on": false
+     "what": "looks"
     },
     {
-     "picture": "What to do, in two steps.",
-     "kind": "diagram.steps",
-     "goes_on": false
+     "how_many": 1,
+     "beside": "",
+     "label": "half",
+     "beside_label": "",
+     "happens": "pops up",
+     "moment": "name",
+     "balthazar": false,
+     "place": "stage",
+     "kind": "scene",
+     "what": "zorblax"
     },
     {
-     "picture": "Sort, then halve.",
-     "kind": "text",
-     "goes_on": false
+     "how_many": 1,
+     "beside": "rocket",
+     "label": "one by one",
+     "beside_label": "halving",
+     "happens": "goes to the other one",
+     "moment": "name",
+     "balthazar": false,
+     "place": "stage",
+     "kind": "scene",
+     "what": "snail"
+    },
+    {
+     "how_many": 1,
+     "beside": "",
+     "label": "",
+     "beside_label": "",
+     "happens": "shakes",
+     "moment": "name",
+     "balthazar": false,
+     "place": "stage",
+     "kind": "scene",
+     "what": "turtle"
+    },
+    {
+     "how_many": 1,
+     "beside": "",
+     "label": "halve it",
+     "beside_label": "",
+     "happens": "is right, ticked",
+     "moment": "name",
+     "balthazar": false,
+     "place": "stage",
+     "kind": "scene",
+     "what": "light bulb"
+    },
+    {
+     "how_many": 1,
+     "beside": "",
+     "label": "phone book",
+     "beside_label": "",
+     "happens": "shakes",
+     "moment": "name",
+     "balthazar": false,
+     "place": "stage",
+     "kind": "scene",
+     "what": "trophy"
+    },
+    {
+     "how_many": 1000000,
+     "beside": "",
+     "label": "names",
+     "beside_label": "",
+     "happens": "falls in",
+     "moment": "name",
+     "balthazar": false,
+     "place": "stage",
+     "kind": "scene",
+     "what": "boxes"
     }
    ]
   }
@@ -430,90 +533,17 @@
     }
    ],
    "rate": 1,
-   "per": "second"
+   "per": "second",
+   "answer": "Binary search looks in the middle of a sorted list and throws away the half that cannot hold the value.",
+   "must_say": [
+    "middle",
+    "half"
+   ]
   }
  ],
  "script doctor": [
   {
    "line_03": "Wait, is my damn list even sorted?"
-  }
- ],
- "scene designer": [
-  {
-   "place": "desert",
-   "time": "day",
-   "cast": [
-    {
-     "who": "balthazar",
-     "spot": "left",
-     "face": "panicked",
-     "holds": "spade",
-     "on": ""
-    }
-   ],
-   "things": [
-    {
-     "id": "spade",
-     "drawing": "hammer",
-     "looks": "",
-     "spot": "left",
-     "level": "ground",
-     "size": "medium",
-     "label": ""
-    },
-    {
-     "id": "book",
-     "drawing": "book",
-     "looks": "",
-     "spot": "right",
-     "level": "ground",
-     "size": "big",
-     "label": "names"
-    },
-    {
-     "id": "digger",
-     "drawing": "draw_it_yourself",
-     "looks": "a small yellow digger with a shovel",
-     "spot": "middle",
-     "level": "ground",
-     "size": "big",
-     "label": ""
-    }
-   ],
-   "beats": [
-    {
-     "action": "pile_up",
-     "thing": "book",
-     "count": 1000000,
-     "line": "*",
-     "word": "million"
-    },
-    {
-     "action": "shake",
-     "thing": "digger",
-     "line": "*",
-     "word": "one"
-    },
-    {
-     "action": "act",
-     "who": "balthazar",
-     "how": "jump",
-     "line": "*",
-     "word": "one"
-    }
-   ]
-  }
- ],
- "picture critic": [
-  {
-   "understood": "Somebody has far too many books.",
-   "works": false,
-   "change": "Let more books fall."
-  },
-  {
-   "understood": "Somebody drowns in books.",
-   "works": true,
-   "change": ""
   }
  ],
  "prop artist": [
@@ -632,11 +662,6 @@
      "behind": false
     }
    ]
-  }
- ],
- "prop finder": [
-  {
-   "drawing": "truck"
   }
  ]
 }

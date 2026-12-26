@@ -7,6 +7,7 @@ import colorsys, random
 
 from ..pipeline.places import PLACES
 from . import many, obj, one_of
+from .subject import programming
 
 PATTERNS = {"waves": "rolling hills, calm: explanations, flows, memory", "lines": "streaks that shoot past: speed, races, hurry", "rays": "a turning sunburst: the big idea, a punch line, a winner",
             "dots": "drifting comic dots: funny parts, simple lists", "grid": "a floor that rushes closer: numbers, charts, space, games", "code": "falling zeros and ones: source code, computers, data"}
@@ -21,6 +22,7 @@ SCHEMES = {
     "spaceship": ("#B7C4F2", "#22145C", "#FF9452", "#6CF0FF"), "lemonade stand": ("#8ED1A8", "#14506B", "#FFE14D", "#FF8A7A"), "haunted house": ("#B9A6DB", "#2A0F4A", "#8DFF6B", "#FF9F45"),
     "cherry blossom": ("#F2B8C6", "#5B1746", "#FFA3C4", "#8DEBC0")}
 OFFERED = 6
+COMPUTING = {"server_room", "inside_computer"}  # Places that only fit computers.
 
 # ---- Colours ----
 
@@ -133,10 +135,11 @@ def various(names, story):
     return out
 
 
-def look(ask, script, story, recent=()):
-    names, patterns = offered(script, recent), list(PATTERNS)
+def look(ask, script, story, recent=(), topic=""):
+    technical = programming(f"{topic} {script['central_idea']}")
+    names, patterns = offered(script, recent), [name for name in PATTERNS if technical or name != "code"]
     random.Random(script["title"]).shuffle(patterns)  # Small models like to go through a list from the top.
-    rooms = list(PLACES)
+    rooms = [name for name in PLACES if technical or name not in COMPUTING]
     random.Random(script["title"] + " places").shuffle(rooms)
     parts = "\n".join(f"{i}. {chunk['visual_concept']}" for i, chunk in enumerate(story["chunks"], 1))
     prompt = f"""Choose the look of a short, funny cartoon lesson called "{script['title']}". It is about: {script['central_idea']}

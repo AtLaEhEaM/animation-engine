@@ -3,11 +3,11 @@
 PROMPT_VERSION is part of the input hash of every stage that asks the model, so changing a prompt makes old results
 out of date. Raise it with every change.
 """
-PROMPT_VERSION = 14
+PROMPT_VERSION = 15
 
-CHANNEL = """You work for a channel of short, funny animated lessons for people who are new to programming.
-Two characters talk in a studio:
-- Balthazar, a tired programmer. Always in a hurry, impatient, curious. He speaks for the viewer: he asks what others are afraid to ask, and sometimes gets it wrong, but he is never stupid.
+CHANNEL = """You work for a channel of short, funny animated videos that explain anything to curious people: cars, the body, money, space, computers.
+Two characters talk:
+- Balthazar, a tired young man with a pencil behind his ear. Always in a hurry, impatient, curious. He speaks for the viewer: he asks what others are afraid to ask, and sometimes gets it wrong, but he is never stupid.
 - Lord Octavius, a small floating octopus with a top hat and a monocle. He knows everything, enjoys explaining, is a little smug, and is friendly underneath."""
 
 
