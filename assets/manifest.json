@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "kind": "asset_manifest",
-  "revision": 3,
+  "revision": 7,
   "assets": [
     {
       "id": "prop.memory_chip",
@@ -402,6 +402,787 @@
       "source": {
         "kind": "generated",
         "provider": "make_audio_assets.py"
+      }
+    },
+    {
+      "id": "sfx.boom",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/boom.wav",
+      "sha256": "4e12b55cf6697b91d79a94c8723bb26a9ff4f6b2798859639590f3892ff45a99",
+      "bytes": 153644,
+      "status": "approved",
+      "duration_ms": 1600,
+      "tags": [
+        "effect",
+        "punchy",
+        "shock"
+      ],
+      "license": "Made for this project by tools/make_bop_audio.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_bop_audio.py"
+      }
+    },
+    {
+      "id": "sfx.bam",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/bam.wav",
+      "sha256": "93c0c1d1dd9daf6467cd26bf15dded7294f91ba72c21655c4472ebd893e3cd86",
+      "bytes": 34604,
+      "status": "approved",
+      "duration_ms": 360,
+      "tags": [
+        "effect",
+        "punchy",
+        "strong word"
+      ],
+      "license": "Made for this project by tools/make_bop_audio.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_bop_audio.py"
+      }
+    },
+    {
+      "id": "sfx.slam",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/slam.wav",
+      "sha256": "fd1297c0531b05f5d9385d3949a3ced82aa3f60c6e56fc2379e0841d904f6044",
+      "bytes": 52844,
+      "status": "approved",
+      "duration_ms": 550,
+      "tags": [
+        "effect",
+        "punchy",
+        "lands"
+      ],
+      "license": "Made for this project by tools/make_bop_audio.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_bop_audio.py"
+      }
+    },
+    {
+      "id": "sfx.blast",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/blast.wav",
+      "sha256": "66215fb57a75bd2ec38da5bf0aa7b08ca188773fa1ec4bc1c17028258525eb0c",
+      "bytes": 115244,
+      "status": "approved",
+      "duration_ms": 1200,
+      "tags": [
+        "effect",
+        "punchy",
+        "explodes"
+      ],
+      "license": "Made for this project by tools/make_bop_audio.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_bop_audio.py"
+      }
+    },
+    {
+      "id": "sfx.bonk",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/bonk.wav",
+      "sha256": "5f2d350f1c16e6a5fb50a8f6cda854035bd6b70b5dbe08bc1bfaedb4d2bd4cdd",
+      "bytes": 25004,
+      "status": "approved",
+      "duration_ms": 260,
+      "tags": [
+        "effect",
+        "punchy",
+        "knock"
+      ],
+      "license": "Made for this project by tools/make_bop_audio.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_bop_audio.py"
+      }
+    },
+    {
+      "id": "sfx.slap",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/slap.wav",
+      "sha256": "c385c01b99eff305c3d55ba9ec933316fb6872d2b54438f48c7bece0513d3158",
+      "bytes": 15404,
+      "status": "approved",
+      "duration_ms": 160,
+      "tags": [
+        "effect",
+        "punchy",
+        "hand on a forehead"
+      ],
+      "license": "Made for this project by tools/make_bop_audio.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_bop_audio.py"
+      }
+    },
+    {
+      "id": "sfx.boing",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/boing.wav",
+      "sha256": "056a5d239c3215f4099ac17d49fc87809023959c8536939a9361e49c20c2e217",
+      "bytes": 57644,
+      "status": "approved",
+      "duration_ms": 600,
+      "tags": [
+        "effect",
+        "punchy",
+        "jumps"
+      ],
+      "license": "Made for this project by tools/make_bop_audio.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_bop_audio.py"
+      }
+    },
+    {
+      "id": "sfx.pop_1",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/pop_1.wav",
+      "sha256": "8ea2ddfc09acdf8fa3700108ba03de37bf56af0523c74ab814a97a3bf61db3fe",
+      "bytes": 14444,
+      "status": "approved",
+      "duration_ms": 150,
+      "tags": [
+        "effect",
+        "punchy",
+        "appears"
+      ],
+      "license": "Made for this project by tools/make_bop_audio.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_bop_audio.py"
+      }
+    },
+    {
+      "id": "sfx.pop_2",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/pop_2.wav",
+      "sha256": "37f056c1164760350a0143392afa69c080922bb16e629ca3e955b90c6d7bfda8",
+      "bytes": 14444,
+      "status": "approved",
+      "duration_ms": 150,
+      "tags": [
+        "effect",
+        "punchy",
+        "appears"
+      ],
+      "license": "Made for this project by tools/make_bop_audio.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_bop_audio.py"
+      }
+    },
+    {
+      "id": "sfx.pop_3",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/pop_3.wav",
+      "sha256": "a8cb3b9daca321e0f9fe8b72b6af026d024063eebe54b852aec15f9dabd3631e",
+      "bytes": 14444,
+      "status": "approved",
+      "duration_ms": 150,
+      "tags": [
+        "effect",
+        "punchy",
+        "appears"
+      ],
+      "license": "Made for this project by tools/make_bop_audio.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_bop_audio.py"
+      }
+    },
+    {
+      "id": "sfx.pop_4",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/pop_4.wav",
+      "sha256": "331d1d9699a80ff395ca776ab82c1d1434b4ef9bc5b7f834b631a8939a12e306",
+      "bytes": 14444,
+      "status": "approved",
+      "duration_ms": 150,
+      "tags": [
+        "effect",
+        "punchy",
+        "appears"
+      ],
+      "license": "Made for this project by tools/make_bop_audio.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_bop_audio.py"
+      }
+    },
+    {
+      "id": "sfx.pop_5",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/pop_5.wav",
+      "sha256": "cf8ad7f350a9b6a82677a95fc6d833562dae252cf8720f2358db7427c1dd401d",
+      "bytes": 14444,
+      "status": "approved",
+      "duration_ms": 150,
+      "tags": [
+        "effect",
+        "punchy",
+        "appears"
+      ],
+      "license": "Made for this project by tools/make_bop_audio.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_bop_audio.py"
+      }
+    },
+    {
+      "id": "sfx.plop",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/plop.wav",
+      "sha256": "ed4307a6721ed25b5073ca1db61d25db12d4de2e4c0da88eba1eb3476f4598f5",
+      "bytes": 13484,
+      "status": "approved",
+      "duration_ms": 140,
+      "tags": [
+        "effect",
+        "punchy",
+        "goes in"
+      ],
+      "license": "Made for this project by tools/make_bop_audio.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_bop_audio.py"
+      }
+    },
+    {
+      "id": "sfx.swish_1",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/swish_1.wav",
+      "sha256": "48cd613cc0e323c7bef9c4da179cdc3b3b18875d4bc3339aa01fd220506e08df",
+      "bytes": 25004,
+      "status": "approved",
+      "duration_ms": 260,
+      "tags": [
+        "effect",
+        "punchy",
+        "comes"
+      ],
+      "license": "Made for this project by tools/make_bop_audio.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_bop_audio.py"
+      }
+    },
+    {
+      "id": "sfx.swish_2",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/swish_2.wav",
+      "sha256": "23d3d6466736be61877d99cfbbe586da7e664d5f659316f9b25a6e41dc5a2684",
+      "bytes": 25004,
+      "status": "approved",
+      "duration_ms": 260,
+      "tags": [
+        "effect",
+        "punchy",
+        "goes"
+      ],
+      "license": "Made for this project by tools/make_bop_audio.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_bop_audio.py"
+      }
+    },
+    {
+      "id": "sfx.inflate",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/inflate.wav",
+      "sha256": "6871ba0e7bad94a3ab9b93ee3dddb95a44e79f73a5d6836331c84fcab9a1db7d",
+      "bytes": 49964,
+      "status": "approved",
+      "duration_ms": 520,
+      "tags": [
+        "effect",
+        "punchy",
+        "grows"
+      ],
+      "license": "Made for this project by tools/make_bop_audio.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_bop_audio.py"
+      }
+    },
+    {
+      "id": "sfx.deflate",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/deflate.wav",
+      "sha256": "a4bb3454e380c3e81c940ed8a11fc24241a50fbb0b5410fead3c77a5a53fc58f",
+      "bytes": 49964,
+      "status": "approved",
+      "duration_ms": 520,
+      "tags": [
+        "effect",
+        "punchy",
+        "shrinks"
+      ],
+      "license": "Made for this project by tools/make_bop_audio.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_bop_audio.py"
+      }
+    },
+    {
+      "id": "sfx.rattle",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/rattle.wav",
+      "sha256": "11bf1592ed769c4ce1d585074e27662fbd531b8c3b1f853087f0cd85871006ae",
+      "bytes": 65324,
+      "status": "approved",
+      "duration_ms": 680,
+      "tags": [
+        "effect",
+        "punchy",
+        "shakes"
+      ],
+      "license": "Made for this project by tools/make_bop_audio.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_bop_audio.py"
+      }
+    },
+    {
+      "id": "sfx.clang",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/clang.wav",
+      "sha256": "87b987ffd08a7370a01ba6a02323fcaeff578e89448ed9665d00dc2abe43fc46",
+      "bytes": 57644,
+      "status": "approved",
+      "duration_ms": 600,
+      "tags": [
+        "effect",
+        "punchy",
+        "metal lands"
+      ],
+      "license": "Made for this project by tools/make_bop_audio.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_bop_audio.py"
+      }
+    },
+    {
+      "id": "sfx.splash",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/splash.wav",
+      "sha256": "138552b42f333e3ce70d118c56536ba501a3fb3a77c42a40dd51381d553bf01e",
+      "bytes": 57644,
+      "status": "approved",
+      "duration_ms": 600,
+      "tags": [
+        "effect",
+        "punchy",
+        "water"
+      ],
+      "license": "Made for this project by tools/make_bop_audio.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_bop_audio.py"
+      }
+    },
+    {
+      "id": "sfx.flap",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/flap.wav",
+      "sha256": "a0c08162fdff2cbf6ad85f31c2ed41c3ee389ce1db251a61c98766b7ce283c02",
+      "bytes": 23084,
+      "status": "approved",
+      "duration_ms": 240,
+      "tags": [
+        "effect",
+        "punchy",
+        "paper"
+      ],
+      "license": "Made for this project by tools/make_bop_audio.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_bop_audio.py"
+      }
+    },
+    {
+      "id": "sfx.cash",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/cash.wav",
+      "sha256": "1cc980737d8fd515cb1d928cfe386377f3735cf8bd32ce94a0ee492e2b662ef5",
+      "bytes": 57644,
+      "status": "approved",
+      "duration_ms": 600,
+      "tags": [
+        "effect",
+        "punchy",
+        "money"
+      ],
+      "license": "Made for this project by tools/make_bop_audio.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_bop_audio.py"
+      }
+    },
+    {
+      "id": "sfx.poof",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/poof.wav",
+      "sha256": "5c2f241839ac529aca99156b16f696bf0fc30b87a1f5841b476f12a8a6dc90e1",
+      "bytes": 30764,
+      "status": "approved",
+      "duration_ms": 320,
+      "tags": [
+        "effect",
+        "punchy",
+        "disappears"
+      ],
+      "license": "Made for this project by tools/make_bop_audio.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_bop_audio.py"
+      }
+    },
+    {
+      "id": "sfx.wrong",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/wrong.wav",
+      "sha256": "9fb87cc374b17f8b919d55f9858587b583794ea287a27cde12a20a46851ab2f0",
+      "bytes": 40364,
+      "status": "approved",
+      "duration_ms": 420,
+      "tags": [
+        "effect",
+        "punchy",
+        "wrong"
+      ],
+      "license": "Made for this project by tools/make_bop_audio.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_bop_audio.py"
+      }
+    },
+    {
+      "id": "sfx.right",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/right.wav",
+      "sha256": "3130d1c4c00d0a2c78582e7ed1bb79021160f3a5f7bab3b9a83cb13dc8a1a21a",
+      "bytes": 52844,
+      "status": "approved",
+      "duration_ms": 550,
+      "tags": [
+        "effect",
+        "punchy",
+        "right"
+      ],
+      "license": "Made for this project by tools/make_bop_audio.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_bop_audio.py"
+      }
+    },
+    {
+      "id": "sfx.scratch",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/scratch.wav",
+      "sha256": "548c2249180a3278cdd82ef63a6517094b2d963efd6b8b45acc9c23b46a03a44",
+      "bytes": 40364,
+      "status": "approved",
+      "duration_ms": 420,
+      "tags": [
+        "effect",
+        "punchy",
+        "music stops"
+      ],
+      "license": "Made for this project by tools/make_bop_audio.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_bop_audio.py"
+      }
+    },
+    {
+      "id": "sfx.powerdown",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/powerdown.wav",
+      "sha256": "c657156d6196c9e005d70e2c3ca5c0c237eddd65498f5c8c6afe334aa55e6c16",
+      "bytes": 72044,
+      "status": "approved",
+      "duration_ms": 750,
+      "tags": [
+        "effect",
+        "punchy",
+        "disaster"
+      ],
+      "license": "Made for this project by tools/make_bop_audio.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_bop_audio.py"
+      }
+    },
+    {
+      "id": "sfx.riser",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/riser.wav",
+      "sha256": "190e1d59428e57cfc76b6722d69e1f7468327588166109ded968c4c2d4bd086a",
+      "bytes": 92204,
+      "status": "approved",
+      "duration_ms": 960,
+      "tags": [
+        "effect",
+        "punchy",
+        "before a turn"
+      ],
+      "license": "Made for this project by tools/make_bop_audio.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_bop_audio.py"
+      }
+    },
+    {
+      "id": "sfx.count_1",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/count_1.wav",
+      "sha256": "b810335eb987578ffd84f707d12e9ee2833a2dad536442f8c27b658742b884c1",
+      "bytes": 105644,
+      "status": "approved",
+      "duration_ms": 1100,
+      "tags": [
+        "effect",
+        "punchy",
+        "counts"
+      ],
+      "license": "Made for this project by tools/make_bop_audio.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_bop_audio.py"
+      }
+    },
+    {
+      "id": "sfx.count_2",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/count_2.wav",
+      "sha256": "015c515eb845d3d1cb66e5b361c08ea9900fae7486c103d051fe49898ea8f79a",
+      "bytes": 105644,
+      "status": "approved",
+      "duration_ms": 1100,
+      "tags": [
+        "effect",
+        "punchy",
+        "counts"
+      ],
+      "license": "Made for this project by tools/make_bop_audio.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_bop_audio.py"
+      }
+    },
+    {
+      "id": "sfx.count_3",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/count_3.wav",
+      "sha256": "b937c3af320c9f843057f963ed99f62cc2a7c05fa95119a97bd0ff2e7e6dfb38",
+      "bytes": 105644,
+      "status": "approved",
+      "duration_ms": 1100,
+      "tags": [
+        "effect",
+        "punchy",
+        "counts"
+      ],
+      "license": "Made for this project by tools/make_bop_audio.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_bop_audio.py"
+      }
+    },
+    {
+      "id": "sfx.count_4",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/count_4.wav",
+      "sha256": "0ea2d3808c01b56efd7badfcdca7bf4e94b0c54ede03f70bc59b8de5b25fd925",
+      "bytes": 105644,
+      "status": "approved",
+      "duration_ms": 1100,
+      "tags": [
+        "effect",
+        "punchy",
+        "counts"
+      ],
+      "license": "Made for this project by tools/make_bop_audio.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_bop_audio.py"
+      }
+    },
+    {
+      "id": "sfx.typing",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/typing.wav",
+      "sha256": "9e7ccd5e93499ae3718976f3dd2f6bc4386ab427a677b3333c328a2958625c4c",
+      "bytes": 69164,
+      "status": "approved",
+      "duration_ms": 720,
+      "tags": [
+        "effect",
+        "punchy",
+        "types"
+      ],
+      "license": "Made for this project by tools/make_bop_audio.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_bop_audio.py"
+      }
+    },
+    {
+      "id": "sfx.tap",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/tap.wav",
+      "sha256": "ddc661fac5e8473e565403690eb0912a87de31560eed960feb4f08db04154d2a",
+      "bytes": 6764,
+      "status": "approved",
+      "duration_ms": 70,
+      "tags": [
+        "effect",
+        "punchy",
+        "changes"
+      ],
+      "license": "Made for this project by tools/make_bop_audio.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_bop_audio.py"
+      }
+    },
+    {
+      "id": "sfx.sting",
+      "version": 1,
+      "type": "audio_sfx",
+      "category": "audio",
+      "path": "audio/sting.wav",
+      "sha256": "6caa041943452c7bfd0934d82c2e6c4a8ff0988d1dda15e93f15068701d124a6",
+      "bytes": 81644,
+      "status": "approved",
+      "duration_ms": 850,
+      "tags": [
+        "effect",
+        "punchy",
+        "the end"
+      ],
+      "license": "Made for this project by tools/make_bop_audio.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_bop_audio.py"
+      }
+    },
+    {
+      "id": "music.bop_125",
+      "version": 1,
+      "type": "audio_music",
+      "category": "audio",
+      "path": "audio/bop_125.ogg",
+      "sha256": "adb4e101ef06e8e79ea4c65928401a0a2a9bfbca6dda0ccd8c93aa5f937215db",
+      "bytes": 1436863,
+      "status": "approved",
+      "duration_ms": 61440,
+      "tags": [
+        "dance",
+        "bouncy",
+        "energetic",
+        "125 bpm",
+        "loop"
+      ],
+      "license": "Made for this project by tools/make_bop_audio.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_bop_audio.py"
+      }
+    },
+    {
+      "id": "music.club_150",
+      "version": 1,
+      "type": "audio_music",
+      "category": "audio",
+      "path": "audio/club_150.ogg",
+      "sha256": "439a0c88a02b0843b6454cb4a8a0dbaba2942ea89a5cda120b0e047d6ab48664",
+      "bytes": 1195833,
+      "status": "approved",
+      "duration_ms": 51200,
+      "tags": [
+        "club",
+        "fast",
+        "energetic",
+        "150 bpm",
+        "loop"
+      ],
+      "license": "Made for this project by tools/make_bop_audio.py, without samples",
+      "source": {
+        "kind": "generated",
+        "provider": "make_bop_audio.py"
       }
     }
   ]

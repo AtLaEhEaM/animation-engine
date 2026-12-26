@@ -1,4 +1,4 @@
-"""Shots, acting, sounds and effects. This is code and not the model: the pace of the reference video follows rules.
+"""Shots, acting and effects. This is code and not the model: the pace of the reference video follows rules.
 
 What the rules are after (project note on the reference Short): a cut every one to two seconds, on the beat of the
 music; faces for feelings, pictures for facts, and back to the same few set-ups; the listener reacts; the camera
@@ -13,10 +13,6 @@ from .acting import Actor, punchy
 OTHER = {"balthazar": "octopus", "octopus": "balthazar"}
 REACTIONS = {"surprised": ("surprised", "panicked", "shocked"), "annoyed": ("angry", "annoyed", "exhausted"), "confused": ("confused", "worried"), "delighted": ("excited", "happy", "satisfied", "smug")}
 LISTENING = {"balthazar": {"red": "worried", "yellow": "surprised", "purple": "confused", "green": "neutral"}, "octopus": {"confused": "smug", "worried": "smug", "excited": "annoyed", "smug": "annoyed", "angry": "satisfied", "panicked": "satisfied", "surprised": "smug", "exhausted": "focused", "neutral": "focused"}}
-SOUNDS = {"allocate": "sfx.pop", "add_variable": "sfx.pop", "push_frame": "sfx.pop", "insert": "sfx.pop", "fill": "sfx.pop", "reveal": "sfx.pop", "reveal_node": "sfx.pop", "reveal_row": "sfx.pop", "reveal_step": "sfx.pop", "reveal_all": "sfx.pop",
-          "connect_pointer": "sfx.ding", "complete_step": "sfx.ding", "visit": "sfx.ding", "highlight_path": "sfx.whoosh", "walk_path": "sfx.whoosh", "swap": "sfx.whoosh", "move_object": "sfx.whoosh", "draw": "sfx.whoosh",
-          "mark_leaked": "sfx.buzz", "free": "sfx.thud", "remove": "sfx.thud", "pop_frame": "sfx.thud", "disconnect_pointer": "sfx.thud", "pop": "sfx.thud", "print_output": "sfx.click", "type_command": "sfx.click", "type_lines": "sfx.click", "reveal_lines": "sfx.click", "compare": "sfx.click", "set_value": "sfx.click", "set_cell": "sfx.click",
-          "appear": "sfx.pop", "fall_in": "sfx.thud", "pile_up": "sfx.thud", "fly_to": "sfx.whoosh", "grow": "sfx.whoosh", "shrink": "sfx.whoosh", "shake": "sfx.buzz", "burst": "sfx.hit", "vanish": "sfx.whoosh", "write": "sfx.ding", "cross_out": "sfx.buzz", "tick": "sfx.ding"}
 WIDE_BEATS = {"fly_to", "pile_up", "fall_in", "burst", "grow"}  # In a scene, these need the whole picture.
 CLOSE_PARTS = {"memory.stack_heap": "id", "diagram.flowchart": "node", "diagram.graph": "node"}  # The parameter that names a part worth a close look.
 SHOCKED = ("shocked", "panicked", "surprised")
@@ -70,7 +66,7 @@ class Director:
             background = {"background": self.look["backgrounds"][number]} if self.look else {}
             place = {"place": self.place(number)} if self.look and self.look.get("places") else {}
             chunks.append({"id": chunk["id"], "line_ids": ids, **background, **place, "shots": shots, "characters": self.acting(ids), "visuals": [visual] if visual else [],
-                           "sfx": self.sounds(visual, shots), "effects": self.effects(ids, shots, until)})
+                           "sfx": [], "effects": self.effects(ids, shots, until)})
         return {"schema_version": "1.0", "kind": "storyboard", "script_revision": self.script["revision"], "format": brief.get("format", "wide"), "screen_title": self.script["title"][:40],
                 **({"look": {k: v for k, v in self.look.items() if k not in ("backgrounds", "places")}} if self.look else {}), "chunks": chunks}
 
@@ -320,19 +316,7 @@ class Director:
                 self.mark = "left_default" if self.mark == "left_near_monitor" else "left_near_monitor"
                 beats.append({"at": self.at(shot["line"], shot["ms"] + 100), "action": "walk_to", "params": {"mark": self.mark}})
 
-    # ---- Sounds and effects ----
-
-    def sounds(self, visual, shots):
-        out = [{"asset": "sfx.whoosh", "at": {**shot["start_ref"], "offset_ms": shot["start_ref"].get("offset_ms", 0) - 160}} for shot in shots if shot.get("transition", "cut") != "cut"]
-        last = -1000
-        for beat in visual["beats"] if visual else []:
-            asset, now = SOUNDS.get(beat["action"]), self.time(beat["at"])
-            if visual["component"] == "diagram.chart" and beat["action"] == "draw":  # The compiler gives it tones that rise with its bars.
-                continue
-            if asset and now - last >= 350:
-                out.append({"asset": asset, "at": beat["at"]})
-                last = now
-        return out
+    # ---- Effects ----
 
     def effects(self, ids, shots, until):
         """Speed lines for a shock, a grey world for a disaster, a few times in a video."""

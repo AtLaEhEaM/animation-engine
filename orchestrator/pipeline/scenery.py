@@ -9,6 +9,7 @@ from ..documents import read_json
 from ..config import HOME
 from ..pictures import places, props as kit
 from ..pictures.shapes import INK, around, draw
+from .sound import of_actor, of_scene
 
 SPOTS = {"far_left": 0.13, "left": 0.31, "middle": 0.5, "right": 0.69, "far_right": 0.87}
 LEVELS = ("ground", "air", "sky")
@@ -448,8 +449,10 @@ class Scenery:
             thing = self.things.get(params.get("thing"))
             if beat["action"] == "act":
                 self.act(params, begin)
+                self.c.happened.append((self.stage, of_actor(begin, params.get("how"))))
             elif thing:
-                getattr(self, "do_" + beat["action"])(thing, params, begin)
+                landed = getattr(self, "do_" + beat["action"])(thing, params, begin)
+                self.c.happened.append((self.stage, of_scene(begin, beat["action"], thing.name, thing.high * thing.scale > 260, landed)))
             for made in range(before + 1, self.count + 1):
                 self.c.origin[f"{self.id}_m{made:03}"] = (chunk, number)
             for i in range(1, int((following - begin - 600) // QUIET) + 1):
@@ -504,12 +507,13 @@ class Scenery:
         self.show(thing, begin)
         self.clip(self.name(thing.id), "scale", begin, 320, keys=[(0, [0.45, 0.45], "ease_out"), (0.65, [1.14, 1.14], "ease_in_out"), (1, [1, 1], "linear")])
 
-    def do_fall_in(self, thing, params, begin):
+    def do_fall_in(self, thing, params, begin):  # These three return when what they move lands.
         name, (x, y) = self.name(thing.id), self.local(thing.parent, thing.at)
         self.show(thing, begin)
         self.clip(name, "position", begin, 420, from_=[x, y - round(thing.at[1] + thing.high)], to=[x, y], easing="ease_in")
         self.clip(name, "scale", begin + 420, 280, keys=[(0, [1, 1], "ease_out"), (0.4, [1.16, 0.8], "ease_out"), (1, [1, 1], "linear")])
         self.bump(begin + 420, 18 if thing.high > 200 else 9)
+        return [begin + 420]
 
     def do_pile_up(self, thing, params, begin):
         """One after another falls on the pile, or on the one that is there already. A number says how many there really are."""
@@ -567,6 +571,7 @@ class Scenery:
             later = [self.c.starts[line["id"]] for line in self.c.lines if line.get("gauge") and line["gauge"].get("count") != count and self.c.starts[line["id"]] > begin]
             if later and name:
                 self.c.clip(f"{name}_old", type="set", target=name, property="visible", start_ms=min(later), value=False)
+        return [begin + 60 + i * step + 330 for i in range(len(stay))]
 
     def rank(self, count):
         """How large a pile of so many looks, from 0 to 1: the last count of the video buries everything, and the first is still harmless."""
@@ -662,6 +667,7 @@ class Scenery:
             goal = self.name(self.things[to].id)
             k = self.things[to].scale
             self.clip(goal, "scale", begin + length, 300, keys=[(0, [k, k], "ease_out"), (0.4, [round(k * 1.14, 2), round(k * 0.86, 2)], "ease_out"), (1, [k, k], "linear")])
+        return [begin + length]
 
     def returns(self, thing, begin):
         """Whether something still happens to it later."""
@@ -845,5 +851,5 @@ def gauges(c):
             share = 1 - (1 - step / 14) ** 2.2
             value = count if step == 14 else round(before + (count - before) * share)
             c.clip(f"gauge_{number}_count_{step}", type="set", target="gauge_count", property="text", start_ms=start + step * 62, value=counted(value, unit))
-        c.sfx.append({"id": f"gauge_{number}_ticks", "asset": "sfx.ticks", "start_ms": start, "gain_db": -9})
+        c.counted.append((start + 62, 1 + round(number * 3 / max(1, len(lines) - 1))))  # Higher each time.
         before = count
