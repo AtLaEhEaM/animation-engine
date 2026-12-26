@@ -3,6 +3,7 @@ import math, re
 
 from ..feedback import block, fault
 from ..pipeline.moves import NAMES
+from ..providers.spoken import UNITS
 from . import CHANNEL, bullets, many, obj, one_of, text
 from .doubts import numbers
 from .researcher import as_text
@@ -11,8 +12,14 @@ ACTIONS = {"balthazar": ["gesture", "shrug", "think", "point", "check_watch", "r
 LEAST, MOST = 100, 160  # Words. ASKED is what the writer is told, a little less, because models overshoot; the length of the recording decides.
 ASKED = "110 to 150"
 # Signs that are said. A minus stands between numbers or single letters; any other dash is a pause.
-SPOKEN = ((r"(\w)\((?!s\))([^()]+)\)", r"\1 of \2"), (r"\s*\u00d7\s*|(?<=[\w)])\*(?=[\w(])|(?<=[\w)]) \* (?=[\w(])", "times"), (r"\s*==?\s*", "equals"), (r"(?<=[\w)])\s*\+\s*(?=[\w(])", "plus"),
+SPOKEN = ((r"(\w)\((?!s\))([^()]+)\)", r"\1 of \2"), (r"\s*\u00d7\s*|(?<=[\w)])\*(?=[\w(])|(?<=[\w)]) \* (?=[\w(])", "times"), (r"(?<![!<>=])\s*(?<![!<>=])={1,3}(?![=>])\s*", "equals"), (r"(?<=[\w)])\s*\+\s*(?=[\w(])", "plus"),
           (r"(?<=\d) [-\u2212\u2013] (?=\d)|(?<=\b[a-z])\s?[-\u2212\u2013]\s?(?=\d)|(?<=\b[A-Za-z]) [-\u2212\u2013] (?=[A-Za-z]\b)", "minus"))
+COMPARISONS = ("!=", "<=", ">=", "<", ">")
+AMOUNTS = r"(?:%|percent|times|x\b|" + "|".join(sorted(map(re.escape, UNITS), key=len, reverse=True)) + r"|(?:nano|micro|milli)?seconds?|minutes?|hours?|days?|weeks?|months?|years?|(?:kilo|mega|giga|tera)?bytes?|bits?|lines?|items?)"
+# What is brought into one form first. "1.3 - 4 seconds" is a range, "5 - 3" is not.
+WRITTEN = ((r"\s*(?:\u2192|[-=]>)\s*", " to "), (r"\s*(?:!==?|\u2260)\s*", " != "), (r"\s*(?:<=|\u2264)\s*", " <= "), (r"\s*(?:>=|\u2265)\s*", " >= "), (r"(?<=[\w)])([<>])(?=\d)", r" \1 "), (r"\s+&&?\s+", " and "), (r"\s+\|\|\s+", " or "),
+           (r"(?<!\w)#(?=\d)", "number "), (r"~(?=[$\u20ac\u00a3]?\d)", "about "), (r"(?<=\w)_+(?=\w)", " "), (r"(?<=\d)[\u2013\u2212](?=[$\u20ac\u00a3]?\d)", "-"),
+           (rf"(\d) [-\u2013\u2212] (?=[$\u20ac\u00a3]?\d[\d.,]*\s?{AMOUNTS})", r"\1-"))
 # About a kitchen, because small models copy examples, and there a copy is plain to see.
 EXAMPLE = """OCTOPUS: You just put a fork in the microwave.
 OCTOPUS: Your whole damn kitchen is about to explode.
@@ -38,13 +45,31 @@ def count_words(lines):
 
 
 def clean(line):
-    """What the voice cannot say goes, and spaces around dashes do not make words."""
+    """What nobody can say goes, and spaces around dashes do not make words. Comparisons and ranges stay as they are
+    written, because the captions show them; providers/spoken.py knows how they are said."""
+    for sign, instead in WRITTEN:
+        line = re.sub(sign, instead, line)
     for sign, word in SPOKEN:
         line = re.sub(sign, word if "\\" in word else f" {word} ", line)
     line = re.sub(r"(?<=\d)\s*%", " percent", line)
-    line = re.sub(r"[*_`#\[\]{}<>|~]|\([^)]*\)", "", line).replace("\u2019", "'").replace("\u2018", "'").replace("\u201c", '"').replace("\u201d", '"')
+    line = re.sub(r"[*_`\[\]{}|~]|(?<!\b[CF])#|\([^)]*\)", "", re.sub(r"(?<! )[<>](?!=)|[<>](?![ =])", " ", line)).replace("\u2019", "'").replace("\u2018", "'").replace("\u201c", '"').replace("\u201d", '"')
     line = re.sub(r"\s*(?:\u2014|\u2013| - )\s*", ", ", line).replace("\u2026", "...")
-    return " ".join(word for word in line.split() if re.search(r"[A-Za-z0-9]", word))
+    return " ".join(word for word in line.split() if word in COMPARISONS or re.search(r"[A-Za-z0-9]", word))
+
+
+STRONG = ((r"\b(?:mother)?fuck(?:ing|in\b'?)\s+|\bgoddamn\s+", ""), (r"\bholy (?:shit|fuck)\b", "holy cow"), (r"\bthe fuck\b", "the heck"), (r"\bbull\s?shit\b", "nonsense"), (r"\bshit\s?(?:show|storm)\b", "disaster"), (r"\bfuck(?:ed|s)?\s+up\b|\bfucked\b", "wrecked"), (r"\bshitty\b", "lousy"),
+          (r"\b(?:assholes?|motherfuckers?|bitch(?:es)?|cunts?)\b", "clown"), (r"\w*(?:fuck|\bshit|shit\b)\w*", "mess"))
+
+
+def decent(title):
+    """A title without strong swearing, which the sites hide or do not pay for. In the video itself it is welcome."""
+    out = title
+    for word, instead in STRONG:
+        out = re.sub(word, lambda found: instead.title() if found[0][0].isupper() else instead, out, flags=re.I)
+    if out == title:
+        return title
+    out = re.sub(r"\b([Aa]) (?=[aeiouAEIOU])", r"\1n ", " ".join(out.split()))
+    return out[:1].upper() + out[1:]
 
 
 def after(gauge, text):
@@ -207,7 +232,7 @@ Rules:
 - Write everything as it is spoken: "O of one", not "O(1)". No symbols, no code, no stage directions in the text.
 - annotation: the feeling and the movement in a few words, for example "whispering, leaning in". A different one in every line. One or two lines in the whole dialogue are shouted and one is whispered, where a real person would do it: begin their annotation with "shouting" or "whispering". They sound best short.
 - mood of the octopus: red for warning or anger, yellow for excitement, purple for explaining, green for calm and approval.
-- title: at most six words, funny, about this story."""
+- title: at most six words, funny, about this story, and without swearing, because the sites hide videos with it."""
     if previous:
         prompt += block(changes, f"{as_script(previous)}\n({previous['word_count']} words)")
     balthazar, octavius = line("balthazar"), line("octopus")
@@ -230,7 +255,7 @@ Rules:
         if bare(said) and (gauge or bare(said) not in seen):
             lines.append({"id": f"line_{len(lines) + 1:02}", "speaker": speaker, **each, "text": said, "part": part, **({"gauge": gauge} if gauge else {})})
         seen.add(bare(said))
-    return {"schema_version": "1.0", "kind": "script", "revision": revision, "title": clean(answer["title"]) or brief["topic"], "central_idea": sheet["central_idea"], "word_count": count_words(lines), "lines": lines}
+    return {"schema_version": "1.0", "kind": "script", "revision": revision, "title": decent(clean(answer["title"]) or brief["topic"]), "central_idea": sheet["central_idea"], "word_count": count_words(lines), "lines": lines}
 
 
 def mended(ask, document, revision, idea, changes):

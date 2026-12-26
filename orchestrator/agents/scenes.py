@@ -4,7 +4,7 @@ The model says what is there and what happens, in words such as "left" and "big"
 moves it. Things that are not in the kit are drawn by the model from simple shapes. It cannot see, so code looks at the
 drawing for it, tells what is wrong, and shows it as letters.
 """
-import copy, json, math
+import copy, json, math, re
 
 from ..documents import slug
 from ..feedback import block, fault
@@ -151,6 +151,42 @@ def tidy(answer, running=None):
             here[thing] = action not in ("burst", "vanish") and (here[thing] or action in FIRST_SEEN)
         beats.append({"action": action, "line": each["line"], "word": each["word"], "params": params})
     return things, cast, beats
+
+
+def counters(lines):
+    """The number that the counter shows while a line is said, for the lines where it is on the screen."""
+    out, now = {}, None
+    for line in lines:
+        now = line.get("gauge") or (None if line.get("part") in ("fix", "lesson") else now)
+        if now:
+            out[line["id"]] = now
+    return out
+
+
+def recount(things, beats, counters):
+    """One picture shows one number: while the counter is there, the pile of what it counts has the counter's number,
+    and other piles have none."""
+    by_id, piles = {each["id"]: each for each in things}, {}
+    for beat in beats:
+        gauge = counters.get(beat["line"])
+        if not gauge:
+            continue
+        params, thing = beat["params"], by_id.get(beat["params"].get("thing"), {})
+        words = [word.rstrip("s") for word in slug(gauge.get("unit", "")).split("_") if len(word) > 2]
+        if beat["action"] == "pile_up" and params.get("count", 0) > 3:
+            named = " ".join(str(thing.get(key, "")) for key in ("id", "label", "drawing", "looks")).lower()
+            piles.setdefault(gauge["count"], []).append((any(word in named for word in words), params))
+        elif beat["action"] == "write" and (found := re.fullmatch(r"[x\u00d7]?\s*(\d[\d,. ]*)\s*(\D*)", params.get("text", "").strip(), re.I)):
+            unit = slug(found[2]) if found[2].strip() else ""
+            if params["text"].strip()[0] in "xX\u00d7" or any(word in unit for word in words):
+                params["text"] = f"\u00d7 {gauge['count']:,}"
+    for count, found in piles.items():
+        counted = [params for fits, params in found if fits] or [max((params for _, params in found), key=lambda params: params["count"])]
+        for _, params in found:
+            if any(params is each for each in counted):
+                params["count"] = max(2, count)
+            else:
+                del params["count"]
 
 
 def seen(ids, beats, things, after):

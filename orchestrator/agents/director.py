@@ -168,7 +168,6 @@ class Director:
         whole scene, and one face may come in between, where nothing happens."""
         ids, id, out = chunk["line_ids"], visual["id"], []
         begin = 0 if not number else self.starts[ids[0]]
-        beats = [(self.time(beat["at"]), beat["action"], beat.get("params", {})) for beat in visual["beats"]]
         actors = {each["who"] for each in visual["props"].get("cast", [])}
         ending = max(begin + 1000, until - 1750) if ids[-1] == self.order[-1] else until
 
@@ -190,7 +189,9 @@ class Director:
             first, second = self.lines[ids[0]], self.starts[ids[1]] if len(ids) > 1 else until
             cut(0, stage="studio", preset="studio_wide")
             cut(min(1500, max(1000, second / 3)), stage="studio", preset="character_closeup", subject=first["speaker"])
-            scene(min(second, 3000))
+            scene(max(min(second, 3000), out[-1]["ms"] + GRID * 2))
+            self.hold(visual, out[-1]["ms"], until)
+        beats = [(self.time(beat["at"]), beat["action"], beat.get("params", {})) for beat in visual["beats"]]
         faces = 0
         while ending - out[-1]["ms"] > LONG:
             since = out[-1]["ms"]
@@ -218,6 +219,15 @@ class Director:
         if ending < until:
             cut(ending, stage="studio", preset="studio_wide")
         return self.finished(chunk, out, until)
+
+    def hold(self, visual, begin, until):
+        """What happens in the scene before anybody sees it waits until the scene is there."""
+        free = begin + 250
+        apart = max(100, min(500, (until - 500 - free) / max(1, sum(self.time(beat["at"]) < free for beat in visual["beats"]))))
+        for beat in visual["beats"]:
+            if self.time(beat["at"]) < free:
+                beat["at"] = self.at(beat["at"]["ref"], round(free))
+                free = min(free + apart, max(begin + 250, until - 500))
 
     def finished(self, chunk, out, until):
         for each, following in zip(out, [*out[1:], {"ms": until}]):

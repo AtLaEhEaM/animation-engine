@@ -254,6 +254,60 @@ def test_voices(folder):
     assert [(w["text"], w["start_ms"], w["end_ms"]) for w in said.words] == [("It's", 100, 300), ("O", 400, 500), ("of", 500, 600), ("one.", 600, 800)] and len(said.samples) == 24000
     refuses(ProviderError, lambda: tts.check_voice("somebody.wav"), "stock voice")
 
+    # The server hears words where the caption has signs, and their times come back to the sign's word.
+    heard = []
+    def server(request):
+        heard.append(json.loads(request.content))
+        return httpx.Response(200, json={"audio": base64.b64encode(out.getvalue()).decode(), "timestamps": [{"word": w, "start_time": i / 10, "end_time": i / 10 + .1} for i, w in enumerate(heard[-1]["input"].split())]})
+    line = "Wait 1.3-4 seconds."
+    said = tts.KokoroServer("http://127.0.0.1:8880", httpx.MockTransport(server)).synthesize(line, "bm_george", take=1)
+    assert heard[0]["input"] == "Wait one point three to four seconds." and heard[0]["speed"] == 1.03
+    assert [(w["text"], w["start_ms"], w["end_ms"]) for w in said.words] == [("Wait", 0, 100), ("1.3-4", 100, 600), ("seconds.", 600, 700)]
+
+    # The same in this process, also when the sounds of short words are joined.
+    class Sound:
+        def __init__(self, phoneme, start):
+            self.phoneme, self.start, self.end = phoneme, start, start + 0.05
+    class Small:
+        voices, joins, styles = {"bm_george": numpy.arange(40.0).reshape(20, 2)}, False, []
+        tokenizer = property(lambda self: self)
+        def phonemize(self, what, language):
+            return what.replace("to four", "tofour") if self.joins else what
+        def create_timed(self, phonemes, style, speed, language, is_phonemes):
+            self.styles.append((style[0][0], speed))
+            return numpy.zeros(2400 * len(phonemes)), 24000, [Sound(each, i * 0.05) for i, each in enumerate(phonemes)]
+    kokoro = tts.KokoroOnnx("model", "voices")
+    kokoro.kokoro = Small()
+    for Small.joins in (False, True):
+        said = kokoro.synthesize(line, "bm_george")
+        assert [(w["text"], w["start_ms"], w["end_ms"]) for w in said.words] == [("Wait", 0, 200), ("1.3-4", 250, 1400), ("seconds.", 1450, 1800)], said.words
+    kokoro.synthesize(line, "bm_george", take=2)
+    assert Small.styles[0] == Small.styles[1] == (0, 1.0) and Small.styles[2] == (8, 0.97), "another take is another mood and pace"
+
+
+def test_spoken(folder):
+    """Every word that is shown has something that a voice can say, without signs and digits."""
+    says = {"1.3-4 seconds": "one point three to four seconds", "1.3-4 GB, 1 MB": "one point three to four gigabytes, one megabyte", "10-20x": "ten to twenty times", "a != b": "a is not equal to b", "n >= 10": "n is at least ten", "n<5": "n is less than five",
+            "C# and C++.": "C sharp and C plus plus.", "$1.3M and $5-10": "one point three million dollars and five to ten dollars", "3/4": "three quarters", "5ms": "five milliseconds", "24/7 at 3:30": "twenty four seven at three thirty", "the 90s, 90s": "the nineties, ninety seconds",
+            "2^10 and/or 0xFF": "two to the power of ten and or zero x F F", "1,000,000 names.": "one million names.", "in 2024.": "in twenty twenty four.", "2024 names": "two thousand twenty four names", "the 21st": "the twenty first", "v1.3.4": "version one point three point four", "64-bit": "sixty four bit",
+            "-5": "minus five", '"1.3-4"?': '"one point three to four"?', "Hello, it's well-known.": "Hello, it's well-known."}
+    for shown, said in says.items():
+        forms = tts.spoken_words(shown)
+        assert " ".join(forms) == said and len(forms) == len(shown.split()), (shown, forms)
+    for odd in ("...", "- + /", "\u2014", "::", "x\u00b2 5\u20ac \u00bd", "0", "999999999999999999999", "$", "1-", "/"):
+        assert all(form.strip() for form in tts.spoken_words(odd)) and len(tts.spoken_words(odd)) == len(odd.split()), odd
+
+
+def test_stretched(folder):
+    """Faster and slower speech keeps its pitch."""
+    rate = 24000
+    tone = numpy.sin(2 * numpy.pi * 200 * numpy.arange(rate * 2) / rate) * 0.5
+    assert tts.stretched(tone, rate, 1.0) is tone
+    for speed in (0.8, 1.25):
+        out = tts.stretched(tone, rate, speed)
+        middle = out[4000:4000 + rate]
+        assert abs(len(out) - len(tone) / speed) <= 1 and numpy.argmax(numpy.abs(numpy.fft.rfft(middle))) == 200 and abs(numpy.abs(middle).max() - 0.5) < 0.05, speed
+
 
 # Behave like PyTorch and qwen-tts, and speak in tones: loud when told to shout. The first try of a long text says too little.
 TORCH = """
@@ -302,7 +356,13 @@ def test_acting_voices(folder):
         assert 1500 < len(said.samples) * 1000 / said.rate < 3000, "the second try is taken, and long pauses are shortened"
         assert tts.save_line(folder, "line_01", line, said, "qwen3_tts", "qw_aiden", 1.0, 0.5) and not problems(read_json(folder / "line_01.alignment.json"), "alignment")
         refuses(ProviderError, lambda: voices.synthesize("Fail.", "qw_aiden"), "out of memory")
-        assert voices.synthesize("It goes on.", "qw_ryan").words
+        slow, asked = voices.synthesize(line, "qw_aiden", 0.8, "Speak."), []
+        assert abs(len(slow.samples) * 0.8 / len(said.samples) - 1) < 0.01 and slow.words[-1]["end_ms"] > said.words[-1]["end_ms"] * 1.1, "a voice that acts has a speed as well"
+        pipe = acting.process.stdin
+        write, acting.process.stdin = pipe.write, type("Pipe", (), {"write": lambda self, text: asked.append(json.loads(text)) or write(text), "flush": lambda self: pipe.flush()})()
+        assert [w["text"] for w in voices.synthesize("It has 1.3-4 GB.", "qw_ryan", take=2).words] == ["It", "has", "1.3-4", "GB."]
+        assert asked[0]["text"] == "It has one point three to four gigabytes." and asked[0]["seed"] == 1020
+        acting.process.stdin = pipe
         refuses(ProviderError, lambda: voices.synthesize("Hello.", "qw_nobody"), "no expressive voice")
         process = acting.process
         voices.release()
@@ -311,6 +371,24 @@ def test_acting_voices(folder):
     finally:
         voices.release()
         os.environ.pop("PYTHONPATH") if before is None else os.environ.update(PYTHONPATH=before)
+
+
+def test_takes(folder):
+    """Recordings are kept until a person wants others."""
+    takes = []
+    class Heard(tts.FakeTts):
+        def synthesize(self, text, voice, speed=1.0, direction="", take=0):
+            takes.append(take)
+            return super().synthesize(text, voice, speed, direction)
+    record = Record(folder)
+    (folder / "out").mkdir()
+    ctx = SimpleNamespace(job=folder, out=folder / "out", tts=Heard(), notes=record.notes, check=lambda: None, voice_of=lambda who: ("bm_george", 1.0), patiently=lambda act: act(), progress=lambda *_: None)
+    said = {"lines": [{"id": "line_01", "speaker": "octopus", "text": "It takes 1.3-4 seconds.", "annotation": "calm", "expression": "neutral"}]}
+    stages.speak(ctx, said, []), stages.speak(ctx, said, [])
+    assert takes == [0] and [word["text"] for word in read_json(folder / "out/audio/line_01.alignment.json")["words"]] == said["lines"][0]["text"].split()
+    record.again("voice")
+    stages.speak(ctx, said, []), stages.speak(ctx, said, [])
+    assert takes == [0, 1]
 
 
 def test_word_times(folder):
@@ -415,6 +493,10 @@ def test_words(folder):
     assert writer.clean("Use *new* \u2014 it\u2019s O(1)!") == "Use new, it's O of 1!"
     said_as = {"5 \u00d7 4 = 20": "5 times 4 equals 20", "n-1 or n * m": "n minus 1 or n times m", "C++ and level-3, 10-20": "C++ and level-3, 10-20", "**so** x + 1 == 2": "so x plus 1 equals 2", "a - no": "a, no", "30% slower": "30 percent slower",
                "factorial(3) = 3 * factorial(2)": "factorial of 3 equals 3 times factorial of 2", "f(n - 1)": "f of n minus 1", "the call(s) (sighs) of main()": "the call of main"}
+    said_as |= {"1.3\u20134 GB or 1.3 - 4 seconds": "1.3-4 GB or 1.3-4 seconds", "a!=b and n>=10": "a != b and n >= 10", "if n<5 in C# #1": "if n < 5 in C# number 1", "~5 foo_bar & <b>": "about 5 foo bar and b", "x === y -> z": "x equals y to z"}
+    assert [writer.decent(title) for title in ("Your Fucking Loop Eats RAM", "Holy Shit, That Leak", "A fucking awful day", "Damn Boxes")] == ["Your Loop Eats RAM", "Holy Cow, That Leak", "An awful day", "Damn Boxes"]
+    rude = llm.FakeLlm({**ANSWERS, "scriptwriter": [{**ANSWERS["scriptwriter"][0], "title": "This Shit Never Ends"}]})
+    assert writer.script(lambda role, prompt, shape, system="", think=False: rude.generate_json(role, prompt, shape, system, think=think), brief, sheet, cast, 1, idea)["title"] == "This Mess Never Ends"
     assert [line["part"] for line in said["lines"]] == ["statement"] + ["consequence"] * 2 + ["step"] * 9 + ["fix"] * 3 + ["lesson"] * 2
     assert [line["gauge"]["count"] for line in said["lines"] if "gauge" in line] == [60, 3600, 1000000] and "[step, on screen: hour 1, 3,600 names]" in writer.as_script(said)
     assert [writer.clean(line) for line in said_as] == list(said_as.values())
@@ -490,6 +572,37 @@ def test_scenes(folder):
     assert scenes.tidy(more, visual)[2][0]["action"] == "pile_up"
     gone = {**visual, "beats": visual["beats"] + [{"at": visual["beats"][0]["at"], "action": "burst", "params": {"thing": "mail"}}]}
     assert scenes.tidy(more, gone)[2][0]["action"] == "fall_in"
+
+
+def test_one_number(folder):
+    """While the counter is on the screen, no pile shows another number."""
+    gauge = lambda count: {"clock": "minute 1", "count": count, "unit": "names"}
+    lines = [{"id": "a", "part": "statement"}, {"id": "b", "part": "step", "gauge": gauge(60)}, {"id": "c", "part": "step"}, {"id": "d", "part": "step", "gauge": gauge(3600)}, {"id": "e", "part": "fix"}]
+    shown = scenes.counters(lines)
+    assert {id: each["count"] for id, each in shown.items()} == {"b": 60, "c": 60, "d": 3600}
+    things = [{"id": "book", "drawing": "book", "label": "names"}, {"id": "cup", "drawing": "coffee"}]
+    beat = lambda action, thing, line, **params: {"action": action, "line": line, "word": "x", "params": {"thing": thing, **params}}
+    beats = [beat("pile_up", "cup", "c", count=1000000), beat("pile_up", "book", "c", count=12), beat("pile_up", "cup", "d", count=9), beat("pile_up", "book", "e", count=7), beat("pile_up", "book", "d", count=3), beat("write", "book", "d", text="x 99"), beat("write", "book", "d", text="80 names"), beat("write", "book", "d", text="404")]
+    scenes.recount(things, beats, shown)
+    assert [each["params"].get("count") for each in beats[:5]] == [None, 60, 3600, 7, 3] and [each["params"]["text"] for each in beats[5:]] == ["\u00d7 3,600", "\u00d7 3,600", "404"]
+
+
+def test_opening(folder):
+    """Nothing happens in the first scene before it can be seen."""
+    from orchestrator.agents.director import Director
+    for seconds in ((400, 900), (2000, 4000), (2900, 9000)):
+        starts = dict(zip(("line_01", "line_02", "line_03"), (0, *seconds)))
+        said = {"title": "T", "revision": 1, "lines": [{"id": id, "speaker": "octopus", "expression": "neutral", "text": "one two three"} for id in starts]}
+        words = {id: [{"text": w, "start_ms": i * 250, "end_ms": i * 250 + 200} for i, w in enumerate("one two three".split())] for id in starts}
+        beats = [{"at": {"ref": ref, "edge": "start", "word": word}, "action": action, "params": {"thing": "book"}} for ref, word, action in (("line_01", 1, "fall_in"), ("line_01", 2, "shake"), ("line_02", 0, "grow"), ("line_03", 2, "burst"))]
+        visual = {"id": "v", "component": "scene", "props": {"cast": [], "things": []}, "beats": beats}
+        chunk = {"id": "chunk_01", "line_ids": list(starts)}
+        director = Director(said, {"chunks": [chunk]}, {"chunk_01": visual}, words, starts, starts["line_03"] + 6000)
+        planned = director.visuals["chunk_01"]
+        director.scene_shots(0, chunk, planned, director.end)
+        seen, times = next(shot["ms"] for shot in director.last_shots if shot["stage"] == "v"), [director.time(beat["at"]) for beat in planned["beats"]]
+        assert times[0] >= seen + 200 and times == sorted(times) and len(set(times)) == 4 and times[-1] < director.end, (seen, times)
+        assert "word" in visual["beats"][0]["at"], "the picture itself keeps its words"
 
 
 def test_own_drawings(folder):
@@ -670,6 +783,11 @@ def test_jobs(folder):
     assert desk.reject(first, "script", "Funnier.")["state"] == "queued" and Record(desk.config.jobs / first).notes("script") == {"again": 1, "changes": ["Funnier."]}
     assert desk.store.ask(first, "script", "v1") == "rejected" and desk.store.ask(first, "script", "v2") is None
     refuses(control.Refused, lambda: desk.retry(first, "voice"), "queued")
+    # Finished voices are recorded anew. After a failure, the lines that worked are kept.
+    desk.store.set_job(first, state="completed"), desk.store.set_stage(first, "voice", status="completed")
+    assert desk.retry(first, "voice")["state"] == "queued" and Record(desk.config.jobs / first).notes("voice") == {"again": 1}
+    desk.store.set_job(first, state="failed"), desk.store.set_stage(first, "voice", status="failed")
+    assert desk.retry(first, "voice")["state"] == "queued" and Record(desk.config.jobs / first).notes("voice") == {"again": 1}
     one, two = control.lock_of(desk.config), control.lock_of(desk.config)
     assert one.take() and not two.take() and two.held()
     one.free()
