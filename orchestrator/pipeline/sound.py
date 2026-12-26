@@ -11,8 +11,8 @@ GAINS = {"sfx.riser": -4, "sfx.scratch": -5, "sfx.typing": -4, "sfx.rattle": -4,
 USUAL = -3  # dB
 MUSIC_DB = {"music.groove_120": -2, "music.bop_125": -11.5, "music.club_150": -12}
 KINDS = {  # What things are made of.
-    "clang": {"anchor", "bucket", "barrel", "shopping_cart", "truck", "car", "computer", "laptop", "server", "robot", "key", "padlock", "safe", "shield", "sword", "wrench", "gear", "machine", "pipe", "tap", "ladder", "rocket", "trophy", "crown", "scales", "camera"},
-    "splash": {"fish", "shark", "boat", "ship", "coffee"}, "flap": {"email", "password", "paper", "paper_stack", "book", "net", "sign"}, "cash": {"coin", "money_bag", "chest"}}
+    "clang": {"anchor", "bucket", "hammer", "trash_can", "barrel", "shopping_cart", "truck", "car", "computer", "laptop", "server", "robot", "key", "padlock", "safe", "shield", "sword", "wrench", "gear", "machine", "pipe", "tap", "ladder", "rocket", "trophy", "crown", "scales", "camera"},
+    "splash": {"fish", "shark", "whale", "jellyfish", "boat", "ship", "coffee"}, "flap": {"email", "password", "paper", "paper_stack", "book", "net", "sign"}, "cash": {"coin", "money_bag", "chest"}}
 ACTIONS = {  # What the parts of a diagram do.
     **dict.fromkeys(("allocate", "add_variable", "push_frame", "insert", "fill", "reveal", "reveal_node", "reveal_row", "reveal_step", "reveal_all", "connect_pointer", "visit"), "pop"),
     **dict.fromkeys(("complete_step",), "right"), **dict.fromkeys(("highlight_path", "walk_path", "swap", "move_object", "draw"), "swish_1"), "mark_leaked": "wrong",

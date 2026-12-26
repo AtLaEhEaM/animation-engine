@@ -81,6 +81,10 @@ def build(engine, folder, project_id, script, storyboard, alignments, assets, te
             elif id in compiler.origin and code in ("W_OUTSIDE_SAFE_AREA", "W_CHARACTER_COVERS_CONTENT", "W_TEXT_TOO_SMALL"):
                 if id.endswith("_tv") and (code != "W_OUTSIDE_SAFE_AREA" and scales.get(id, 1) < 0.8 or code == "W_TEXT_TOO_SMALL"):
                     no_screen.add(compiler.origin[id])  # The monitor shows the title instead. The picture has its own shots.
+                elif drawn[owners[compiler.origin[id]]]["component"] == "scene" and scales.get(id, 1) < 0.6:  # A scene is good without this label or word.
+                    if not scales[id]:
+                        continue
+                    scales[id] = 0
                 elif code == "W_TEXT_TOO_SMALL" or scales.get(id, 1) < 0.5:
                     raise PictureError({owners[compiler.origin[id]]: [fault("there is too much in the picture, so it does not fit or cannot be read", chunk=owners[compiler.origin[id]], field="props", at_ms=warning.get("time_ms"), measured=warning["message"], fix="use fewer items and shorter texts")]}, {})
                 else:

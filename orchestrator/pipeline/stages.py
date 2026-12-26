@@ -255,7 +255,7 @@ def visual_planning(ctx):
         mistakes, last, found = list(asked["mistakes"]), None, None
         component = kinds[chunk["required_components"][0]]
         if component["id"] == "scene" and asked["times"] < REPAIRS:
-            found = scene_planning.design(ctx, chunk, spoken, running, mistakes, sheet, attempt, budget)
+            found = scene_planning.design(ctx, chunk, spoken, running, mistakes, sheet, attempt, budget.share(len(story["chunks"]) - number + 1))
         for turn in range(ctx.attempts if component["id"] != "scene" and asked["times"] < REPAIRS else 0):
             ctx.check()
             try:
