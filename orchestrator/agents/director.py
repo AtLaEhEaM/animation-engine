@@ -199,7 +199,8 @@ class Director:
             cut(0, stage="studio", preset="studio_wide")
             opening = self.starts[ids[1]] if len(ids) > 1 else until // 2
             face(min(1500, max(1000, opening / 3)), self.lines[ids[0]]["speaker"])
-            spans = [[who, max(start, min(opening, 3400)), stop] for who, start, stop in spans if stop > min(opening, 3400)]
+            seen = max(min(opening, 3400), out[-1]["ms"] + GRID * 2)
+            spans = [[who, max(start, seen), stop] for who, start, stop in spans if stop > seen + GRID]
         looks = 0
         for who, start, stop in spans:
             if who == "balthazar":
