@@ -62,24 +62,13 @@
    },
    "steps": [
     {
-     "octopus": [
-      {
-       "annotation": "purple, counting",
-       "expression": "focused",
-       "mood": "purple",
-       "actions": [
-        "explain"
-       ],
-       "text": "Minute one. Sixty names, one every second."
-      },
-      {
-       "annotation": "smug, floating closer",
-       "expression": "smug",
-       "mood": "purple",
-       "actions": [],
-       "text": "Your list is sorted, and you ignore it."
-      }
-     ],
+     "octopus": {
+      "annotation": "smug, floating closer",
+      "expression": "smug",
+      "mood": "purple",
+      "actions": [],
+      "text": "Your list is sorted, and you ignore it completely."
+     },
      "balthazar": {
       "annotation": "proud",
       "expression": "smug",
@@ -90,26 +79,15 @@
      }
     },
     {
-     "octopus": [
-      {
-       "annotation": "yellow, louder",
-       "expression": "excited",
-       "mood": "yellow",
-       "actions": [
-        "react"
-       ],
-       "text": "Hour one. Three thousand six hundred names."
-      },
-      {
-       "annotation": "purple, explaining",
-       "expression": "focused",
-       "mood": "purple",
-       "actions": [
-        "point"
-       ],
-       "text": "Every look removes one single name."
-      }
-     ],
+     "octopus": {
+      "annotation": "purple, explaining",
+      "expression": "focused",
+      "mood": "purple",
+      "actions": [
+       "point"
+      ],
+      "text": "Every look removes one single name from the pile."
+     },
      "balthazar": {
       "annotation": "whispering, leaning in",
       "expression": "exhausted",
@@ -120,24 +98,13 @@
      }
     },
     {
-     "octopus": [
-      {
-       "annotation": "red, shocked",
-       "expression": "shocked",
-       "mood": "red",
-       "actions": [
-        "react"
-       ],
-       "text": "Day twelve. One million names, and you found him last."
-      },
-      {
-       "annotation": "dry",
-       "expression": "smug",
-       "mood": "purple",
-       "actions": [],
-       "text": "Your dentist has retired by now."
-      }
-     ],
+     "octopus": {
+      "annotation": "dry",
+      "expression": "smug",
+      "mood": "purple",
+      "actions": [],
+      "text": "He was the last name in the whole book."
+     },
      "balthazar": {
       "annotation": "touching his chin",
       "expression": "confused",
@@ -421,29 +388,50 @@
    "statement": "You just read a million names, one by one.",
    "consequence": "You will die of old age in that damn phone book.",
    "counter": "names",
-   "growth": "He reads one name a second, so 60 a minute and 3600 an hour.",
+   "growth": "He reads one name every second and never sleeps.",
    "steps": [
     {
-     "clock": "minute 1",
-     "count": 60,
      "happens": "One name a second is sixty names a minute.",
-     "seen": "A small pile of pages."
+     "seen": "A small pile of pages.",
+     "number": 1,
+     "time": "minute"
     },
     {
-     "clock": "hour 1",
-     "count": 3600,
      "happens": "The list does not get shorter in big pieces, only one name at a time.",
-     "seen": "A tower of pages."
+     "seen": "A tower of pages.",
+     "number": 1,
+     "time": "hour"
     },
     {
-     "clock": "day 12",
-     "count": 1000000,
      "happens": "The last name is found after a million looks.",
-     "seen": "Balthazar with a long white beard."
+     "seen": "Balthazar with a long white beard.",
+     "number": 12,
+     "time": "day"
     }
    ],
    "fix": "Look in the middle of the sorted list and throw away the half that cannot hold the name. Twenty looks are enough for a million names.",
-   "joke": "Balthazar has grown a beard."
+   "joke": "Balthazar has grown a beard.",
+   "pitches": [
+    {
+     "statement": "You just read a million names, one by one.",
+     "consequence": "You will die of old age in that damn phone book."
+    },
+    {
+     "statement": "You just read a million names, one by one.",
+     "consequence": "You will die of old age in that damn phone book."
+    },
+    {
+     "statement": "You just read a million names, one by one.",
+     "consequence": "You will die of old age in that damn phone book."
+    }
+   ],
+   "rate": 1,
+   "per": "second"
+  }
+ ],
+ "script doctor": [
+  {
+   "line_03": "Wait, is my damn list even sorted?"
   }
  ],
  "scene designer": [

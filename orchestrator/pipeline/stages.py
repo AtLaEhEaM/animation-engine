@@ -108,7 +108,7 @@ def script(ctx):
     idea = read_json(planned) if previous and planned.exists() else story_idea(ctx, brief, sheet)
     write_json(ctx.out / "script/plan.json", idea)
     drafts = []
-    for turn in range(ctx.attempts):
+    for turn in range(ctx.attempts + 2):  # Mending a few lines is quick.
         draft = writer.script(ctx.ask, brief, sheet, cast, revision, idea, previous, changes)
         wrong = writer.faults(draft)
         if draft["lines"] and draft["lines"][-1]["speaker"] and not problems(draft, "script"):
@@ -116,7 +116,9 @@ def script(ctx):
         if not wrong:
             break
         ctx.log(f"Draft {turn + 1} is not good enough yet: {' '.join(wrong)}")
-        previous, changes = draft, wrong
+        # Of a script that only got worse, the better one is mended again.
+        best = min(drafts, key=lambda d: (d[0], -d[1])) if drafts else (0, 0, draft)
+        previous, changes = best[2], writer.faults(best[2]) or wrong
     if not drafts:
         raise StageError("The writer did not come up with a script that can be used.")
     best = min(drafts, key=lambda d: d[:2])[2]
@@ -185,7 +187,8 @@ def voice(ctx):
         tries = ctx.notes("script").get("lengths", 0)
         if tries >= 3:
             raise StageError(f"The script does not get the right length. {reason}", permanent=True)
-        raise GoBack("script", [reason], {"lengths": tries + 1, "round": 1, "changes": [reason]})
+        much = re.search(r"Take out about (\d+) words", reason)
+        raise GoBack("script", [reason], {"lengths": tries + 1, "round": 1, "changes": writer.shorter(said, int(much[1])) if much else [reason]})
     ctx.log(f"The speech fits: {fits[1] / 1000:.1f} seconds.")
 
 

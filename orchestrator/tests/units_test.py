@@ -401,13 +401,19 @@ def test_words(folder):
     cast = {who: {"expressions": sorted(set(faces(ANSWERS["scriptwriter"][0]))), "moods": ["red", "yellow", "purple", "green"] if who == "octopus" else [], "actions": writer.ACTIONS[who]} for who in ("balthazar", "octopus")}
     idea = writer.plan(ask, brief, sheet)
     assert not writer.flaws(idea) and "Mention phone books." in model.asked[-1][1]
+    assert [step["count"] for step in idea["steps"]] == [60, 3600, 1000000] and [writer.rounded(n) for n in (7, 86400, 1036800, 0.4)] == [7, 86000, 1000000, 0]
+    assert [writer.clock({"number": n, "time": t}) for n, t in ((60, "minute"), (360, "hour"), (90, "second"), (1, "month"))] == ["hour 1", "day 15", "second 90", "day 30"]
+    odd = {**idea, "steps": [{**idea["steps"][0], "happens": "There are 9 names."}, {**idea["steps"][1], "seen": "A wave \u6df9\u6ca1 the desk."}, idea["steps"][2]]}
+    assert "calculated from the rate" in writer.flaws(odd)[0] and "another language" in writer.flaws(odd)[1] and len(writer.flaws(odd)) == 2
+    assert "too long for the screen" in writer.flaws({**idea, "counter": "names that nobody reads"})[0]
     bad = {**idea, "statement": "Somebody read names.", "consequence": "It takes long.", "steps": [{**step, "count": 60} for step in idea["steps"]]}
     assert [word in " ".join(writer.flaws(bad)) for word in ("does not climb", "You just", "too polite")] == [True] * 3
+    assert "nobody is scared" in " ".join(writer.flaws({**idea, "steps": [{**step, "count": 60 + i} for i, step in enumerate(idea["steps"])]}))
     assert not any("gauge" in line for line in writer.script(ask, brief, sheet, cast, 1, bad)["lines"]), "a counter that does not climb is not shown"
     said = writer.script(ask, brief, sheet, cast, 1, idea)
     assert not problems(said, "script") and not writer.faults(said) and "Mention phone books." in model.asked[-1][1]
     assert writer.clean("Use *new* \u2014 it\u2019s O(1)!") == "Use new, it's O of 1!"
-    said_as = {"5 \u00d7 4 = 20": "5 times 4 equals 20", "n-1 or n * m": "n minus 1 or n times m", "C++ and level-3, 10-20": "C++ and level-3, 10-20", "**so** x + 1 == 2": "so x plus 1 equals 2", "a - no": "a, no",
+    said_as = {"5 \u00d7 4 = 20": "5 times 4 equals 20", "n-1 or n * m": "n minus 1 or n times m", "C++ and level-3, 10-20": "C++ and level-3, 10-20", "**so** x + 1 == 2": "so x plus 1 equals 2", "a - no": "a, no", "30% slower": "30 percent slower",
                "factorial(3) = 3 * factorial(2)": "factorial of 3 equals 3 times factorial of 2", "f(n - 1)": "f of n minus 1", "the call(s) (sighs) of main()": "the call of main"}
     assert [line["part"] for line in said["lines"]] == ["statement"] + ["consequence"] * 2 + ["step"] * 9 + ["fix"] * 3 + ["lesson"] * 2
     assert [line["gauge"]["count"] for line in said["lines"] if "gauge" in line] == [60, 3600, 1000000] and "[step, on screen: hour 1, 3,600 names]" in writer.as_script(said)
@@ -415,14 +421,24 @@ def test_words(folder):
     long = copy.deepcopy(said)
     long["lines"][3]["text"] = "word " * 25
     assert "line_04" in " ".join(writer.faults(long))
-    assert "the count on the screen is not said" in " ".join(writer.faults(long))
     long["lines"][3]["text"] = "You just put a fork in the microwave."
     assert "copied from the example" in " ".join(writer.faults(long))
     polite = {**said, "lines": [{**line, "text": writer.SWEARING.sub("silly", line["text"])} for line in said["lines"]]}
-    assert "too polite" in " ".join(writer.faults(polite))
+    assert "too polite" in " ".join(writer.faults(polite)) and all(writer.LINE.match(each) for each in writer.faults(polite))
+    talk = lambda text, at=2: " ".join(writer.faults({**said, "lines": [{**line, "text": text} if i == at else line for i, line in enumerate(said["lines"])]}))
+    assert "stands alone" in talk("I am not a shovel! Ass!") and "stranger" in talk("Balthazar is buried in paper.", 4) and "not complete" in talk("I was just") and "were announced" in talk("Minute one has 60 names.", 4)
+    # Only the lines that are named get new words, and too long a script loses them where it has most.
+    better = writer.script(ask, brief, sheet, cast, 2, idea, said, ["line_03: this is dull."])
+    assert [a["id"] for a, b in zip(better["lines"], said["lines"]) if a["text"] != b["text"]] == ["line_03"] and better["revision"] == 2 and not problems(better, "script")
+    gauge = {"clock": "minute 1", "count": 60000, "unit": "boxes"}
+    assert writer.after(gauge, "Minute 1: 60,000 boxes. Your loop never gives one back.") == "Your loop never gives one back."
+    assert writer.after(gauge, "Minute 1. Your loop eats memory. It never stops.") == "Your loop eats memory. It never stops." and writer.after(gauge, "Your loop never gives one back.") == "Your loop never gives one back."
+    cut = writer.shorter(said, 20)
+    assert not any(each.startswith(("line_01", "line_02")) for each in writer.shorter(said, 60)), "the two lines that open the video stay as they are"
+    assert cut[0].startswith("line_14") and "at most 8 words" in cut[0] and not any(each.startswith("line_04") for each in cut), "what is announced stays"
     full = {**said, "word_count": 160}
     assert not writer.faults(full) and "160 words" in str(reviewer.review(ask, sheet, full)["checks"]) and reviewer.review(ask, sheet, full)["verdict"] == "approved"
-    assert "take out" in " ".join(writer.faults({**said, "word_count": 161})) and "add" in " ".join(writer.faults({**said, "word_count": 99}))
+    assert "the whole script is too long" in " ".join(writer.faults({**said, "word_count": 161})) and "add" in " ".join(writer.faults({**said, "word_count": 99}))
     good = reviewer.review(ask, sheet, said)
     assert good["verdict"] == "approved" and not problems(good, "script_review")
     parts = illustrator.split(said["lines"])
