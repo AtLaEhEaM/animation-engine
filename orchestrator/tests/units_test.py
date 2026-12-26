@@ -222,9 +222,7 @@ def test_own_model(folder):
 
 
 def test_model_ends_with_us(folder):
-    """If the orchestrator is killed on Windows, the model must not stay in memory."""
-    if os.name != "nt":
-        return
+    """If the orchestrator is killed, the model must not stay in memory."""
     code = f"""
 import subprocess, sys, time
 sys.path.insert(0, {str(ROOT)!r})
@@ -238,6 +236,39 @@ time.sleep(120)
         child = psutil.Process(int(parent.stdout.readline()))
         parent.kill()
     child.wait(20)
+
+
+def test_linux_install(folder):
+    """What the installer finds on the drives, and what an update keeps."""
+    if sys.platform != "linux":
+        return
+    sys.path.append(str(ROOT / "tools"))
+    import choose_model
+    drive = folder / "drive"
+    for name in ("models/Qwen4-35B-A3B/UD-Q4_K_M/Qwen4-00001-of-00002", "models/Qwen4-35B-A3B/UD-Q4_K_M/Qwen4-00002-of-00002", "models/Qwen3-8B/Qwen3-8B", "models/other/Llama-70B", "models/other/Qwen3-TTS", "Windows/Hidden"):
+        path = drive / f"{name}.gguf"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"GGUF")
+        os.truncate(path, 3_000_000_000 if "Llama" in name else 1_200_000_000)  # Takes no room on the disk.
+    (drive / "models/Voices").mkdir()
+    (drive / "models/Voices/config.json").write_text('{"model_type": "qwen3_tts"}'), (drive / "models/Voices/model.safetensors").touch()
+    found = choose_model.Found()
+    found.look(drive)
+    assert sorted(model.name for model in found.models) == ["Llama-70B", "Qwen3-8B", "Qwen4"] and found.voices == [drive / "models/Voices"]
+    assert found.best().name == "Qwen4"
+    found.models = [model for model in found.models if model.name != "Qwen4"]
+    assert found.best().name == "Qwen3-8B", "a Qwen before a larger one"
+
+    assets = folder / "assets"
+    assets.mkdir()
+    entry = lambda id, kind: {"id": id, "version": 1, "path": f"{id}.png", "source": {"kind": kind}}
+    for id in ("prop.a", "prop.mine", "prop.gone"):
+        (assets / f"{id}.png").touch()
+    (assets / "manifest.json").write_text(json.dumps({"revision": 3, "assets": [entry("prop.a", "placeholder")]}))
+    (assets / "manifest.old.json").write_text(json.dumps({"revision": 5, "assets": [entry("prop.a", "placeholder"), entry("prop.mine", "imported"), entry("prop.gone", "placeholder"), entry("prop.lost", "imported")]}))
+    subprocess.run([sys.executable, str(ROOT / "tools/keep_assets.py"), str(assets)], check=True)
+    kept = read_json(assets / "manifest.json")
+    assert [asset["id"] for asset in kept["assets"]] == ["prop.a", "prop.mine"] and kept["revision"] == 6
 
 
 def test_voices(folder):
