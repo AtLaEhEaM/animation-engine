@@ -151,6 +151,8 @@ function drawPlayers() {
     $("watch").hidden = !all.length;
     if (!all.length) return;
     const finished = job.stages.find(stage => stage.id === "final_render").completed_at ?? "";
+    $("download").hidden = !all.includes("final/video.mp4") || !idle() || job.stages.find(stage => stage.id === "final_render").status !== "completed";
+    show($("get"), id, () => button("Download", download));
     const stamp = path => path.startsWith("final") ? finished : "";
     show($("version"), all, () => {
         const newest = !all.includes($("version").value) || $("version").value === $("version").dataset.newest;
@@ -177,6 +179,22 @@ function drawPlayers() {
         $("players").classList.toggle("two", !!$("other").value);
     }
     $("version").onchange = $("other").onchange = pick;
+}
+/** Saves the final video, without what is not ticked. Leaving something out takes a few seconds, because the sound is mixed again. */
+async function download() {
+    const sounds = $("with-sounds").checked, music = $("with-music").checked;
+    const without = [sounds ? "" : "sound effects", music ? "" : "music"].filter(Boolean).join(" or ");
+    $("making").textContent = without ? "Mixing the sound..." : "";
+    try {
+        const { path } = await ask(`/jobs/${id}/download`, { sounds, music });
+        const name = (job.title + (without ? ` (without ${without})` : "")).replace(/[\\/:*?"<>|]/g, "").trim();
+        const link = make("a", { href: file(id, path, Date.now()), download: `${name}.mp4` });
+        document.body.append(link);
+        link.click();
+        link.remove();
+    } finally {
+        $("making").textContent = "";
+    }
 }
 // The second one does what the first one does.
 const second = () => $("second").hidden ? null : $("second");

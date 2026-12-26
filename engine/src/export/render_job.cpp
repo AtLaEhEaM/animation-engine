@@ -537,9 +537,11 @@ bool is_render_id(const std::string& id) {
 
 }  // namespace
 
-MixedSound mix_project(const ValidProject& valid, const Library& library, Diagnostics& diagnostics) {
-    const auto plan = plan_mix(valid, library, diagnostics);
+MixedSound mix_project(const ValidProject& valid, const Library& library, Diagnostics& diagnostics, bool sounds, bool music) {
+    auto plan = plan_mix(valid, library, diagnostics);
     if (!plan) throw ExportError("E_ASSET_FORMAT", "The sound cannot be mixed: " + diagnostics.errors().front().message);
+    if (!sounds) plan->sounds.clear();
+    if (!music) plan->music.clear();
     MixedSound out = mix(*plan);
     if (!out.silent && out.limiter_db < -9.0)
         diagnostics.add("W_AUDIO_CLIPPING", "The limiter turns the sound down by up to " + std::to_string(std::lround(-out.limiter_db)) + " dB, which can be heard. Lower the loudest sounds.");

@@ -540,7 +540,7 @@ Schema: `asset_manifest.schema.json`. Production art is PNG, sRGB, 8-bit with al
 
 Voice files are matched to their alignment by a hash of the samples, not of the file, because some storage services add metadata to media files.
 
-**Audio.** The engine mixes offline to 48 kHz stereo in 32-bit float. Files may be WAV or OGG Vorbis at any rate; a windowed sinc filter changes it. Dialogue, SFX and music are separate buses, and each event with a sound in `event_sounds` plays it. Music drops by `duck_db` while anyone speaks, using fades computed from the dialogue times: it is down when the voice starts, and stays down in pauses shorter than `duck_attack_ms` + `duck_release_ms`, so it does not pump. The mix is measured to ITU-R BS.1770, one gain (at most 40 dB) brings it to -14 LUFS, and a limiter that looks 5 ms ahead holds true peak at -1 dBTP. The gain is corrected for what the limiter takes away. More than 9 dB of limiting is `W_AUDIO_CLIPPING`, and a loudness more than 1 LU off is `W_LOUDNESS`. The mix is also saved as `audio/mix.wav`, 24-bit. A mix with nothing to hear stays silent and is reported as such.
+**Audio.** The engine mixes offline to 48 kHz stereo in 32-bit float. Files may be WAV or OGG Vorbis at any rate; a windowed sinc filter changes it. Dialogue, SFX and music are separate buses, and each event with a sound in `event_sounds` plays it. Music drops by `duck_db` while anyone speaks, using fades computed from the dialogue times: it is down when the voice starts, and stays down in pauses shorter than `duck_attack_ms` + `duck_release_ms`, so it does not pump. The mix is measured to ITU-R BS.1770, one gain (at most 40 dB) brings it to -14 LUFS, and a limiter that looks 5 ms ahead holds true peak at -1 dBTP. The gain is corrected for what the limiter takes away. More than 9 dB of limiting is `W_AUDIO_CLIPPING`, and a loudness more than 1 LU off is `W_LOUDNESS`. The mix is also saved as `audio/mix.wav`, 24-bit. `audio.mix` can leave out sound effects (also those of events), music, or both, and brings what is left to the same loudness. A mix with nothing to hear stays silent and is reported as such.
 
 **Frames.** Each worker thread prepares whole frames. The GPU draws up to three at a time, or Blend2D draws them in single-thread mode. A bounded queue puts them in order for FFmpeg as raw `bgr0`. Working memory is capped at about 8 MB × 3 per worker plus the cache.
 
@@ -680,6 +680,7 @@ All routes start with `/api/v1` and return the envelope in `result.schema.json`.
 | `POST /jobs/{id}/stages/{stage}/retry` | Retry from a stage |
 | `POST /jobs/{id}/chunks/{chunk}/regenerate` | Redo one chunk |
 | `POST /jobs/{id}/rerender` | Render an existing project again |
+| `POST /jobs/{id}/download` | Gives the `path` of the finished video. With `sounds` or `music` false, that part is left out: the sound is mixed again, the pictures are copied. Voices always stay |
 | `POST /jobs/{id}/approvals/{checkpoint}`, `/approvals/{checkpoint}/reject` | Approve, or send back with `comment` and `chunk` |
 | `GET /jobs/{id}/files`, `/files/{path}` | Read-only project files, with range requests for video |
 | `GET /logs`, `GET /events` | Filtered logs; live events (SSE) that resume from `Last-Event-ID` |
@@ -692,7 +693,7 @@ All routes start with `/api/v1` and return the envelope in `result.schema.json`.
 | `GET /model`, `POST /model/start`, `/model/stop` | The language model: `state` (`ready`, `starting`, `stopped`, `missing`, `failed`), a `message` for people, folder and files; load it now or free its memory |
 | `GET /system` | CPU, memory, GPU, disk, active model requests |
 
-The same actions are available as `python -m orchestrator job submit|list|show|logs|pause|resume|cancel|retry|regenerate|approve|reject|rerender` and as MCP tools. `python -m orchestrator run "topic"` makes a video without the server, and `doctor` tells what is missing.
+The same actions are available as `python -m orchestrator job submit|list|show|logs|pause|resume|cancel|retry|regenerate|approve|reject|rerender|download` and as MCP tools. `python -m orchestrator run "topic"` makes a video without the server, and `doctor` tells what is missing.
 
 ### 13.5 Database
 

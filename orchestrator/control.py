@@ -1,10 +1,10 @@
 """What people and agents can do with jobs, and the worker that does the jobs. The web interface, the command line and
 the MCP tools all use this, so an action means the same everywhere."""
-import os, re, secrets, shutil, threading, time, traceback
+import os, re, secrets, shutil, subprocess, threading, time, traceback
 
 from . import providers
 from .documents import problems, replace, schema
-from .engine import Engine
+from .engine import Engine, EngineError
 from .providers.local_model import SERVER
 from .pipeline.runner import Record, Runner
 from .pipeline.stages import REJECTED, REPAIRS, REVIEWS, STAGES
@@ -24,6 +24,7 @@ class Missing(Refused):
 class Desk:
     def __init__(self, config, store=None):
         self.config, self.store = config, store or Store(config.database)
+        self.mixing = threading.Lock()
 
     def job(self, id):
         found = self.store.job(id)
@@ -147,6 +148,37 @@ class Desk:
         self._reset(id, "final_render")
         self._queue(id, "Renders the video again.")
         return self.job(id)
+
+    def download(self, id, sounds=True, music=True):
+        """The finished video, without its sound effects or its music if they are not wanted. Returns the path of the file."""
+        job = self._idle(id)
+        folder, video = self.config.jobs / id, "final/video.mp4"
+        if next(s for s in job["stages"] if s["id"] == "final_render")["status"] != "completed" or not (folder / video).is_file():
+            raise Refused("The final video is not finished yet.")
+        if sounds and music:
+            return video
+        without = "sounds_and_music" if not sounds and not music else "music" if sounds else "sounds"
+        name = f"final/video_without_{without}.mp4"
+        with self.mixing:
+            if (folder / name).is_file() and (folder / name).stat().st_mtime >= (folder / video).stat().st_mtime:
+                return name
+            engine = Engine(self.config.engine, self.config.jobs, "cpu", home=self.config.home)  # Its own, so that it does not wait for a video that is being made.
+            sound, unfinished = folder / f"audio/mix_without_{without}.wav", folder / f"state/{without}.mp4"
+            try:
+                engine.do("audio.mix", project=str(folder), without=without)
+                # Only the sound is made anew. The pictures are copied as they are.
+                done = subprocess.run([self.config.tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-i", str(folder / video), "-i", str(sound), "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(unfinished)],
+                                      capture_output=True, timeout=300)
+                if done.returncode:
+                    raise Refused("FFmpeg could not make this version: " + done.stderr.decode(errors="replace")[:300])
+                replace(unfinished, folder / name)
+            except (EngineError, OSError, subprocess.TimeoutExpired) as error:
+                raise Refused(f"This version could not be made: {error}") from None
+            finally:
+                engine.close()
+                sound.unlink(missing_ok=True)
+                unfinished.unlink(missing_ok=True)
+        return name
 
     def approve(self, id, checkpoint, comment=None):
         self._waiting(id, checkpoint)
