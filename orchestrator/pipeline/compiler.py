@@ -5,15 +5,23 @@ Times that belong to a spoken word stay references to that word. Cuts are absolu
 import re
 
 from ..agents.illustrator import clean_word, key_word
+from . import places
+from .moves import FADE, MOVES
 from .pace import GRID, LONGEST, SHORTEST, plan
 
 HOLDING = {"highlight", "highlight_cell", "highlight_range", "highlight_point", "highlight_term", "compare", "dereference", "pulse"}  # They last as long as their clip.
 TAKES = {"type_lines": 1200, "reveal_lines": 700, "replace_lines": 700, "draw": 1300, "walk_path": 1800, "highlight_path": 1600, "reveal_all": 1200, "reveal": 900, "type_command": 700, "print_output": 400, "pop": 220, "highlight_lines": 300, "set_value": 450}
-ACTS = {"gesture": 1500, "shrug": 1000, "think": 1500, "point": 1500, "check_watch": 1400, "react": 1000, "jump": 800, "wave": 1300, "look_at": 1200, "explain": 0}
+ACTS = {"gesture": 1500, "shrug": 1000, "think": 1500, "point": 1500, "check_watch": 1400, "react": 1000, "jump": 800, "wave": 1300, "look_at": 1200, "explain": 0, "walk_to": 700}
 PUSH = {"studio_wide": 1.06, "studio_medium": 1.06, "character_closeup": 1.1, "monitor_closeup": 1.05, "concept_stage": 1.04, "floating_object_demo": 1.04}
 COLORS = {"white": "text", "yellow": "warn", "red": "danger", "green": "ok", "blue": "accent"}  # Names of colours in the scheme.
 CHART = {"first": 0.08, "spread": 0.55, "rise": 0.3, "race": 0.87}  # When things happen while a chart is drawn, as in engine/src/visuals/chart.cpp.
 CHART_MS = 2200
+# A character shot shows the character from the waist up, so that the hands are in the picture.
+WAIST = {"balthazar": -415, "octopus": -25}  # What the middle of the picture shows, from the mark.
+FACE = {"balthazar": -505, "octopus": -50}
+CLOSE = {"wide": 1.55, "vertical": 1.95}
+PUNCH = 1.25  # How much closer the camera jumps on a strong word.
+SWAY = {"studio_wide": 40, "studio_medium": 55, "character_closeup": 34, "monitor_closeup": 20}  # How far the camera goes to either side during a shot, which is what shows the depth.
 CAPTION = 84  # The size of the captions.
 SPECIAL = {"spotlight": ("rays", 1), "shock": ("lines", 3)}  # Stages for one character: what moves behind, and how fast.
 GAINS = {"sfx.whoosh": -5, "sfx.click": -6, "sfx.pop": -3, "sfx.buzz": -4, "sfx.thud": -3, "sfx.ding": -3, "sfx.ticks": -5, "sfx.hit": -4, **{f"sfx.note_{step}": -4 for step in range(1, 9)}}
@@ -161,7 +169,14 @@ class Compiler:
         self.surface = STAGES[storyboard.get("format", "wide")]
         self.look = storyboard.get("look", {}).get("colors", {})
         self.draws = []  # Charts: when, how long, and their props.
-        self.clips, self.objects, self.sfx, self.stages, self.origin = [], [], [], [{"id": "studio", "environment": "technical_studio"}], {}
+        self.clips, self.objects, self.sfx, self.stages, self.origin = [], [], [], [], {}
+        self.tall = storyboard.get("format") == "vertical"
+        self.rooms = {}  # The stage of each place.
+        for chunk in storyboard["chunks"]:
+            place = chunk.get("place", places.PLAIN)
+            if place not in self.rooms:
+                self.rooms[place] = f"studio_{len(self.rooms) + 1}" if self.rooms else "studio"
+                self.stages.append({"id": self.rooms[place], "environment": place})
         self.busy = {}
 
     # ---- Times ----
@@ -201,38 +216,126 @@ class Compiler:
         found = []
         for chunk in self.board["chunks"]:
             for shot in chunk["shots"]:
-                found.append((max(0, round(self.time(shot["start_ref"]) / GRID) * GRID), shot))
+                found.append((max(0, round(self.time(shot["start_ref"]) / GRID) * GRID), {**shot, "place": chunk.get("place", places.PLAIN)}))
         found.sort(key=lambda f: f[0])
         kept = []
         for ms, shot in found:
             if kept and ms - kept[-1][0] < GRID or ms > self.end - 400:
                 continue
+            same = lambda other: all(shot.get(name) == other.get(name) for name in ("stage", "place", "preset", "subject"))
+            if kept and ms - kept[-1][0] <= 1000 and shot["preset"] == "character_closeup" and same(kept[-1][1]):  # The same face from the same side would only jump.
+                if "punch" in shot:
+                    kept[-1] = (kept[-1][0], {**kept[-1][1], "punch": shot["punch"]})
+                continue
             kept.append((ms if kept else 0, shot))
         self.cuts = []
+        self.walks()
         for (ms, shot), stop in zip(kept, [ms for ms, _ in kept[1:]] + [self.end]):
-            stage = shot["stage"] if shot["stage"] == "studio" or shot["stage"] in SPECIAL else "s_" + shot["stage"]
+            stage = self.rooms[shot["place"]] if shot["stage"] == "studio" else shot["stage"] if shot["stage"] in SPECIAL else "s_" + shot["stage"]
             out = {"id": shot["id"], "stage": stage, "preset": shot["preset"], "start_ms": ms}
             if "subject" in shot:
                 out["subject"] = shot["subject"]
             if shot.get("transition", "cut") != "cut":
                 out["transition_in"] = {"type": shot["transition"], "duration_ms": min(300, stop - ms - 100)}
             self.cuts.append(out)
-            base = {"studio_medium": 1.12, "character_closeup": 1.7 if self.board.get("format") == "vertical" else 2, "monitor_closeup": 1.12 if self.board.get("format") == "vertical" else 1.9}.get(shot["preset"], 1)
             shocked = shot["stage"] == "shock"
             self.clip(f"{shot['id']}_wobble", type="action", target="camera", action="wobble", start_ms=ms, duration_ms=stop - ms, params={"amplitude": 20, "frequency": 1.6, "tilt": 1.2} if shocked else {"amplitude": 8})
             focus = shot.get("focus")
             if focus and f"{shot['id']}_focus" not in self.dropped:
                 self.clip(f"{shot['id']}_focus", type="action", target="camera", action="focus", start_ms=ms, duration_ms=min(400, stop - ms), params={"at": focus, "margin": 300})
-            elif shocked:
-                self.clip(f"{shot['id']}_rush", type="action", target="camera", action="dramatic_zoom", start_ms=ms, duration_ms=min(450, stop - ms), params={"zoom": 1.3})
+            elif shot["preset"] in SWAY:
+                self.film(shot, ms, stop, len(self.cuts))
             else:
-                self.clip(f"{shot['id']}_push", type="action", target="camera", action="zoom_to", start_ms=ms, duration_ms=stop - ms, params={"zoom": round(base * PUSH[shot["preset"]], 3)})
+                self.clip(f"{shot['id']}_push", type="action", target="camera", action="zoom_to", start_ms=ms, duration_ms=stop - ms, params={"zoom": round(PUSH[shot["preset"]], 3)})
+        self.clear_view()
+        for place, stage in self.rooms.items():
+            if place in places.PLACES and any(cut["stage"] == stage for cut in self.cuts):
+                for sheet, property, keys in places.life(place, self.tall, self.end):
+                    self.clip(f"{sheet}_life", type="keyframes", target=sheet, property=property, start_ms=0, keys=keys)
 
-    def free(self, who, action, begin, end):
+    def clear_view(self):
+        """The screen of a place is there in the shots that show all of the place, and not behind a character."""
+        gone = {}
+        for cut in self.cuts:
+            place = next((place for place, stage in self.rooms.items() if stage == cut["stage"]), places.PLAIN)
+            if place == places.PLAIN:
+                continue
+            for name in ("main_monitor", *places.HOLDERS.get(place, ())):
+                hide = cut["preset"] == "character_closeup"
+                if hide != gone.get(name, False):
+                    self.clip(f"{cut['id']}_{name}_{'off' if hide else 'on'}", type="set", target=name, property="visible", start_ms=cut["start_ms"], value=not hide)
+                    gone[name] = hide
+
+    def walks(self):
+        """Where each character stands from when on: (ms, x, y). The camera has to know before anything is acted."""
+        self.spots = {}
+        for who, home in (("balthazar", "left_near_monitor"), ("octopus", "right_default")):
+            spots = self.spots[who] = []
+            for number, chunk in enumerate(self.board["chunks"]):
+                for part in chunk["characters"]:
+                    if part["character"] != who:
+                        continue
+                    if not spots:
+                        spots.append((-1, *places.mark(part.get("start_mark") or part.get("end_mark") or home, self.tall)))
+                    if part.get("end_mark"):
+                        spots.append((self.spans[number][0] + 900, *places.mark(part["end_mark"], self.tall)))
+                    for beat in part["beats"]:
+                        if beat.get("action") in ("walk_to", "run_to", "float_to") and "mark" in beat.get("params", {}):
+                            spots.append((max(0, self.time(beat["at"])) + ACTS.get(beat["action"], 1200) // 2, *places.mark(beat["params"]["mark"], self.tall)))
+            if not spots:
+                spots.append((-1, *places.mark(home, self.tall)))
+            spots.sort()
+
+    def view(self, shot, ms, close=1.0):
+        """What the camera shows for a shot: the middle and the zoom."""
+        wide, high = (1080, 1920) if self.tall else (1920, 1080)
+        if shot["preset"] == "studio_wide":
+            return [wide / 2, high / 2], 1.0
+        if shot["preset"] == "studio_medium":
+            return [wide / 2, 1010 if self.tall else 575], 1.12
+        if shot["preset"] == "monitor_closeup":
+            return ([540, 630], 1.12) if self.tall else ([960, 390], 1.9)
+        who = shot["subject"].partition("#")[0]
+        _, x, y = next(spot for spot in reversed(self.spots[who]) if spot[0] <= ms)
+        side = 1 if who == "balthazar" else -1  # Some room in the direction in which they look.
+        return [x + side * (20 if self.tall else 90) / close, y + (FACE if close > 1 else WAIST)[who]], CLOSE["vertical" if self.tall else "wide"] * close
+
+    def inside(self, middle, zoom):
+        """The middle that the engine will use, because the picture cannot leave the stage."""
+        area, (wide, high) = places.bounds(self.tall), (1080, 1920) if self.tall else (1920, 1080)
+        held = lambda value, low, size, view: max(low + view / 2, min(value, low + size - view / 2))
+        return [round(held(middle[0], area["x"], area["width"], wide / zoom), 1), round(held(middle[1], area["y"], area["height"], high / zoom), 1)]
+
+    def film(self, shot, ms, stop, number):
+        """The camera of a shot of the characters: slowly closer and to one side, with a jump on a strong word. The scenery slides against it."""
+        middle, zoom = self.view(shot, stop if shot["preset"] == "character_closeup" else ms)
+        sway, push = SWAY[shot["preset"]] * (1 if number % 2 else -1), PUSH[shot["preset"]]
+        if shot["preset"] == "character_closeup" and stop - ms < 1200:
+            sway, push = sway / 2, 1 + (push - 1) / 2
+        views = [(ms, middle, zoom, -sway)]
+        punch = round(self.time(shot["punch"])) if "punch" in shot else None
+        if shot["stage"] == "shock":
+            middle = [middle[0], middle[1] + 30]
+            views = [(ms, middle, zoom * 0.8, 0), (min(ms + 380, stop - 50), middle, zoom * 1.03, 0), (stop, middle, zoom * 1.08, 0)]
+        elif punch and ms + 350 <= punch <= stop - 350:
+            face, near = self.view(shot, punch, PUNCH)
+            views += [(punch, middle, zoom * push, 0), (punch + 140, face, near, 0), (stop, face, near * 1.05, sway / 2)]
+        else:
+            views.append((stop, middle, zoom * push, sway))
+        views = [(at, self.inside([middle[0] + aside, middle[1]], zoom), round(zoom, 4)) for at, middle, zoom, aside in views]
+        place = shot["place"] if shot["stage"] == "studio" and shot["place"] in places.PLACES else None
+        for i, ((at, here, zoom), (until, there, closer)) in enumerate(zip(views, views[1:]), 1):
+            easing = "ease_out" if until - at < 400 else "linear"
+            self.clip(f"{shot['id']}_zoom_{i}", type="tween", target="camera", property="zoom", start_ms=at, duration_ms=until - at, **{"from": zoom}, to=closer, easing=easing)
+            self.clip(f"{shot['id']}_pan_{i}", type="tween", target="camera", property="center", start_ms=at, duration_ms=until - at, **{"from": here}, to=there, easing=easing)
+            for sheet, slide in places.slides(place, self.tall, at, until, here[0], there[0]) if place else ():
+                self.clip(f"{shot['id']}_{sheet}_{i}", type="tween", target=sheet, property="position.x", **slide, easing=easing)
+
+    def free(self, who, action, begin, end, tentacles=(8,)):
         """Whether a character can do this now. The channels are taken if so."""
         channels = []
         for channel in self.channels.get((who, action), []):
-            channels += ["arm_left", "arm_right"] if channel == "arm" else ["tentacle_8"] if channel == "tentacle" else [channel]
+            channels += ["arm_left", "arm_right"] if channel == "arm" else [f"tentacle_{n}" for n in tentacles] if channel == "tentacle" else [channel]
         taken = self.busy.setdefault(who, {})
         if any(begin < stop and end > start for channel in channels for start, stop in taken.get(channel, [])):
             return False
@@ -260,14 +363,17 @@ class Compiler:
         for name in special:
             self.stages.append({"id": name, "environment": "concept_stage"})
             self.backdrop(name, *SPECIAL[name], bright=True)
-        for cut, stop in zip(self.cuts, [c["start_ms"] for c in self.cuts[1:]] + [self.end]):
-            if cut["stage"] in special:  # Only one of them is in this picture.
-                other = "octopus" if cut["subject"] == "balthazar" else "balthazar"
-                self.clip(f"{cut['id']}_alone", type="set", target=other, property="visible", start_ms=cut["start_ms"], value=False)
-                if stop < self.end:
-                    self.clip(f"{cut['id']}_back", type="set", target=other, property="visible", start_ms=stop, value=True)
+        gone = None
+        for cut in self.cuts:  # A shot of one character shows that one only, not a hand of the other at the side.
+            alone = cut["stage"] in special or cut["preset"] == "character_closeup"
+            other = ("octopus" if cut["subject"].partition("#")[0] == "balthazar" else "balthazar") if alone else None
+            if other != gone:
+                for who, shown in ((gone, True), (other, False)):
+                    if who:
+                        self.clip(f"{cut['id']}_{who}_{'on' if shown else 'off'}", type="set", target=who, property="visible", start_ms=cut["start_ms"], value=shown)
+                gone = other
         for who, mark, facing, layer in (("balthazar", "left_near_monitor", "right", "characters_front"), ("octopus", "right_default", "left", "characters_front")):
-            item = {"id": who, "type": "character", "character": who, "stages": ["studio", *special], "layer": layer, "facing": facing, "expression": looks[who]["expression"] if who in looks else "neutral"}
+            item = {"id": who, "type": "character", "character": who, "stages": [*self.rooms.values(), *special], "layer": layer, "facing": facing, "expression": looks[who]["expression"] if who in looks else "neutral"}
             if who == "octopus":
                 item["mood"] = looks[who]["mood"] if who in looks else "purple"
             self.objects.append({**item, "transform": {"mark": first.get(who) or mark}})
@@ -280,6 +386,8 @@ class Compiler:
         if "action" not in beat:
             return
         action, params = beat["action"], dict(beat.get("params", {}))
+        if action in MOVES[who]:
+            return self.perform(id, who, MOVES[who][action], action, beat["at"], begin)
         length = ACTS.get(action, 1200)
         if action == "explain":
             line = params["line"]
@@ -287,6 +395,31 @@ class Compiler:
         length = min(length, self.end - begin - 50)
         if length >= 300 and self.free(who, action, begin, begin + length + 200):
             self.clip(f"{id}_{action}", type="action", target=who, action=action, **self.when(beat["at"]), duration_ms=length, **({"params": params} if params else {}))
+            if action == "walk_to":  # He turned the way he went.
+                self.clip(f"{id}_turn", type="set", target=who, property="facing", start_ms=begin + length + 20, value="right" if who == "balthazar" else "left")
+
+    def perform(self, id, who, move, name, at, begin):
+        """A move made of joint clips. All of it or nothing, because half a move looks broken."""
+        length = move["ms"]
+        if begin + length > self.end - 50:
+            return
+        busy = {channel: list(spans) for channel, spans in self.busy.get(who, {}).items()}
+        if not all([self.free(who, action, begin, begin + length, [params["tentacle"] for _, params in move["with"] if "tentacle" in params]) for action, _ in move["with"][:1]] + [self.vacant(who, part, begin, begin + length + 160) for part in move["clips"]]):
+            self.busy[who] = busy
+            return
+        for i, (action, params) in enumerate(move["with"], 1):
+            self.clip(f"{id}_{name}_with_{i}", type="action", target=who, action=action, **self.when(at), duration_ms=length - FADE, params=params)
+        for part, keys in move["clips"].items():
+            target, property = (who, part) if part[0] != "#" else (who + part, "rotation")
+            self.clip(f"{id}_{name}_{part.strip('#')}", type="keyframes", target=target, property=property, **self.when(at), keys=keys)
+
+    def vacant(self, who, part, begin, end):
+        """As free(), for a joint or a property that a move writes."""
+        taken = self.busy.setdefault(who, {}).setdefault(part, [])
+        if any(begin < stop and end > start for start, stop in taken):
+            return False
+        taken.append((begin, end))
+        return True
 
     # ---- Pictures ----
 
@@ -298,7 +431,7 @@ class Compiler:
     def on_screen(self, name, spans):
         """The monitor shows something for these times, but not behind a face, where it would be cut off."""
         changes, shown = {}, True
-        faces = [(cut["start_ms"], stop) for cut, stop in zip(self.cuts, [c["start_ms"] for c in self.cuts[1:]] + [self.end]) if cut["stage"] == "studio" and cut["preset"] == "character_closeup"]
+        faces = [(cut["start_ms"], stop) for cut, stop in zip(self.cuts, [c["start_ms"] for c in self.cuts[1:]] + [self.end]) if cut["stage"] in self.rooms.values() and cut["preset"] == "character_closeup"]
         for ms in sorted({0, *(ms for span in [*spans, *faces] for ms in span)}):
             changes[ms] = any(a <= ms < b for a, b in spans) and not any(a <= ms < b for a, b in faces)
         for ms, now in sorted(changes.items()):
@@ -313,7 +446,8 @@ class Compiler:
                 kept = found.setdefault(visual["id"], {"visual": visual, "background": chunk.get("background", "waves"), "beats": [], "from": self.spans[number][0], "until": 0})
                 kept["until"] = self.spans[number][1]
                 kept["beats"] += [(chunk["id"], i, beat) for i, beat in enumerate(visual["beats"])]
-        for monitor, pattern, size in (("main_monitor", "dots", (1600, 900)), ("left_monitor", "lines", (800, 450)), ("right_monitor", "waves", (800, 450))):
+        sides = (("left_monitor", "lines", (800, 450)), ("right_monitor", "waves", (800, 450))) if places.PLAIN in self.rooms else ()
+        for monitor, pattern, size in (("main_monitor", "dots", (1600, 900)), *sides):
             self.objects.append({"id": monitor + "_bg", "type": "component", "component": "backdrop.pattern", "parent": monitor + "#screen", "z": -1, "transform": {"position": [size[0] / 2, size[1] / 2]}, "props": {"pattern": pattern, "width": size[0], "height": size[1]}})
         titles = []
         for id, each in found.items():
@@ -325,11 +459,11 @@ class Compiler:
                 self.big_words(id, stage, each)
                 titles.append((each["from"], each["until"]))
                 continue
-            places = [(id, self.surface, {"stages": [stage], "layer": "characters_back"}), (id + "_tv", SCREEN, {"parent": "main_monitor#screen"})]
+            spots = [(id, self.surface, {"stages": [stage], "layer": "characters_back"}), (id + "_tv", SCREEN, {"parent": "main_monitor#screen"})]
             if id in self.no_screen:
-                places.pop()
+                spots.pop()
                 titles.append((each["from"], each["until"]))
-            for name, surface, place in places:
+            for name, surface, place in spots:
                 component = each["visual"]["component"]
                 props = sized(component, each["visual"]["props"], surface.room, self.scales.get(name, 1.0), [beat["params"]["value"] for _, _, beat in each["beats"] if "value" in beat.get("params", {})])
                 self.objects.append({"id": name, "type": "component", "component": component, **place, "transform": {"position": surface.middle}, "props": props})

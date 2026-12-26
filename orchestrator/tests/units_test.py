@@ -480,7 +480,54 @@ def test_look(folder):
     title = {"title": "Stacks", "central_idea": "Plates."}
     first = stylist.fallback(title, story)
     assert first == stylist.fallback(title, story) and stylist.fallback(title, story, [first["scheme"]])["scheme"] != first["scheme"]
+    assert len(set(first["places"])) == 2
     assert first["scheme"] not in stylist.offered(title, [first["scheme"]]) and len(stylist.offered(title, list(stylist.SCHEMES))) == stylist.OFFERED
+
+
+def test_places(folder):
+    from orchestrator.pipeline import places
+    for name, place in places.PLACES.items():
+        for tall in (False, True):
+            plain, scene = places.scene(places.PLAIN, tall), places.scene(name, tall)
+            for part in ("bounds", "layers", "marks", "framings"):
+                assert scene[part] == plain[part], (name, tall, part)
+            sheets = {o["id"]: o for o in scene["objects"]}
+            assert sheets["main_monitor"]["box"] == next(o["box"] for o in plain["objects"] if o["id"] == "main_monitor"), name
+            assert {*place["depth"], *(sheet for _, sheet, *_ in place["moves"]), *places.HOLDERS.get(name, ())} <= set(sheets), (name, tall)
+            # However far the camera goes to a side, the sheet behind all others fills the picture.
+            area, wide = places.bounds(tall), 1080 if tall else 1920
+            behind = next(sheet for sheet in place["depth"] if sheets[sheet]["role"] == "background")
+            for zoom in (1, 1.5, 2):
+                for camera in (area["x"] + wide / zoom / 2, area["x"] + area["width"] - wide / zoom / 2):
+                    box, shift = sheets[behind]["box"], place["depth"][behind] * (camera - wide / 2)
+                    assert box["x"] + shift <= camera - wide / zoom / 2 and box["x"] + box["width"] + shift >= camera + wide / zoom / 2, (name, tall, zoom)
+            for _, property, keys in places.life(name, tall, 60000):
+                assert len(keys) > 1 and all(a["offset_ms"] < b["offset_ms"] for a, b in zip(keys, keys[1:])), (name, property)
+
+
+def test_acting(folder):
+    import math
+    from orchestrator.agents.acting import ANSWERS, WORDS, Actor, punchy
+    from orchestrator.pipeline.compiler import ACTS
+    from orchestrator.pipeline.moves import FADE, MOVES, reach
+    for who, moves in MOVES.items():
+        for name, move in moves.items():
+            assert FADE + 300 < move["ms"] and 0 < move["apex"] < move["ms"], (who, name)
+            assert all(keys[0]["offset_ms"] == 0 and keys[-1]["offset_ms"] == move["ms"] and all(a["offset_ms"] < b["offset_ms"] for a, b in zip(keys, keys[1:])) for keys in move["clips"].values()), (who, name)
+            assert "scale" not in move["clips"] or move["clips"]["scale"][-1]["value"] == [1, 1], (who, name)
+        named = {name for _, names in WORDS[who] for name in names} | {name for names in ANSWERS[who].values() for name in names}
+        assert {Actor.spelled(who, name)["action"] for name in named} <= {*moves, *ACTS}, (who, named)
+    upper, lower = (math.radians(a) for a in reach("right", 30, -532))  # The hand ends where it was sent.
+    x, y = -50 - 96 * math.sin(upper) - 92 * math.sin(upper + lower), -279 - 146 + 96 * math.cos(upper) + 92 * math.cos(upper + lower)
+    assert abs(x - 30) < 1 and abs(y + 532) < 1, (x, y)
+
+    said = "You just spammed new all over your code and it will never ever stop"
+    line = {"speaker": "octopus", "text": said + "!", "expression": "neutral", "mood": "red"}
+    words = [{"text": word, "start_ms": 280 * i, "end_ms": 280 * i + 260} for i, word in enumerate(said.split())]
+    found = Actor().moves(line, words, True)
+    assert len(found) == 3 and all(b - a >= 1000 for (a, _), (b, _) in zip(found, found[1:])) and punchy(line) and found == Actor().moves(line, words, True)
+    actor = Actor()
+    assert len({str(actor.answer(line)) for _ in range(3)}) == 3, "the listener does not do the same each time"
 
 
 def test_charts(folder):

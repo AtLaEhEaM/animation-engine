@@ -5,6 +5,7 @@ read: it keeps their hue, and makes them darker or lighter until the contrast is
 """
 import colorsys, random
 
+from ..pipeline.places import PLACES
 from . import many, obj, one_of
 
 PATTERNS = {"waves": "rolling hills, calm: explanations, flows, memory", "lines": "streaks that shoot past: speed, races, hurry", "rays": "a turning sunburst: the big idea, a punch line, a winner",
@@ -102,8 +103,8 @@ def neighbour(stage):
 
 # ---- The look of a video ----
 
-def made(name, mood, backgrounds, story):
-    return {"scheme": name, "mood": mood, "colors": scheme(*SCHEMES[name]), "neighbour": neighbour(SCHEMES[name][1]), "backgrounds": various(backgrounds, story)}
+def made(name, mood, backgrounds, story, places):
+    return {"places": list(dict.fromkeys(places))[:2], "scheme": name, "mood": mood, "colors": scheme(*SCHEMES[name]), "neighbour": neighbour(SCHEMES[name][1]), "backgrounds": various(backgrounds, story)}
 
 
 def offered(script, recent=()):
@@ -117,7 +118,7 @@ def fallback(script, story, recent=()):
     """A look without a model. The same title always gets the same."""
     fitting = {"code.window": "code", "code.terminal": "code", "diagram.chart": "grid", "text": "rays", "diagram.steps": "dots", "diagram.table": "dots", "data.array": "lines"}
     name = offered(script, recent)[0]
-    return made(name, name, [fitting.get(chunk["required_components"][0], "waves") for chunk in story["chunks"]], story)
+    return made(name, name, [fitting.get(chunk["required_components"][0], "waves") for chunk in story["chunks"]], story, random.Random(script["title"]).sample(list(PLACES), 2))
 
 
 def various(names, story):
@@ -135,6 +136,8 @@ def various(names, story):
 def look(ask, script, story, recent=()):
     names, patterns = offered(script, recent), list(PATTERNS)
     random.Random(script["title"]).shuffle(patterns)  # Small models like to go through a list from the top.
+    rooms = list(PLACES)
+    random.Random(script["title"] + " places").shuffle(rooms)
     parts = "\n".join(f"{i}. {chunk['visual_concept']}" for i, chunk in enumerate(story["chunks"], 1))
     prompt = f"""Choose the look of a short, funny cartoon lesson called "{script['title']}". It is about: {script['central_idea']}
 
@@ -142,11 +145,14 @@ def look(ask, script, story, recent=()):
 - mood: how the lesson feels, in one to three words
 - scheme: the colours that fit both best. One of: {", ".join(names)}.
 
+Choose the two places where the two characters talk about it, the one that fits best first:
+{chr(10).join(f"- {name}: {PLACES[name]['about']}" for name in rooms)}
+
 Then choose what moves behind each picture:
 {chr(10).join(f"- {name}: {PATTERNS[name]}" for name in patterns)}
 The pictures:
 {parts}
 Give backgrounds in this order, and use at least three different ones."""
     count, short = len(story["chunks"]), {"type": "string", "minLength": 1, "maxLength": 60}
-    answer = ask("art director", prompt, obj(source=short, mood=short, scheme=one_of(names), backgrounds=many(one_of(patterns), count, count)), "You are an art director for lively cartoons.")
-    return made(answer["scheme"], answer["mood"], answer["backgrounds"], story)
+    answer = ask("art director", prompt, obj(source=short, mood=short, scheme=one_of(names), places=many(one_of(rooms), 2, 2), backgrounds=many(one_of(patterns), count, count)), "You are an art director for lively cartoons.")
+    return made(answer["scheme"], answer["mood"], answer["backgrounds"], story, answer["places"])
