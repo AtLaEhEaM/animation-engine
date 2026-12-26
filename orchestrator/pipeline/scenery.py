@@ -535,8 +535,12 @@ class Scenery:
         self.bump(begin + 60 + len(stay) * step + 300, 20)
         thing.close, thing.base, thing.edges = k, base if before is None else thing.base, (min(x for x, _ in stay), max(x for x, _ in stay))
         thing.pile = min([y - high for _, y in stay] + ([before] if before is not None else []))
-        if count > 3:
-            self.write(thing, f"\u00d7 {count:,}", begin + min(900, len(stay) * step), "#FFD23F", thing.pile)
+        if count > 3 and "count" in params:
+            name = self.write(thing, f"\u00d7 {count:,}", begin + min(900, len(stay) * step), "#FFD23F", thing.pile)
+            # When the counter goes on, the old number would contradict it.
+            later = [self.c.starts[line["id"]] for line in self.c.lines if line.get("gauge") and line["gauge"].get("count") != count and self.c.starts[line["id"]] > begin]
+            if later and name:
+                self.c.clip(f"{name}_old", type="set", target=name, property="visible", start_ms=min(later), value=False)
         return [begin + 60 + i * step + 330 for i in range(len(stay))]
 
     def write(self, thing, text, begin, color="#FFD23F", top=None):
@@ -561,6 +565,7 @@ class Scenery:
         if following:  # One word at a time over each thing.
             self.clip(following, "opacity", begin, value=0)
         self.written = {**getattr(self, "written", {}), thing.id: name}
+        return name
 
     def do_write(self, thing, params, begin):
         self.write(thing, params["text"], begin, top=thing.pile)

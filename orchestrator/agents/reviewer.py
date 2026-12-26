@@ -6,7 +6,7 @@ from ..pipeline.pace import LONGEST
 from .writer import LEAST, MOST, as_script
 
 JUDGED = {
-    "accuracy": "what it says about how things work is true and does not contradict the facts, also not as a simplification that misleads. Calculate every number again and compare each name; one wrong number or a fix that would not work means that it did not pass",
+    "accuracy": "what it says about how things work is true and does not contradict the facts, also not as a simplification that misleads. Calculate every number again and compare each name; one wrong number a fix that would not work, or a fix with names that belong to something else than the topic means that it did not pass",
     "completeness": "a beginner knows afterwards why this happens and exactly what to do to avoid it, and the video has an end",
     "clarity": "every step follows from the one before and is worse than it, and new words are explained",
     "opening": "the first line accuses somebody of something concrete and absurd, and the second is a wild, funny consequence that belongs to it",
@@ -19,6 +19,8 @@ WORDS_PER_SECOND = 2.35  # Of the stock voices, with the pauses between lines.
 
 def review(ask, sheet, script):
     prompt = f"""Check the script of a lesson of about a minute before it is recorded.
+
+The topic: {sheet['topic']}
 
 The facts:
 {as_text(sheet)}

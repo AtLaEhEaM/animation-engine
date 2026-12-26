@@ -19,7 +19,7 @@ From the source instead, build the engine as the [README](../README.md) says and
 2. Its page shows each step as it happens. Where you asked for it, it stops and asks you. With "No", say what should be different.
 3. When it is finished, press play. **Publish** takes it to the Publish page.
 
-Below the player is the script. The ▶ button at a part jumps there, and "Make a new picture" draws only that part anew. To compare two versions, choose the second one beside "next to". "Do again" at a step repeats it and what depends on it.
+Below the player is the script. The ▶ button at a part jumps there, and "Make a new picture" draws only that part anew. To compare two versions, choose the second one beside "next to". "Do again" at a step repeats it and what depends on it. At the voices, it records every line anew, so it sounds a little different.
 
 **Download** below the player saves the final video. Untick **Sound effects** or **Background music** to leave them out; the voices always stay. The sound is then mixed again, which takes a few seconds, and is as loud as before.
 

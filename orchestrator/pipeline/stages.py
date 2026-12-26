@@ -6,11 +6,12 @@ import contextlib, os, re, shutil, subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ..agents import PROMPT_VERSION, director, illustrator, manner, researcher, reviewer, stylist, writer
+from ..agents import PROMPT_VERSION, director, illustrator, manner, researcher, reviewer, scenes, stylist, writer
 from ..documents import digest, file_digest, intact, problems, read_json, read_or_none, require, write_json
 from ..engine import EngineError
 from ..feedback import fault, of_engine
 from ..providers import ProviderError
+from ..providers.spoken import spoken_words
 from ..providers.tts import save_line
 from . import pace, qa, scene_planning
 from .build import PictureError, build
@@ -110,7 +111,7 @@ def script(ctx):
     drafts = []
     for turn in range(ctx.attempts + 2):  # Mending a few lines is quick.
         draft = writer.script(ctx.ask, brief, sheet, cast, revision, idea, previous, changes)
-        wrong = writer.faults(draft)
+        wrong = writer.faults(draft, brief["topic"])
         if draft["lines"] and draft["lines"][-1]["speaker"] and not problems(draft, "script"):
             drafts.append((len(wrong), turn, draft))
         if not wrong:
@@ -118,7 +119,7 @@ def script(ctx):
         ctx.log(f"Draft {turn + 1} is not good enough yet: {' '.join(wrong)}")
         # Of a script that only got worse, the better one is mended again.
         best = min(drafts, key=lambda d: (d[0], -d[1])) if drafts else (0, 0, draft)
-        previous, changes = best[2], writer.faults(best[2]) or wrong
+        previous, changes = best[2], writer.faults(best[2], brief["topic"]) or wrong
     if not drafts:
         raise StageError("The writer did not come up with a script that can be used.")
     best = min(drafts, key=lambda d: d[:2])[2]
@@ -193,15 +194,16 @@ def voice(ctx):
 
 
 def speak(ctx, said, lengths):
+    take = ctx.notes("voice").get("again", 0)  # How often a person wanted other recordings.
     for number, line in enumerate(said["lines"], 1):
         ctx.check()
         name, speed = ctx.voice_of(line["speaker"])
         loudness = manner.LOUDNESS[manner.volume(line)]
         direction = manner.direction(line) if ctx.tts.acts(name) else ""
         # Lines that were spoken before are kept, so a small change to the script costs one line.
-        spoken = ctx.job / "state/voices" / digest(line["text"], name, speed, ctx.tts.name_of(name), loudness, direction)
+        spoken = ctx.job / "state/voices" / digest(line["text"], spoken_words(line["text"]), name, speed, ctx.tts.name_of(name), loudness, direction, take)
         if not (read_or_none(spoken / "voice.alignment.json") and intact(spoken / "voice.wav")):
-            save_line(spoken, "voice", line["text"], ctx.patiently(lambda: ctx.tts.synthesize(line["text"], name, speed, direction)), ctx.tts.name_of(name), name, speed, loudness)
+            save_line(spoken, "voice", line["text"], ctx.patiently(lambda: ctx.tts.synthesize(line["text"], name, speed, direction, take)), ctx.tts.name_of(name), name, speed, loudness)
         alignment = {**read_json(spoken / "voice.alignment.json"), "line_id": line["id"]}
         (ctx.out / "audio").mkdir(exist_ok=True)
         shutil.copyfile(spoken / "voice.wav", ctx.out / f"audio/{line['id']}.wav")
@@ -221,6 +223,7 @@ def visual_planning(ctx):
     folder, visuals = workshop(ctx, said), {}
     words = {id: each["words"] for id, each in alignments.items()}
     before, look = None, chosen_look(ctx, said, story)
+    counters = scenes.counters(said["lines"])
     budget = scene_planning.Budget(ctx.config["llm"].get("picture_minutes", 15))
 
     def board():
@@ -255,7 +258,7 @@ def visual_planning(ctx):
         mistakes, last, found = list(asked["mistakes"]), None, None
         component = kinds[chunk["required_components"][0]]
         if component["id"] == "scene" and asked["times"] < REPAIRS:
-            found = scene_planning.design(ctx, chunk, spoken, running, mistakes, sheet, attempt, budget.share(len(story["chunks"]) - number + 1))
+            found = scene_planning.design(ctx, chunk, spoken, running, mistakes, sheet, attempt, budget.share(len(story["chunks"]) - number + 1), counters)
         for turn in range(ctx.attempts if component["id"] != "scene" and asked["times"] < REPAIRS else 0):
             ctx.check()
             try:
