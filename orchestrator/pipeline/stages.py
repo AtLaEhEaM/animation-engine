@@ -327,8 +327,8 @@ def timeline(ctx):
         raise GoBack("visual_planning", [str(error)], redo_notes(ctx, error.mistakes)) from None
     project = read_json(folder / "project.json")
     for item in project["objects"]:  # What the person chose for the characters, kept in the project so that it stays reproducible.
-        if item["type"] == "character" and ctx.cast(item["id"]).get("look"):
-            item["look"] = ctx.cast(item["id"])["look"]
+        if item["type"] == "character" and ctx.cast(item["character"]).get("look"):  # Also their doubles in scenes.
+            item["look"] = ctx.cast(item["character"])["look"]
     write_json(ctx.out / "project.json", project)
     write_json(ctx.out / "timeline/timeline.json", read_json(folder / "timeline/timeline.json"))
     shutil.rmtree(folder, ignore_errors=True)

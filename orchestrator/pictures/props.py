@@ -13,7 +13,7 @@ def prop(size, about, drawing, grip=None, tip=None, deck=None, rest="still"):
 
 PROPS = {
     # Fishing and water
-    "fishing_rod": prop(430, "rod with line and hook", "stick 60 38 104 3 brown -32; stick 21 63 26 5 dark_brown -32; circle 30 62 9 9 silver; stick 104 53 1 84 white; hook 101 98 8 10 silver thick=2", grip=(16, 67), tip=(101, 100)),
+    "fishing_rod": prop(640, "rod with line and hook", "stick 60 38 104 3 brown -32; stick 21 63 26 5 dark_brown -32; circle 30 62 9 9 silver; stick 104 78 1 134 white; hook 101 148 8 10 silver thick=2", grip=(16, 67), tip=(101, 150)),
     "boat": prop(250, "rowing boat", "bowl 50 74 150 44 brown; box 50 56 156 9 tan; stick 50 78 118 3 dark_brown", deck=(50, 74), rest="rock"),
     "ship": prop(420, "sailing ship", "stick 50 38 4 76 dark_brown; triangle 71 38 36 56 cream; triangle 33 42 26 46 red; bowl 50 84 100 30 brown; box 50 71 106 6 tan", deck=(50, 80), rest="rock"),
     "fish": prop(120, "fish", "triangle 10 50 44 34 orange 90; leaf 56 50 84 56 orange; triangle 52 26 24 16 red; circle 80 43 15 15 white flat; circle 82 43 6 6 black flat; smile 86 59 12 5 black thick=2", rest="swim"),

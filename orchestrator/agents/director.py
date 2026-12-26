@@ -13,7 +13,9 @@ REACTIONS = {"surprised": ("surprised", "panicked", "shocked"), "annoyed": ("ang
 LISTENING = {"balthazar": {"red": "worried", "yellow": "surprised", "purple": "confused", "green": "neutral"}, "octopus": {"confused": "smug", "worried": "smug", "excited": "annoyed", "smug": "annoyed", "angry": "satisfied", "panicked": "satisfied", "surprised": "smug", "exhausted": "focused", "neutral": "focused"}}
 SOUNDS = {"allocate": "sfx.pop", "add_variable": "sfx.pop", "push_frame": "sfx.pop", "insert": "sfx.pop", "fill": "sfx.pop", "reveal": "sfx.pop", "reveal_node": "sfx.pop", "reveal_row": "sfx.pop", "reveal_step": "sfx.pop", "reveal_all": "sfx.pop",
           "connect_pointer": "sfx.ding", "complete_step": "sfx.ding", "visit": "sfx.ding", "highlight_path": "sfx.whoosh", "walk_path": "sfx.whoosh", "swap": "sfx.whoosh", "move_object": "sfx.whoosh", "draw": "sfx.whoosh",
-          "mark_leaked": "sfx.buzz", "free": "sfx.thud", "remove": "sfx.thud", "pop_frame": "sfx.thud", "disconnect_pointer": "sfx.thud", "pop": "sfx.thud", "print_output": "sfx.click", "type_command": "sfx.click", "type_lines": "sfx.click", "reveal_lines": "sfx.click", "compare": "sfx.click", "set_value": "sfx.click", "set_cell": "sfx.click"}
+          "mark_leaked": "sfx.buzz", "free": "sfx.thud", "remove": "sfx.thud", "pop_frame": "sfx.thud", "disconnect_pointer": "sfx.thud", "pop": "sfx.thud", "print_output": "sfx.click", "type_command": "sfx.click", "type_lines": "sfx.click", "reveal_lines": "sfx.click", "compare": "sfx.click", "set_value": "sfx.click", "set_cell": "sfx.click",
+          "appear": "sfx.pop", "fall_in": "sfx.thud", "pile_up": "sfx.thud", "fly_to": "sfx.whoosh", "grow": "sfx.whoosh", "shrink": "sfx.whoosh", "shake": "sfx.buzz", "burst": "sfx.hit", "vanish": "sfx.whoosh", "write": "sfx.ding", "cross_out": "sfx.buzz", "tick": "sfx.ding"}
+WIDE_BEATS = {"fly_to", "pile_up", "fall_in", "burst", "grow"}  # In a scene, these need the whole picture.
 CLOSE_PARTS = {"memory.stack_heap": "id", "diagram.flowchart": "node", "diagram.graph": "node"}  # The parameter that names a part worth a close look.
 SHOCKED = ("shocked", "panicked", "surprised")
 AWAY = 4000  # After so long without a face, in ms, the next line begins with one.
@@ -59,7 +61,7 @@ class Director:
             ids = chunk["line_ids"]
             following = self.order.index(ids[-1]) + 1
             until = self.starts[self.order[following]] if following < len(self.order) else self.end
-            shots = self.shots(number, chunk, visual, until)
+            shots = (self.scene_shots if visual and visual["component"] == "scene" else self.shots)(number, chunk, visual, until)
             background = {"background": self.look["backgrounds"][number]} if self.look else {}
             chunks.append({"id": chunk["id"], "line_ids": ids, **background, "shots": shots, "characters": self.acting(ids), "visuals": [visual] if visual else [],
                            "sfx": self.sounds(visual, shots), "effects": self.effects(ids, shots, until)})
@@ -146,6 +148,65 @@ class Director:
                         break
             if line == self.order[-1]:
                 cut(stop, line, stage="studio", preset="studio_wide")
+        return self.finished(chunk, out)
+
+    def scene_shots(self, number, chunk, visual, until):
+        """A scene fills the picture, with its characters in it. Close looks at what just happened alternate with the
+        whole scene, and one face may come in between, where nothing happens."""
+        ids, id, out = chunk["line_ids"], visual["id"], []
+        begin = 0 if not number else self.starts[ids[0]]
+        beats = [(self.time(beat["at"]), beat["action"], beat.get("params", {})) for beat in visual["beats"]]
+        actors = {each["who"] for each in visual["props"].get("cast", [])}
+        ending = max(begin + 1000, until - 1750) if ids[-1] == self.order[-1] else until
+
+        def cut(ms, **shot):
+            ms = snap(ms)
+            if out and ms - out[-1]["ms"] < GRID * 2:
+                return
+            line = next((each for each in reversed(ids) if self.starts[each] <= ms + GRID // 2), ids[0])
+            out.append({"ms": ms, "line": line, **shot})
+
+        def scene(ms, focus=None):
+            new = id not in self.seen
+            cut(ms, stage=id, preset="concept_stage", **({"transition": chunk.get("transition", "cut")} if new and number else {}), **({"focus": f"{id}#{focus}"} if focus else {}))
+            self.seen.add(id)
+
+        if number:
+            scene(begin)
+        else:  # The hook: where we are, then the face, then the scene.
+            first, second = self.lines[ids[0]], self.starts[ids[1]] if len(ids) > 1 else until
+            cut(0, stage="studio", preset="studio_wide")
+            cut(min(1500, max(1000, second / 3)), stage="studio", preset="character_closeup", subject=first["speaker"])
+            scene(min(second, 3000))
+        faces = 0
+        while ending - out[-1]["ms"] > LONG:
+            since = out[-1]["ms"]
+            low, high = since + SHORT + 150, min(since + LONG + 100, ending - SHORT)
+            close = "focus" in out[-1]
+            here = [(ms, action, params) for ms, action, params in beats if low <= ms - 150 <= high]
+            if here and not close and here[0][1] not in WIDE_BEATS | {"vanish"} and (part := here[0][2].get("thing") or here[0][2].get("who")):
+                scene(here[0][0] - 150, part)
+            elif here and (close or out[-1]["stage"] != id):
+                scene(here[0][0] - 150)
+            else:
+                line = next((each for each in ids if low <= self.starts[each] <= high and not any(self.starts[each] - 200 <= ms < self.starts[each] + SHORT + 200 for ms, _, _ in beats)), None)
+                if line and not faces and out[-1]["stage"] == id and (self.lines[line]["speaker"] not in actors or self.lines[line]["expression"] in SHOCKED):
+                    faces += 1
+                    cut(self.starts[line], stage="studio", preset="character_closeup", subject=self.lines[line]["speaker"])
+                elif out[-1]["stage"] != id or close:
+                    scene(since + (1250 if out[-1]["stage"] != id else 1750))
+                else:
+                    speaker = self.lines[out[-1]["line"]]["speaker"]
+                    gone = {params.get("thing") for ms, action, params in beats if action in ("burst", "vanish") and ms < since + LONG}
+                    recent = [params["thing"] for ms, _, params in beats if ms < since + 1500 and params.get("thing", None) not in {None, *gone}]
+                    scene(since + 2000, speaker if speaker in actors else recent[-1] if recent else None)
+            if out[-1]["ms"] <= since:
+                break
+        if ending < until:
+            cut(ending, stage="studio", preset="studio_wide")
+        return self.finished(chunk, out)
+
+    def finished(self, chunk, out):
         for each in out:  # Every third face, and every shock, gets a bright background instead of the room.
             if each["preset"] == "character_closeup":
                 said = self.lines[each["line"]]

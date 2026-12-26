@@ -6,6 +6,7 @@ import re
 
 from ..agents.illustrator import clean_word, key_word
 from .pace import GRID, LONGEST, SHORTEST, plan
+from .scenery import Scenery, gauges
 
 HOLDING = {"highlight", "highlight_cell", "highlight_range", "highlight_point", "highlight_term", "compare", "dereference", "pulse"}  # They last as long as their clip.
 TAKES = {"type_lines": 1200, "reveal_lines": 700, "replace_lines": 700, "draw": 1300, "walk_path": 1800, "highlight_path": 1600, "reveal_all": 1200, "reveal": 900, "type_command": 700, "print_output": 400, "pop": 220, "highlight_lines": 300, "set_value": 450}
@@ -162,7 +163,7 @@ class Compiler:
         self.look = storyboard.get("look", {}).get("colors", {})
         self.draws = []  # Charts: when, how long, and their props.
         self.clips, self.objects, self.sfx, self.stages, self.origin = [], [], [], [{"id": "studio", "environment": "technical_studio"}], {}
-        self.busy = {}
+        self.busy, self.shaken = {}, 0
 
     # ---- Times ----
 
@@ -189,6 +190,7 @@ class Compiler:
         self.shots()
         self.characters()
         self.visuals()
+        gauges(self)
         self.captions()
         self.sounds()
         return self.project(), self.timeline()
@@ -208,7 +210,7 @@ class Compiler:
             if kept and ms - kept[-1][0] < GRID or ms > self.end - 400:
                 continue
             kept.append((ms if kept else 0, shot))
-        self.cuts = []
+        self.cuts, scenes = [], {visual["id"] for chunk in self.board["chunks"] for visual in chunk["visuals"] if visual["component"] == "scene"}
         for (ms, shot), stop in zip(kept, [ms for ms, _ in kept[1:]] + [self.end]):
             stage = shot["stage"] if shot["stage"] == "studio" or shot["stage"] in SPECIAL else "s_" + shot["stage"]
             out = {"id": shot["id"], "stage": stage, "preset": shot["preset"], "start_ms": ms}
@@ -222,7 +224,7 @@ class Compiler:
             self.clip(f"{shot['id']}_wobble", type="action", target="camera", action="wobble", start_ms=ms, duration_ms=stop - ms, params={"amplitude": 20, "frequency": 1.6, "tilt": 1.2} if shocked else {"amplitude": 8})
             focus = shot.get("focus")
             if focus and f"{shot['id']}_focus" not in self.dropped:
-                self.clip(f"{shot['id']}_focus", type="action", target="camera", action="focus", start_ms=ms, duration_ms=min(400, stop - ms), params={"at": focus, "margin": 300})
+                self.clip(f"{shot['id']}_focus", type="action", target="camera", action="focus", start_ms=ms, duration_ms=min(400, stop - ms), params={"at": focus.replace("#", "_"), "margin": 170} if shot["stage"] in scenes else {"at": focus, "margin": 300})
             elif shocked:
                 self.clip(f"{shot['id']}_rush", type="action", target="camera", action="dramatic_zoom", start_ms=ms, duration_ms=min(450, stop - ms), params={"zoom": 1.3})
             else:
@@ -319,6 +321,10 @@ class Compiler:
         for id, each in found.items():
             stage = "s_" + id
             self.stages.append({"id": stage, "environment": "concept_stage"})
+            if each["visual"]["component"] == "scene":
+                Scenery(self, id, stage, each["visual"], each["beats"], each["from"], each["until"]).build()
+                titles.append((each["from"], each["until"]))
+                continue
             other = self.board.get("look", {}).get("neighbour") if len(self.stages) % 2 else None
             self.backdrop(stage, each["background"], **({"colors": other} if other else {}))
             if each["visual"]["component"] == "text":
@@ -339,10 +345,10 @@ class Compiler:
                 self.on_screen(id + "_tv", [(each["from"], each["until"])])
         self.screen_title(titles or [(self.end, self.end)])
 
-    def play(self, name, beats, chart=None):
-        """The beats of a component, one after another. Each gets its time at a word, or right after the one before."""
+    def moments(self, beats, chart=None):
+        """When each beat happens: at its word, or right after the one before."""
         times, now = [], -1
-        for _, _, beat in beats:
+        for beat in beats:
             now = max(now + 200, self.time(beat["at"]), 0)
             times.append(now)
             if chart and beat["action"] == "draw":  # Nothing else happens before most of the bars are there.
@@ -351,6 +357,11 @@ class Compiler:
         for i in range(len(times) - 1, -1, -1):
             times[i] = min(times[i], last - 150)
             last = times[i]
+        return times
+
+    def play(self, name, beats, chart=None):
+        """The beats of a component, one after another."""
+        times = self.moments([beat for _, _, beat in beats], chart)
         for i, ((chunk, number, beat), begin) in enumerate(zip(beats, times)):
             following = times[i + 1] if i + 1 < len(times) else self.end
             length = max(120, min(CHART_MS if chart and beat["action"] == "draw" else TAKES.get(beat["action"], 550) if beat["action"] not in HOLDING else 1600, following - begin - 20))
@@ -392,6 +403,15 @@ class Compiler:
     def seen(self, stage, ms):
         """Whether the picture shows this stage then."""
         return next((cut["stage"] for cut in reversed(self.cuts) if cut["start_ms"] <= ms), None) == stage
+
+    def shake(self, id, stage, begin, amplitude):
+        """The picture shakes, if it shows this stage then and does not shake already."""
+        begin, length = round(begin), 300
+        if self.seen(stage, begin) and begin + length < self.end and begin >= self.shaken:
+            self.clip(id, type="action", target="camera", action="shake", start_ms=begin, duration_ms=length, params={"amplitude": amplitude})
+            self.shaken = begin + length + 40
+
+    width_of = staticmethod(width_of)
 
     def burst(self, id, stage, begin):
         """Lines that point at the middle, where something important has just appeared."""
