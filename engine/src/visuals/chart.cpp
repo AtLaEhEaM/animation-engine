@@ -277,7 +277,7 @@ private:
                 // A strip of light on the left side.
                 if (width > 40.0 && height > 40.0) s.rect(Box::of(box.left() + width * 0.12, box.top() + 14.0, width * 0.12, height - 28.0), std::min(width * 0.06, (height - 28.0) / 2.0), faded(s.theme.text, 0.30));
                 if (labelled())
-                    s.fitted(counting(value, eased_part(part)), {x, value < 0.0 ? box.bottom() + font_ * 0.85 : box.top() - font_ * 0.85}, kStrong, font_ * (best ? 1.4 : 1.2) * (1.0 + 0.2 * strong), best || strong > 0.5 ? s.theme.warn : s.theme.text,
+                    s.fitted(counting(value, part >= 1.0 ? 1.0 : std::min(bounced(part), 1.0)), {x, value < 0.0 ? box.bottom() + font_ * 0.85 : box.top() - font_ * 0.85}, kStrong, font_ * (best ? 1.4 : 1.2) * (1.0 + 0.2 * strong), best || strong > 0.5 ? s.theme.warn : s.theme.text,
                              Sketch::Align::center, bar_width() * (series_.size() == 1 ? 1.35 : 1.0));
             }
     }
