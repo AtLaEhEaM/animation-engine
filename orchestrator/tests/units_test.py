@@ -2,7 +2,7 @@
 
 Usage: python units_test.py [names of tests, such as patience]
 """
-import base64, copy, io, json, os, subprocess, sys, tempfile, time, wave
+import base64, copy, io, json, os, shutil, subprocess, sys, tempfile, time, wave
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -552,7 +552,54 @@ def test_look(folder):
     title = {"title": "Stacks", "central_idea": "Plates."}
     first = stylist.fallback(title, story)
     assert first == stylist.fallback(title, story) and stylist.fallback(title, story, [first["scheme"]])["scheme"] != first["scheme"]
+    assert len(set(first["places"])) == 2
     assert first["scheme"] not in stylist.offered(title, [first["scheme"]]) and len(stylist.offered(title, list(stylist.SCHEMES))) == stylist.OFFERED
+
+
+def test_places(folder):
+    from orchestrator.pipeline import places
+    for name, place in places.PLACES.items():
+        for tall in (False, True):
+            plain, scene = places.scene(places.PLAIN, tall), places.scene(name, tall)
+            for part in ("bounds", "layers", "marks", "framings"):
+                assert scene[part] == plain[part], (name, tall, part)
+            sheets = {o["id"]: o for o in scene["objects"]}
+            assert sheets["main_monitor"]["box"] == next(o["box"] for o in plain["objects"] if o["id"] == "main_monitor"), name
+            assert {*place["depth"], *(sheet for _, sheet, *_ in place["moves"]), *places.HOLDERS.get(name, ())} <= set(sheets), (name, tall)
+            # However far the camera goes to a side, the sheet behind all others fills the picture.
+            area, wide = places.bounds(tall), 1080 if tall else 1920
+            behind = next(sheet for sheet in place["depth"] if sheets[sheet]["role"] == "background")
+            for zoom in (1, 1.5, 2):
+                for camera in (area["x"] + wide / zoom / 2, area["x"] + area["width"] - wide / zoom / 2):
+                    box, shift = sheets[behind]["box"], place["depth"][behind] * (camera - wide / 2)
+                    assert box["x"] + shift <= camera - wide / zoom / 2 and box["x"] + box["width"] + shift >= camera + wide / zoom / 2, (name, tall, zoom)
+            for _, property, keys in places.life(name, tall, 60000):
+                assert len(keys) > 1 and all(a["offset_ms"] < b["offset_ms"] for a, b in zip(keys, keys[1:])), (name, property)
+
+
+def test_acting(folder):
+    import math
+    from orchestrator.agents.acting import ANSWERS, WORDS, Actor, punchy
+    from orchestrator.pipeline.compiler import ACTS
+    from orchestrator.pipeline.moves import FADE, MOVES, reach
+    for who, moves in MOVES.items():
+        for name, move in moves.items():
+            assert FADE + 300 < move["ms"] and 0 < move["apex"] < move["ms"], (who, name)
+            assert all(keys[0]["offset_ms"] == 0 and keys[-1]["offset_ms"] == move["ms"] and all(a["offset_ms"] < b["offset_ms"] for a, b in zip(keys, keys[1:])) for keys in move["clips"].values()), (who, name)
+            assert "scale" not in move["clips"] or move["clips"]["scale"][-1]["value"] == [1, 1], (who, name)
+        named = {name for _, names in WORDS[who] for name in names} | {name for names in ANSWERS[who].values() for name in names}
+        assert {Actor.spelled(who, name)["action"] for name in named} <= {*moves, *ACTS}, (who, named)
+    upper, lower = (math.radians(a) for a in reach("right", 30, -532))  # The hand ends where it was sent.
+    x, y = -50 - 96 * math.sin(upper) - 92 * math.sin(upper + lower), -279 - 146 + 96 * math.cos(upper) + 92 * math.cos(upper + lower)
+    assert abs(x - 30) < 1 and abs(y + 532) < 1, (x, y)
+
+    said = "You just spammed new all over your code and it will never ever stop"
+    line = {"speaker": "octopus", "text": said + "!", "expression": "neutral", "mood": "red"}
+    words = [{"text": word, "start_ms": 280 * i, "end_ms": 280 * i + 260} for i, word in enumerate(said.split())]
+    found = Actor().moves(line, words, True)
+    assert len(found) == 3 and all(b - a >= 1000 for (a, _), (b, _) in zip(found, found[1:])) and punchy(line) and found == Actor().moves(line, words, True)
+    actor = Actor()
+    assert len({str(actor.answer(line)) for _ in range(3)}) == 3, "the listener does not do the same each time"
 
 
 def test_charts(folder):
@@ -635,6 +682,40 @@ def test_delete(folder):
     refuses(control.Missing, lambda: desk.delete(".."))
     assert [path.name for path in desk.config.jobs.iterdir()] == [kept] and (desk.config.jobs / kept / "final/video.mp4").exists()
     assert not desk.store.events(0, gone) and desk.job(kept)["state"] == "queued" and "deleted" in desk.store.events(0)[-1]["message"]
+
+
+def test_download(folder):
+    desk = control.Desk(settings(folder))
+    ffmpeg, ffprobe = desk.config.tool("ffmpeg"), desk.config.tool("ffprobe")
+    if not (ffmpeg and desk.config.engine.is_file()):
+        return print("skip  the engine or FFmpeg is missing")
+    id = desk.submit("Memory leaks")["id"]
+    job, video = desk.config.jobs / id, desk.config.jobs / id / "final/video.mp4"
+    shutil.copytree(ROOT / "examples/memory_leak", job, ignore=shutil.ignore_patterns("previews", "final", ".animator", "mix.wav"))
+    video.parent.mkdir()
+    (job / "state").mkdir()
+    subprocess.run([ffmpeg, "-v", "error", "-f", "lavfi", "-i", "testsrc=d=52:s=64x36:r=30", "-f", "lavfi", "-i", "anullsrc=r=48000", "-shortest", "-c:v", "mpeg4", str(video)], check=True)
+    refuses(control.Refused, lambda: desk.download(id), "queued")
+    desk.store.set_job(id, state="paused")
+    refuses(control.Refused, lambda: desk.download(id, music=False), "not finished")
+    desk.store.set_job(id, state="completed"), desk.store.set_stage(id, "final_render", status="completed")
+    pictures = lambda path: subprocess.run([ffmpeg, "-v", "error", "-i", str(path), "-map", "0:v", "-c", "copy", "-f", "md5", "-"], check=True, capture_output=True).stdout
+    sound = lambda path: subprocess.run([ffmpeg, "-v", "error", "-i", str(path), "-map", "0:a", "-f", "md5", "-"], check=True, capture_output=True).stdout
+    assert desk.download(id) == "final/video.mp4"
+    made = [desk.download(id, sounds, music) for sounds, music in ((True, False), (False, True), (False, False))]
+    assert made == [f"final/video_without_{what}.mp4" for what in ("music", "sounds", "sounds_and_music")]
+    assert {pictures(job / path) for path in made} == {pictures(video)}, "the pictures stay as they are"
+    assert len({sound(job / path) for path in made}) == 3
+    lengths = [float(subprocess.run([ffprobe, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(job / path)], check=True, capture_output=True).stdout) for path in made]
+    assert all(abs(length - 52) < 0.1 for length in lengths), lengths
+    assert not list((job / "audio").glob("mix*")) and not list((job / "state").iterdir()), "nothing is left behind"
+    first = (job / made[0]).stat().st_mtime_ns
+    assert desk.download(id, music=False) == made[0] and (job / made[0]).stat().st_mtime_ns == first, "made only once"
+    later = time.time() + 5
+    os.utime(video, (later, later))
+    desk.download(id, music=False)
+    assert (job / made[0]).stat().st_mtime_ns != first, "made again for a new video"
+    desk.store.close()
 
 
 def test_web_interface(folder):

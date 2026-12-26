@@ -6,7 +6,9 @@ never rests. The storyboard it writes is an ordinary file, so a person or a bett
 """
 import copy
 
+from ..pipeline.moves import MOVES
 from ..pipeline.pace import GRID
+from .acting import Actor, punchy
 
 OTHER = {"balthazar": "octopus", "octopus": "balthazar"}
 REACTIONS = {"surprised": ("surprised", "panicked", "shocked"), "annoyed": ("angry", "annoyed", "exhausted"), "confused": ("confused", "worried"), "delighted": ("excited", "happy", "satisfied", "smug")}
@@ -19,6 +21,7 @@ WIDE_BEATS = {"fly_to", "pile_up", "fall_in", "burst", "grow"}  # In a scene, th
 CLOSE_PARTS = {"memory.stack_heap": "id", "diagram.flowchart": "node", "diagram.graph": "node"}  # The parameter that names a part worth a close look.
 SHOCKED = ("shocked", "panicked", "surprised")
 AWAY = 4000  # After so long without a face, in ms, the next line begins with one.
+REACTIONS_MOST, PUNCHES_MOST = 7, 6  # Shots of the listener, and jumps of the camera, in one video.
 SHORT, LONG = 750, 2500  # A shot should stay within these, in ms.
 
 
@@ -41,6 +44,8 @@ class Director:
         self.seen = set()       # Pictures that have been shown.
         self.used = {"speed_lines": 0, "grey_world": 0}
         self.cuts = 0
+        self.actor, self.answered, self.punched, self.last_answer = Actor(), 0, 0, None
+        self.mark = "left_near_monitor"  # Where Balthazar is.
         self.away = None        # Since when only pictures were shown.
 
     def at(self, line, ms):
@@ -63,10 +68,16 @@ class Director:
             until = self.starts[self.order[following]] if following < len(self.order) else self.end
             shots = (self.scene_shots if visual and visual["component"] == "scene" else self.shots)(number, chunk, visual, until)
             background = {"background": self.look["backgrounds"][number]} if self.look else {}
-            chunks.append({"id": chunk["id"], "line_ids": ids, **background, "shots": shots, "characters": self.acting(ids), "visuals": [visual] if visual else [],
+            place = {"place": self.place(number)} if self.look and self.look.get("places") else {}
+            chunks.append({"id": chunk["id"], "line_ids": ids, **background, **place, "shots": shots, "characters": self.acting(ids), "visuals": [visual] if visual else [],
                            "sfx": self.sounds(visual, shots), "effects": self.effects(ids, shots, until)})
         return {"schema_version": "1.0", "kind": "storyboard", "script_revision": self.script["revision"], "format": brief.get("format", "wide"), "screen_title": self.script["title"][:40],
-                **({"look": {k: v for k, v in self.look.items() if k != "backgrounds"}} if self.look else {}), "chunks": chunks}
+                **({"look": {k: v for k, v in self.look.items() if k not in ("backgrounds", "places")}} if self.look else {}), "chunks": chunks}
+
+    def place(self, number):
+        """Where the two are in this part: at first in one place, then in the other, and back where it began for the end."""
+        (home, *others), count = self.look["places"], len(self.story["chunks"])
+        return others[0] if others and count > 1 and count / 3 <= number < (count - 1 if count > 3 else count) else home
 
     # ---- Shots ----
 
@@ -148,7 +159,9 @@ class Director:
                         break
             if line == self.order[-1]:
                 cut(stop, line, stage="studio", preset="studio_wide")
-        return self.finished(chunk, out)
+            else:
+                self.answer(out, line, stop, beats, cut)
+        return self.finished(chunk, out, until)
 
     def scene_shots(self, number, chunk, visual, until):
         """A scene fills the picture, with its characters in it. Close looks at what just happened alternate with the
@@ -204,24 +217,52 @@ class Director:
                 break
         if ending < until:
             cut(ending, stage="studio", preset="studio_wide")
-        return self.finished(chunk, out)
+        return self.finished(chunk, out, until)
 
-    def finished(self, chunk, out):
-        for each in out:  # Every third face, and every shock, gets a bright background instead of the room.
+    def finished(self, chunk, out, until):
+        for each, following in zip(out, [*out[1:], {"ms": until}]):
+            self.punch(each, following["ms"])
+        for each in out:  # Every fourth face, and every shock, gets a bright background instead of the room.
             if each["preset"] == "character_closeup":
                 said = self.lines[each["line"]]
                 self.faces += 1
                 if said["expression"] in SHOCKED and said["speaker"] == each["subject"] and self.shocks < 3:
                     self.shocks += 1
                     each["stage"] = "shock"
-                elif self.faces % 3 == 0:
+                elif self.faces % 4 == 0 and "punch" not in each:
                     each["stage"] = "spotlight"
         shots = []
         for i, each in enumerate(out, 1):
-            shot = {k: v for k, v in each.items() if k not in ("ms", "line")}
+            shot = {k: v for k, v in each.items() if k not in ("ms", "line", "punch")}
+            if "punch" in each:
+                shot["punch"] = self.at(each["line"], each["punch"])
             shots.append({"id": f"{chunk['id']}_shot_{i}", **shot, "start_ref": self.at(each["line"], each["ms"])})
         self.last_shots = out
         return shots
+
+    def answer(self, out, line, stop, beats, cut):
+        """The face of the listener when a strong line lands, unless a picture still has something to show."""
+        said, number = self.lines[line], self.order.index(line)
+        listener, ends = OTHER[said["speaker"]], self.starts[line] + self.length(line)
+        following = self.lines[self.order[number + 1]]["speaker"]
+        begin = snap(max(ends - 250, out[-1]["ms"] + SHORT))
+        room = stop + (GRID * 2 if following == listener else 0) - begin
+        if self.answered >= REACTIONS_MOST or self.last_answer == number - 1 or not punchy(said) or out[-1].get("subject") == listener or begin > ends + 100 or room < GRID * 2 or any(begin - 100 <= beat < stop for beat in beats):
+            return
+        if cut(begin, line, stage="studio", preset="character_closeup", subject=listener):
+            self.answered, self.last_answer = self.answered + 1, number
+
+    def punch(self, shot, stop):
+        """The camera jumps closer on the last long word of a strong line."""
+        said = self.lines[shot["line"]]
+        if shot["preset"] != "character_closeup" or shot["subject"] != said["speaker"] or not punchy(said) or self.punched >= PUNCHES_MOST or said["expression"] in SHOCKED:
+            return
+        start = self.starts[shot["line"]]
+        times = [start + word["start_ms"] for word in self.words[shot["line"]] if len(word["text"].strip(".,!?;:")) > 3]
+        times = [ms for ms in times if shot["ms"] + 500 <= ms <= stop - 400]
+        if times:
+            shot["punch"] = times[-1]
+            self.punched += 1
 
     # ---- Acting ----
 
@@ -237,7 +278,13 @@ class Director:
             for action in said["actions"][:1]:
                 params = {"react": {"kind": reaction(said["expression"])}, "point": {"at": "main_monitor"}, "look_at": {"at": listener}, "explain": {"line": line}}.get(action, {})
                 beats[who].append({"at": self.at(line, begin + (0 if action == "explain" else 150)), "action": action, **({"params": params} if params else {})})
-            busy = {"point": 1600, "think": 1600, "wave": 1500, "react": 1200, "jump": 1000}.get(said["actions"][0], 0) if said["actions"] else 0
+            busy = {"point": 1600, "think": 1600, "wave": 1500, "react": 1200, "jump": 1000}.get(said["actions"][0], MOVES[who].get(said["actions"][0], {}).get("ms", 0)) if said["actions"] else 0
+            shown = {shot["stage"] for shot in self.last_shots if shot["line"] == line}
+            asked = 0 if said["actions"][:1] in ([], ["explain"]) else max(busy, 1300) + 200
+            added = self.actor.moves(said, self.words[line], "studio" in shown, asked)
+            if who == "balthazar" and not asked and length > 1800 and (not added or added[0][0] > 1500):
+                beats[who].append({"at": self.at(line, begin + 100), "action": "gesture", "params": {"energy": 0.8}})
+            beats[who] += [{"at": self.at(line, begin + ms), **move} for ms, move in added]
             if who == "octopus" and length > busy + 1000 and said["actions"][:1] != ["explain"]:
                 beats[who].append({"at": self.at(line, begin + busy), "action": "explain", "params": {"line": line}})
             # The other one listens, and shows it.
@@ -245,11 +292,23 @@ class Director:
             beats[listener].append({"at": self.at(line, begin + min(600, length // 2)), "expression": mirror})
             if length > 1400:
                 beats[listener].append({"at": self.at(line, begin + 200), "action": "look_at", "params": {"at": who}})
+            seen = next((shot["ms"] for shot in self.last_shots if shot["line"] == line and shot.get("subject") == listener and shot["ms"] > begin + length // 2), None)
+            if seen is not None or punchy(said) or self.order.index(line) % 3 == 0:
+                beats[listener].append({"at": self.at(line, seen if seen is not None else begin + max(300, length - 500)), **self.actor.answer(said)})
         out = [{"character": who, "beats": each} for who, each in beats.items() if each]
+        self.pace(beats["balthazar"], ids)
         opening = self.lines[self.order[0]]
         if ids[0] == opening["id"] and opening["speaker"] == "balthazar" and any(word in opening["annotation"].lower() for word in ("run", "rush", "burst", "storm", "hurr")):
             out[0].update(start_mark="left_offscreen", end_mark="left_near_monitor")
         return out
+
+    def pace(self, beats, ids):
+        """Balthazar does not stand still when all of him is in the picture: he walks away from the screen and back."""
+        ends = [shot["ms"] for shot in self.last_shots[1:]]
+        for shot, stop in zip(self.last_shots, ends):
+            if shot["preset"] in ("studio_wide", "studio_medium") and shot["ms"] > 0 and stop - shot["ms"] >= 1000 and shot["stage"] == "studio":
+                self.mark = "left_default" if self.mark == "left_near_monitor" else "left_near_monitor"
+                beats.append({"at": self.at(shot["line"], shot["ms"] + 100), "action": "walk_to", "params": {"mark": self.mark}})
 
     # ---- Sounds and effects ----
 

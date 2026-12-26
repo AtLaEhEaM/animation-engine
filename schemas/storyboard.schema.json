@@ -81,6 +81,14 @@
                   "type": "string",
                   "minLength": 1
                 },
+                "punch": {
+                  "allOf": [
+                    {
+                      "$ref": "common.schema.json#/definitions/time_ref"
+                    }
+                  ],
+                  "description": "When the camera jumps closer to the face, in a character_closeup."
+                },
                 "focus": {
                   "allOf": [
                     {
@@ -257,6 +265,14 @@
                 }
               }
             }
+          },
+          "place": {
+            "allOf": [
+              {
+                "$ref": "common.schema.json#/definitions/object_id"
+              }
+            ],
+            "description": "Where the characters are in this chunk: an environment with the marks and the main monitor of technical_studio, which is what it is without this."
           },
           "background": {
             "type": "string",

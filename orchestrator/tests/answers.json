@@ -401,7 +401,7 @@
   {
    "source": "an endless phone book",
    "mood": "tidy panic",
-   "scheme": "ice cave",
+   "scheme": "ice cave", "places": ["library", "inside_computer"],
    "backgrounds": [
     "rays",
     "dots",

@@ -67,7 +67,7 @@ def main():
     brief(actions.add_parser("submit", help="puts videos in the queue"))
     listing = actions.add_parser("list", help="shows the jobs")
     listing.add_argument("--state")
-    for name, text in (("show", "shows how far a job is"), ("logs", "shows what happened"), ("pause", "stops a job after its current stage"), ("resume", "goes on with a job"), ("cancel", "stops a job"), ("rerender", "renders the project again, after a change by hand"),
+    for name, text in (("show", "shows how far a job is"), ("logs", "shows what happened"), ("pause", "stops a job after its current stage"), ("resume", "goes on with a job"), ("cancel", "stops a job"), ("rerender", "renders the project again, after a change by hand"), ("download", "makes the finished video without its sound effects or music"),
                        ("retry", "does a stage again"), ("regenerate", "makes a new picture for a chunk"), ("approve", "lets a job go on"), ("reject", "sends work back with a comment")):
         each = actions.add_parser(name, help=text)
         each.add_argument("id")
@@ -81,6 +81,9 @@ def main():
             each.add_argument("--comment", help="what should be different")
         if name == "reject":
             each.add_argument("--chunk", help="only the picture of this chunk")
+        if name == "download":
+            each.add_argument("--no-sounds", action="store_true", help="without sound effects")
+            each.add_argument("--no-music", action="store_true", help="without background music")
         if name == "logs":
             each.add_argument("--full", action="store_true", help="also the prompts and answers of the model")
     given = options.parse_args()
@@ -136,6 +139,8 @@ def main():
             print(f"{event['time']} {event['severity']:<7} {event['stage'] or '':<18} {event['message']}")
             if given.full and event["data"]:
                 print("    " + "\n    ".join(json.dumps(event["data"], indent=2, ensure_ascii=False).replace("\\n", "\n").splitlines()))
+    elif given.action == "download":
+        print(settings.jobs / given.id / desk.download(given.id, not given.no_sounds, not given.no_music))
     else:
         more = {name: getattr(given, name) for name in ("stage", "chunk", "checkpoint", "comment") if getattr(given, name, None) is not None}
         show(getattr(desk, given.action)(given.id, **more), True)
