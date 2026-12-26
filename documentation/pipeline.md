@@ -33,6 +33,10 @@ The engine runs the model itself. It finds the GGUF files in the folder, also a 
 
 To use Ollama, LM Studio or another program with an OpenAI-compatible interface instead, set `llm.provider` to `server`, `llm.endpoint` to its address and `llm.model` to the model's name there.
 
+To let an agent such as Claude take the place of the model, set `llm.provider` to `agent`. Each question then becomes a file `<number>.json` in `llm.folder` (`database\questions`), with `role`, `system`, `prompt` and the JSON Schema of the answer. The agent writes the answer beside it, as `<number>.answer.json`. `llm.timeout_s` says how long the engine waits for it.
+
+The log of each video says how many tokens the model read and wrote. `state\tokens.jsonl` in the job has them for every answer, also for those that could not be used. Thoughts count as written.
+
 ## Make videos
 
 ```
