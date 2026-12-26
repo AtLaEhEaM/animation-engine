@@ -285,7 +285,19 @@ def repeated(lines, least=6):
     return out
 
 
-def faults(document):
+OCTOPUS = re.compile(r"\bmy (?:\w+ )?(?:monocle|top hat|tentacles?|mous?tache|bow ?tie|suckers?)\b", re.I)
+# Names that small models mix up, though they must not be mixed: a sign of the topic, what is wrong then, what is right.
+MIXED = ((r"\bdelete\b|\bnew\b.*(?:memory|leak|C\+\+|heap)", r"\bmalloc\b|\bfree\(|\bfree of\b|\bcall(?:ing|s)? free\b", "new and delete"), (r"\bmalloc\b", r"\bcall(?:ing|s)? delete\b|\bdelete after\b", "malloc and free"))
+
+
+def stuck(text, least=3):
+    """Whether a line says the same few words more than twice."""
+    words = re.findall(r"[a-z0-9']+", text.lower())
+    runs = [tuple(words[i:i + least]) for i in range(len(words) - least + 1)]
+    return any(runs.count(run) > 2 for run in runs)
+
+
+def faults(document, topic=""):
     """What code can see. The writer has to mend these before anybody reviews the script."""
     out, lines, words = [], document["lines"], document["word_count"]
     if words < LEAST:
@@ -306,6 +318,13 @@ def faults(document):
             out.append(fault("this is copied from the example, which is about something else", **here, fix="write a new line about the topic of this video"))
         if count > 2 and ALONE.search(line["text"]):
             out.append(fault("the swear word stands alone at the end, and nobody talks like that", **here, fix="put it inside the sentence, or leave it out"))
+        if stuck(line["text"]):
+            out.append(fault("it says the same words again and again", **here, fix="say it once, and add something new"))
+        if line["speaker"] == "balthazar" and OCTOPUS.search(line["text"]):
+            out.append(fault("only Octavius has such a thing, so Balthazar cannot say this about himself", **here, fix="let him talk about his own room, his computer or his clothes"))
+        for names, others, instead in MIXED:
+            if re.search(names, topic, re.I) and not re.search(others, topic, re.I) and re.search(others, line["text"], re.I):
+                out.append(fault("this belongs to another way of doing it, which is not the topic", **here, fix=f"use the names of the topic: {instead}"))
         if re.search(ABOUT[line["speaker"]], line["text"]):
             out.append(fault("he talks about somebody who is in the same room, or about himself like a stranger", **here, fix='say "you" and "I"'))
         told = lines[place - 1].get("gauge") if place else None

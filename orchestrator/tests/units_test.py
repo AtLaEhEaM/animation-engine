@@ -438,6 +438,9 @@ def test_words(folder):
     assert not any(each.startswith(("line_01", "line_02")) for each in writer.shorter(said, 60)), "the two lines that open the video stay as they are"
     assert cut[0].startswith("line_14") and "at most 8 words" in cut[0] and not any(each.startswith("line_04") for each in cut), "what is announced stays"
     full = {**said, "word_count": 160}
+    assert "again and again" in talk("I'm not a dung! I'm not a dung! I'm not a dung!") and "only Octavius" in talk("Now my damn monocle is a piece of toast.", next(i for i, line in enumerate(said["lines"]) if line["speaker"] == "balthazar"))
+    mixed = {**said, "lines": [{**line, "text": "Call free after malloc, every damn time."} if i == 2 else line for i, line in enumerate(said["lines"])]}
+    assert "new and delete" in " ".join(writer.faults(mixed, "Why forgetting delete after new leaks memory")) and "new and delete" not in " ".join(writer.faults(mixed, "malloc and free")) and "new and delete" not in " ".join(writer.faults(mixed, "What's new in Python"))
     assert not writer.faults(full) and "160 words" in str(reviewer.review(ask, sheet, full)["checks"]) and reviewer.review(ask, sheet, full)["verdict"] == "approved"
     assert "the whole script is too long" in " ".join(writer.faults({**said, "word_count": 161})) and "add" in " ".join(writer.faults({**said, "word_count": 99}))
     good = reviewer.review(ask, sheet, said)

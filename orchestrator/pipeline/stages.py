@@ -110,7 +110,7 @@ def script(ctx):
     drafts = []
     for turn in range(ctx.attempts + 2):  # Mending a few lines is quick.
         draft = writer.script(ctx.ask, brief, sheet, cast, revision, idea, previous, changes)
-        wrong = writer.faults(draft)
+        wrong = writer.faults(draft, brief["topic"])
         if draft["lines"] and draft["lines"][-1]["speaker"] and not problems(draft, "script"):
             drafts.append((len(wrong), turn, draft))
         if not wrong:
@@ -118,7 +118,7 @@ def script(ctx):
         ctx.log(f"Draft {turn + 1} is not good enough yet: {' '.join(wrong)}")
         # Of a script that only got worse, the better one is mended again.
         best = min(drafts, key=lambda d: (d[0], -d[1])) if drafts else (0, 0, draft)
-        previous, changes = best[2], writer.faults(best[2]) or wrong
+        previous, changes = best[2], writer.faults(best[2], brief["topic"]) or wrong
     if not drafts:
         raise StageError("The writer did not come up with a script that can be used.")
     best = min(drafts, key=lambda d: d[:2])[2]
