@@ -119,10 +119,17 @@
           "type": "string",
           "enum": [
             "gguf",
-            "server"
+            "server",
+            "agent"
           ],
           "default": "server",
-          "description": "gguf: the engine runs a model file from model_folder itself. server: Ollama, LM Studio or another program at \"endpoint\" runs it."
+          "description": "gguf: the engine runs a model file from model_folder itself. server: Ollama, LM Studio or another program at \"endpoint\" runs it. agent: an agent such as Claude answers, through files in \"folder\"."
+        },
+        "folder": {
+          "type": "string",
+          "minLength": 1,
+          "default": "database/questions",
+          "description": "Where the questions to an agent are written, and where it puts its answers. Only for agent."
         },
         "model_folder": {
           "type": "string",
