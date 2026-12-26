@@ -113,6 +113,13 @@ def rounded(count):
     return int(round(count, 1 - math.floor(math.log10(count)))) if count >= 100 else round(count)
 
 
+def counted(text, counter):
+    """Whether a text gives a number of what piles up, as in "ten chunks" when the counter says 60,000 memory chunks."""
+    thing = re.escape((counter.split() or [""])[-1].lower().rstrip("s"))
+    amount = r"(?:\d[\d,.]*|two|three|four|five|six|seven|eight|nine|ten|dozens?|hundreds?|thousands?|millions?|billions?)"
+    return bool(thing and re.search(rf"\b{amount}\b(?:\s+(?:of\s+)?[\w-]+){{0,2}}?\s+{thing}s?\b", text, re.I))
+
+
 def flaws(idea):
     """What code can see in the idea."""
     out, counts, clocks = [], [step["count"] for step in idea["steps"]], ", ".join(f"{step['clock']} with {step['count']:,}" for step in idea["steps"])
@@ -129,7 +136,7 @@ def flaws(idea):
     if len(idea["counter"].split()) > 2 or len(idea["counter"]) > 20:
         out.append(fault("the name of what piles up is too long for the screen", field="counter", wrote=idea["counter"], allowed="one or two words, at most 20 letters", fix="name only the thing itself, in the plural"))
     for i, step in enumerate(idea["steps"]):
-        if re.search(rf"\d[\d,.]*\s+{re.escape(idea['counter'].strip())}", step["happens"], re.I):
+        if counted(step["happens"], idea["counter"]):
             out.append(fault(f"the number of {idea['counter']} is calculated from the rate, and this one is another", field=f"steps[{i}].happens", wrote=step["happens"], fix="say what is true and why, without this number"))
     foreign = re.findall(r"[^\u0000-\u024f\u2000-\u22ff]+", " ".join([*(value for value in idea.values() if isinstance(value, str)), *(step[key] for step in idea["steps"] for key in ("happens", "seen"))]))
     if foreign:
@@ -304,6 +311,8 @@ def faults(document):
         told = lines[place - 1].get("gauge") if place else None
         if told and (re.search(rf"\b{told['clock']}\b", line["text"], re.I) or numbers(line["text"]) & {float(told["count"])}):
             out.append(fault("the time and the count were announced in the line before", **here, fix="leave them out and say only what happens and why"))
+        elif told and "gauge" not in line and counted(line["text"], told["unit"]):
+            out.append(fault(f"it gives another number of {told['unit']} than the {told['count']:,} that were just announced", **here, fix="leave the number out and say only what happens and why"))
         begin = (line["speaker"], *re.findall(r"[a-z0-9']+", line["text"].lower())[:3])
         begins.setdefault(begin, []).append(line["id"])
         if len(begins[begin]) == 3 and "gauge" not in line:

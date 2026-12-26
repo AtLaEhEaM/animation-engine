@@ -430,6 +430,7 @@ def test_words(folder):
     # Only the lines that are named get new words, and too long a script loses them where it has most.
     better = writer.script(ask, brief, sheet, cast, 2, idea, said, ["line_03: this is dull."])
     assert [a["id"] for a, b in zip(better["lines"], said["lines"]) if a["text"] != b["text"]] == ["line_03"] and better["revision"] == 2 and not problems(better, "script")
+    assert all(writer.counted(text, "stack frames") for text in ("Ten stack frames appear.", "2 billion stack frames burn.", "Hundreds of frames fall.")) and not any(writer.counted(text, "stack frames") for text in ("Every call adds one stack frame.", "They pile up like ten boxes."))
     gauge = {"clock": "minute 1", "count": 60000, "unit": "boxes"}
     assert writer.after(gauge, "Minute 1: 60,000 boxes. Your loop never gives one back.") == "Your loop never gives one back."
     assert writer.after(gauge, "Minute 1. Your loop eats memory. It never stops.") == "Your loop eats memory. It never stops." and writer.after(gauge, "Your loop never gives one back.") == "Your loop never gives one back."
