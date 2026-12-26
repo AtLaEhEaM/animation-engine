@@ -17,8 +17,8 @@ To change settings, copy `config.example.json` to `config.json`. The most useful
 | Setting | Meaning |
 |---|---|
 | `llm.model_folder`, `llm.model_file` | Where the GGUF files are, and which one to use if there are several. Otherwise it is the largest. |
-| `llm.reasoning_effort` | `none`, or `low` to `high` to let the model think before it answers. Slower. |
-| `llm.context_tokens` | How much the model reads at once. Lower it if memory is short, but not below 12000. |
+| `llm.reasoning_effort` | `low` to `high` lets the model think where it is worth the time, such as for facts, the story, the dialogue and the review. `none`: it never thinks, which is faster and worse. |
+| `llm.context_tokens` | How much the model reads at once. Lower it if memory is short, but not below 12000: thoughts alone take up to 6000. |
 | `tts.voices`, `tts.speeds` | Kokoro's stock voices for the two characters |
 | `tts.expressive` | Voices that act: they shout, whisper and sound sad or smug as the script says. `python` is the Python of an environment with the package `qwen-tts` and PyTorch, `model` the folder of Qwen3-TTS-12Hz-1.7B-CustomVoice (4.5 GB, Apache 2.0). They need about 4 GB of a graphics card, take turns with the language model, and need 3 to 4 s for each second of speech. Then choose one of `qw_aiden`, `qw_ryan`, `qw_dylan` and `qw_fu` on the Characters page |
 | `research.provider` | `wikipedia`, or `none` to stay offline |
@@ -35,7 +35,7 @@ To use Ollama, LM Studio or another program with an OpenAI-compatible interface 
 
 To let an agent such as Claude take the place of the model, set `llm.provider` to `agent`. Each question then becomes a file `<number>.json` in `llm.folder` (`database\questions`), with `role`, `system`, `prompt` and the JSON Schema of the answer. The agent writes the answer beside it, as `<number>.answer.json`. `llm.timeout_s` says how long the engine waits for it.
 
-The log of each video says how many tokens the model read and wrote. `state\tokens.jsonl` in the job has them for every answer, also for those that could not be used. Thoughts count as written.
+The log of each video says how many tokens the model read and wrote. `state\tokens.jsonl` in the job has them for every answer, also for those that could not be used. Thoughts count as written, and `thinking` says how many of the tokens they were. `reports\production_report.json` adds them up for the video and for every stage.
 
 ## Make videos
 
@@ -49,12 +49,25 @@ The video is in `jobs\<job>\final\video.mp4`. What a model does not know it may 
 
 `python -m orchestrator serve` works on the queue in the background and offers the [web interface](../SPEC.md#134-rest-api). `python -m orchestrator job submit "..."` adds to the queue. If the program is stopped or crashes, it goes on from the last finished stage at the next start.
 
+## The formula
+
+Every script has the same form, so that it works for any topic:
+
+1. **Statement**: Octavius accuses Balthazar of something that beginners do. "You just ..."
+2. **Consequence**: something absurd that this leads to. Swearing is welcome.
+3. **Steps**: three or four moments that show why, each worse than the last, with a clock and a counter.
+4. **Fix**: how to avoid it.
+5. **Lesson**: a joke that comes back, and one sentence to remember.
+
+The model first invents the story (`script\plan.json`), then writes the dialogue. It gives a rate, such as 100 boxes a second, and code calculates the counter of every step and writes the line that announces it, so what is said, shown and true agree. In `script.json` every line names its `part`, and the first line of a step has a `gauge` with `clock`, `count` and `unit`. Lines that are too long, too polite, repeated or not complete go back to the model one by one, with the reason; the rest of the script stays.
+
 ## What a job makes
 
 | Files | Made by |
 |---|---|
 | `brief/fact_sheet.json` | The model, from the documents |
-| `script/script.md`, `script.json`, `script_review.json` | The model. Code checks the length. |
+| `script/plan.json` | The model: accusation, consequence, steps, fix and running joke. Code calculates the counter. |
+| `script/script.md`, `script.json`, `script_review.json` | The model. Code checks every line. |
 | `script/story_chunks.json` | Code groups the lines, the model picks the kind of picture |
 | `audio/` | Kokoro |
 | `storyboard/storyboard.json` | The model fills in the pictures, code plans shots, acting and sounds |

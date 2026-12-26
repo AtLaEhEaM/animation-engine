@@ -598,7 +598,7 @@ Python package `orchestrator`, FastAPI on `127.0.0.1:8090`. One process owns the
 |---|---|---|
 | `topic` | `brief/brief.json` | Defaults applied |
 | `research` | `brief/fact_sheet.json` | Schema valid, every concept has a source |
-| `script` | `script/script.json` | Schema valid, 100 to 160 words (110 to 150 are asked for), known expressions and moods |
+| `script` | `script/plan.json`, `script/script.json` | Schema valid, 100 to 160 words, known expressions and moods |
 | `script_review` | `script/script_review.json` | Verdict is `approved`, otherwise back to `script` |
 | `segmentation` | `script/story_chunks.json` | Every line used once, in order; 5 to 8 chunks |
 | `voice` | `audio/*.wav`, `*.alignment.json` | Total speech fits into 40 to 75 s; if not, back to `script`, never sped up |
@@ -617,6 +617,7 @@ Python package `orchestrator`, FastAPI on `127.0.0.1:8090`. One process owns the
 - `input_hash` covers all inputs, the settings the stage depends on, what it was told to do better, and, where they matter, the prompt version, the model's name and the engine program. If it is unchanged, the stage is skipped on resume. If it changed, the stage runs again.
 - A file changed by hand counts as an input like any other. So a person can edit `storyboard/storyboard.json` or `project.json`, and what comes after is made again.
 - Attempts default to 3. The errors from a failed attempt go into the next prompt. Script and review loop at most 3 times. After the third time, a script that is wrong, incomplete or of the wrong length fails the job with the reasons; weaker jokes or repetitions become warnings.
+- **Every script follows one formula**: accusation, absurd consequence, three or four steps that get worse, the way out, a lesson (`agents/writer.py`). The model invents the story first and then writes the dialogue; code calculates the counter of each step from one rate and announces it. When a line is wrong, only that line is written anew, because small models copy the rest of a draft anyway.
 - **The model writes only content**: the facts, the script, the review, which kind of picture each chunk gets, and the data in it with the words at which it changes. **Ordinary code does the rest**: it groups lines into chunks, plans shots, acting, reactions, sounds and effects by fixed rules (`agents/director.py`), and turns the storyboard into the timeline. Small local models are good at the first and bad at the second.
 - **Pace**: the music has 120 beats a minute. Lines start on half beats and cuts sit on them; a shot lasts 0.75 to 2.5 s. The rules follow the reference video.
 - **Look**: at the start of `visual_planning` the model picks one of six colour schemes on offer and what moves behind each picture (`agents/stylist.py`). The six come from sixteen, without those of the last videos, because small models write the same colours for every topic. Code makes all theme colours from a scheme's four and changes their brightness until every text can be read on every background. Every second picture has a neighbouring background colour. The storyboard keeps the result in `look`.

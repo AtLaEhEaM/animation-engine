@@ -73,8 +73,7 @@ def test_corrections(animator, folder):
     # The first draft is far too short.
     short = copy.deepcopy(answers["scriptwriter"][0])
     for step in short["steps"]:
-        for line in [step["balthazar"], *step["octopus"]]:
-            line["text"] = "Too short."
+        step["balthazar"]["text"] = step["octopus"]["text"] = "Too short."
     answers["scriptwriter"].insert(0, short)
     # A picture uses a cell that does not exist.
     kind = next(iter(k for k in answers["illustrator"] if k.startswith("memory.array") or k.startswith("diagram")))
@@ -84,7 +83,8 @@ def test_corrections(animator, folder):
         assert studio.attempts(id, "research") == ["failed", "completed"]
         assert studio.attempts(id, "script_review") == ["sent_back", "completed"] and studio.attempts(id, "script") == ["completed", "completed"]
         prompts = studio.asked("scriptwriter")
-        assert len(prompts) == 3 and "It has only" in prompts[1] and "Say that the list is sorted." in prompts[2]
+        assert len(prompts) == 2 and "It has only" in prompts[1]
+        assert ["Say that the list is sorted." in prompt for prompt in studio.asked("script doctor")] == [True], "only that line is written anew"
         assert studio.store.job(id)["stages"][3]["status"] == "completed" and not problems(studio.store.job(id), "job")
         story = read_json(studio.folder(id) / "script/story_chunks.json")["chunks"]
         assert not problems(read_json(studio.folder(id) / "storyboard/storyboard.json"), "storyboard")
