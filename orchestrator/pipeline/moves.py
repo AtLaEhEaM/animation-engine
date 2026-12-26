@@ -1,0 +1,72 @@
+"""Moves of the characters that are made of several clips: joints that turn, a body that stretches, limbs that wave.
+
+A move has a wind-up, an accent and a way back. `apex` is when the accent comes, so that it can fall on a word.
+Angles are in degrees and clockwise while the character faces right; the engine mirrors them when it faces left.
+Joint clips lie over what else the character does and let go by themselves at their end.
+"""
+import math
+
+SHOULDER = {"left": (58, -146), "right": (-50, -146)}  # From the hips, as in templates/characters/balthazar.json.
+HIPS, UPPER, LOWER = 279, 96, 92
+
+
+def reach(side, x, y, bend=1):
+    """The angles of upper arm and forearm that bring Balthazar's hand to a point measured from his feet, in front of him and up being x > 0 and y < 0."""
+    dx, dy = x - SHOULDER[side][0], y + HIPS - SHOULDER[side][1]
+    far = max(20.0, min(UPPER + LOWER - 1.0, math.hypot(dx, dy)))
+    way = math.degrees(math.atan2(-dx, dy))
+    corner = lambda a, b, c: math.degrees(math.acos(max(-1.0, min(1.0, (a * a + b * b - c * c) / (2 * a * b)))))
+    upper = way + bend * corner(UPPER, far, LOWER)
+    return round(upper, 1), round(bend * (corner(UPPER, LOWER, far) - 180), 1)
+
+
+def keys(*steps):
+    """(ms, value) or (ms, value, easing to the next)."""
+    return [{"offset_ms": ms, "value": list(value) if isinstance(value, tuple) else value, "easing": easing[0] if easing else "ease_in_out"} for ms, value, *easing in steps]
+
+
+def arm(side, *steps):
+    """(ms, upper arm, forearm, hand) for one arm."""
+    return {f"#{part}_{side}": keys(*((step[0], step[1 + i]) for step in steps)) for i, part in enumerate(("upper_arm", "forearm", "hand"))}
+
+
+FACE_R = (*reach("right", 30, -532), 150)
+HEAD_L, HEAD_R = (*reach("left", 104, -590, -1), 0), (*reach("right", -84, -590), 0)
+CHEST = (*reach("right", 6, -395), 60)
+UP_L, UP_R, REST_L, REST_R = (-146, -16, 0), (146, 16, 0), (-8, -10, 0), (6, -8, 0)
+# The gesture below an arm's joints makes room for it: what he holds is put away. It ends FADE before the move, so that nothing of it is seen.
+FADE = 350
+BOTH, ONE = [("gesture", {"arm": "both"})], [("gesture", {"arm": "right"})]
+
+MOVES = {
+    "balthazar": {
+        # A hand falls over the face, and the head sinks into it.
+        "facepalm": {"ms": 1700, "apex": 380, "with": ONE, "clips": {**arm("right", (0, *REST_R), (170, 40, -30, 0), (380, *FACE_R), (1500, *FACE_R), (1700, *REST_R)),
+                     "#head": keys((0, 0), (170, -9), (400, 17), (700, 13), (950, 17), (1200, 13), (1500, 15), (1700, 0)), "#torso": keys((0, 0), (170, -4), (420, 7), (1500, 7), (1700, 0))}},
+        "hands_on_head": {"ms": 1500, "apex": 300, "with": BOTH, "clips": {**arm("left", (0, *REST_L), (300, *HEAD_L), (1330, *HEAD_L), (1500, *REST_L)), **arm("right", (0, *REST_R), (300, *HEAD_R), (1330, *HEAD_R), (1500, *REST_R)),
+                          "#torso": keys((0, 0), (120, 5), (320, -8), *((450 + 110 * i, -8 + 2.2 * (-1) ** i) for i in range(8)), (1500, 0)), "scale": keys((0, (1, 1)), (120, (1.04, 0.95)), (320, (0.97, 1.04)), (1330, (0.97, 1.04)), (1500, (1, 1)))}},
+        "throw_hands": {"ms": 1100, "apex": 330, "with": BOTH, "clips": {**arm("left", (0, *REST_L), (150, 18, -40, 0), (330, *UP_L), (520, -128, -30, 0), (680, *UP_L), (900, -130, -20, 0), (1100, *REST_L)),
+                        **arm("right", (0, *REST_R), (150, -18, 40, 0), (330, *UP_R), (520, 128, 30, 0), (680, *UP_R), (900, 130, 20, 0), (1100, *REST_R)),
+                        "scale": keys((0, (1, 1)), (150, (1.06, 0.92)), (330, (0.95, 1.07)), (520, (1, 1)), (1100, (1, 1))), "#head": keys((0, 0), (150, 8), (330, -12), (900, -9), (1100, 0))}},
+        # All air goes out of him.
+        "slump": {"ms": 1700, "apex": 520, "with": BOTH, "clips": {**arm("left", (0, *REST_L), (180, -20, -20, 0), (520, -20, 4, 0), (760, -10, 2, 0), (1450, -14, 3, 0), (1700, *REST_L)), **arm("right", (0, *REST_R), (180, 20, -20, 0), (520, -22, 0, 0), (760, -10, 2, 0), (1450, -14, 0, 0), (1700, *REST_R)),
+                  "#torso": keys((0, 0), (180, -6), (520, 16), (1450, 15), (1700, 0)), "#head": keys((0, 0), (180, -10), (560, 24), (1450, 22), (1700, 0)), "scale": keys((0, (1, 1)), (180, (0.98, 1.03)), (540, (1.03, 0.95)), (1450, (1.02, 0.96)), (1700, (1, 1)))}},
+        # Looks away, understands, and looks again.
+        "double_take": {"ms": 1300, "apex": 640, "with": [], "clips": {"#head": keys((0, 0), (200, 15), (520, 13, "ease_in"), (640, -17), (780, -10), (1100, -11), (1300, 0)), "#torso": keys((0, 0), (200, 4), (520, 4, "ease_in"), (640, -8), (1100, -6), (1300, 0)),
+                        "scale": keys((0, (1, 1)), (520, (1.03, 0.96)), (640, (0.95, 1.07)), (800, (1, 1)), (1300, (1, 1)))}},
+        "lean_in": {"ms": 1500, "apex": 320, "with": [], "clips": {"#torso": keys((0, 0), (130, -4), (340, 13), (1250, 12), (1500, 0)), "#head": keys((0, 0), (130, 3), (340, -8), (1250, -6), (1500, 0)), "scale": keys((0, (1, 1)), (340, (1.05, 1.05)), (1250, (1.05, 1.05)), (1500, (1, 1)))}},
+        "shake_head": {"ms": 1000, "apex": 160, "with": [], "clips": {"#head": keys((0, 0), (160, -17), (340, 15), (520, -14), (700, 11), (1000, 0)), "#torso": keys((0, 0), (160, 2), (340, -2), (520, 2), (1000, 0))}},
+        "nod": {"ms": 800, "apex": 180, "with": [], "clips": {"#head": keys((0, 0), (90, -7), (220, 19), (380, -4), (540, 15), (800, 0))}},
+        "point_self": {"ms": 1100, "apex": 260, "with": ONE, "clips": {**arm("right", (0, *REST_R), (110, 24, -30, 0), (270, *CHEST), (400, CHEST[0] + 8, CHEST[1] + 6, 60), (520, *CHEST), (900, *CHEST), (1100, *REST_R)), "#head": keys((0, 0), (270, -8), (900, -6), (1100, 0))}},
+        "fist_pump": {"ms": 1100, "apex": 260, "with": ONE, "clips": {**arm("right", (0, *REST_R), (110, 10, -60, 0), (270, 158, 8, 0), (470, 100, 78, 0), (640, 158, 8, 0), (840, 100, 78, 0), (1100, *REST_R)),
+                      "scale": keys((0, (1, 1)), (110, (1.05, 0.94)), (270, (0.96, 1.06)), (470, (1.03, 0.97)), (640, (0.97, 1.05)), (1100, (1, 1)))}}},
+    "octopus": {
+        "tentacles_up": {"ms": 1300, "apex": 300, "with": [("wave", {"tentacle": n}) for n in (1, 2, 7, 8)], "clips": {"scale": keys((0, (1, 1)), (140, (1.12, 0.84)), (300, (0.9, 1.16)), (460, (1.04, 0.97)), (640, (0.98, 1.03)), (1300, (1, 1))), "#body": keys((0, 0), (140, 4), (300, -8), (640, 5), (960, -4), (1300, 0))}},
+        # Grows with importance, or with anger.
+        "puff_up": {"ms": 1500, "apex": 340, "with": [], "clips": {"scale": keys((0, (1, 1)), (150, (0.92, 0.92)), (340, (1.2, 1.17)), (470, (1.14, 1.13)), (1250, (1.16, 1.14)), (1500, (1, 1))), "#body": keys((0, 0), (340, -6), (1250, -5), (1500, 0))}},
+        "shrink": {"ms": 1500, "apex": 300, "with": [], "clips": {"scale": keys((0, (1, 1)), (120, (1.05, 1.05)), (320, (0.86, 0.8)), (1200, (0.88, 0.83)), (1500, (1, 1))), "#body": keys((0, 0), (320, 8), (700, 5), (1200, 8), (1500, 0))}},
+        "double_take": {"ms": 1300, "apex": 640, "with": [], "clips": {"#body": keys((0, 0), (220, 13), (520, 12, "ease_in"), (640, -13), (800, -7), (1300, 0)), "scale": keys((0, (1, 1)), (520, (1.05, 0.94)), (640, (0.9, 1.14)), (800, (1.02, 0.99)), (1300, (1, 1)))}},
+        "lean_in": {"ms": 1500, "apex": 320, "with": [], "clips": {"#body": keys((0, 0), (130, -5), (340, 13), (1250, 11), (1500, 0)), "scale": keys((0, (1, 1)), (340, (1.1, 1.1)), (1250, (1.1, 1.1)), (1500, (1, 1)))}},
+        "shake_head": {"ms": 1000, "apex": 160, "with": [], "clips": {"#body": keys((0, 0), (160, -12), (340, 12), (520, -11), (700, 9), (1000, 0))}},
+        "nod": {"ms": 800, "apex": 200, "with": [], "clips": {"scale": keys((0, (1, 1)), (90, (0.98, 1.03)), (220, (1.06, 0.91)), (380, (0.99, 1.02)), (540, (1.05, 0.93)), (800, (1, 1))), "#body": keys((0, 0), (220, 5), (380, 0), (540, 4), (800, 0))}}}}
+NAMES = {who: list(moves) for who, moves in MOVES.items()}

@@ -1,10 +1,11 @@
 """Writes the dialogue, and changes it when the reviewer or the clock says so."""
 import re
 
+from ..pipeline.moves import NAMES
 from . import CHANNEL, bullets, many, obj, one_of, text
 from .researcher import as_text
 
-ACTIONS = {"balthazar": ["gesture", "shrug", "think", "point", "check_watch", "react", "jump", "look_at"], "octopus": ["explain", "point", "think", "react", "jump", "wave", "look_at"]}
+ACTIONS = {"balthazar": ["gesture", "shrug", "think", "point", "check_watch", "react", "jump", "look_at", *NAMES["balthazar"]], "octopus": ["explain", "point", "think", "react", "jump", "wave", "look_at", *NAMES["octopus"]]}
 LEAST, MOST = 100, 160  # Words. ASKED is what the writer is told, a little less, because models overshoot; the length of the recording decides.
 ASKED = "110 to 150"
 # Signs that are said. A minus stands between numbers or single letters; any other dash is a pause.
@@ -50,7 +51,7 @@ def script(ask, brief, sheet, cast, revision, previous=None, changes=()):
         fields = {"annotation": text(60), "expression": one_of(cast[speaker]["expressions"])}
         if cast[speaker]["moods"]:
             fields["mood"] = one_of(cast[speaker]["moods"])
-        return obj(**fields, actions=many(one_of(a for a in ACTIONS[speaker] if a in cast[speaker]["actions"]), 0, 1), text=text(110, 3))
+        return obj(**fields, actions=many(one_of(a for a in ACTIONS[speaker] if a in cast[speaker]["actions"] or a in NAMES[speaker]), 0, 1), text=text(110, 3))
 
     prompt = f"""{CHANNEL}
 
