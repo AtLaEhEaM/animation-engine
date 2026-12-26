@@ -25,7 +25,7 @@ Give two to four concepts that are needed for it, one concrete example with real
         examples=many(text(300), 1, 2),
         misconceptions=many(obj(claim=text(160), correction=text(200)), 1, 2),
         claims_to_avoid=many(text(160), 0, 3))
-    answer = ask("researcher", prompt, schema, SYSTEM)
+    answer = ask("researcher", prompt, schema, SYSTEM, think=True)
     return {"schema_version": "1.0", "kind": "fact_sheet", "topic": brief["topic"], **answer, "sources": known}
 
 

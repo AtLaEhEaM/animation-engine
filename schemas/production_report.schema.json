@@ -122,6 +122,67 @@
       "items": {
         "$ref": "common.schema.json#/definitions/object_id"
       }
+    },
+    "tokens": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "answers",
+        "prompt",
+        "answer",
+        "thinking",
+        "stages"
+      ],
+      "description": "What the language model read and wrote for this video, in all tries. answer includes thinking.",
+      "properties": {
+        "answers": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "prompt": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "answer": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "thinking": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stages": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "answers",
+              "prompt",
+              "answer",
+              "thinking"
+            ],
+            "properties": {
+              "answers": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "prompt": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "answer": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "thinking": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

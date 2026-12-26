@@ -72,9 +72,8 @@ def test_corrections(animator, folder):
     answers["script reviewer"].insert(0, unhappy)
     # The first draft is far too short.
     short = copy.deepcopy(answers["scriptwriter"][0])
-    short["exchanges"] = short["exchanges"][:6]
-    for turn in short["exchanges"]:
-        for line in [turn["balthazar"], *turn["octopus"]]:
+    for step in short["steps"]:
+        for line in [step["balthazar"], *step["octopus"]]:
             line["text"] = "Too short."
     answers["scriptwriter"].insert(0, short)
     # A picture uses a cell that does not exist.
