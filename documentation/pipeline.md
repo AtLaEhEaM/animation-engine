@@ -74,3 +74,11 @@ The video is in `jobs\<job>\final\video.mp4`. What a model does not know it may 
 | To know what went wrong | `job show <job>`, `job logs <job>`, with `--full` also every prompt and answer |
 
 All commands begin with `python -m orchestrator`.
+
+## If something breaks
+
+Most of it mends itself. If the model's server is away, memory is short or the disk is full, the job waits for up to 30 minutes and says so in its log (`limits.wait_for_services_s` changes that). A program that hangs is started again. After a crash or a power cut, start the video service again and the job goes on from its last finished stage.
+
+A job that failed says why. When the reason is gone, press Try again in the dashboard, or use `job retry <job>`. What was finished before is kept.
+
+The model is told what was wrong as well: the line or picture, the value it wrote, the limit, and what to change. `job logs <job> --full` shows it.
