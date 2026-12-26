@@ -175,7 +175,8 @@ class Context:
 
     # ---- What a stage uses ----
 
-    def ask(self, role, prompt, schema, system=""):
+    def ask(self, role, prompt, schema, system="", think=False):
+        """The checked answer of the model. `think` is for questions that are worth the time."""
         self.asked += 1
         self.activity("waiting_for_model")
         begun, speaking = time.monotonic(), False
@@ -187,10 +188,10 @@ class Context:
                 self.activity("model_generating")
             self.check()
 
-        def answered(prompt, attempt):
+        def answered(prompt, attempt, think):
             since, self.llm.spent = time.monotonic(), None
             try:
-                return self.patiently(lambda: self.llm.generate_json(role, prompt, schema, system, check, attempt, self.check))
+                return self.patiently(lambda: self.llm.generate_json(role, prompt, schema, system, check, attempt, think, self.check))
             finally:
                 if self.llm.spent:  # Also for answers that could not be used, because they cost as much.
                     with open(self.job / "state/tokens.jsonl", "a", encoding="utf-8") as file:
@@ -200,11 +201,11 @@ class Context:
         told, self.failed = prompt + block(*self.failed) if self.failed else prompt, None
         try:
             try:
-                answer = answered(told, attempt)
+                answer = answered(told, attempt, think)
             except WrongAnswer as error:  # Once more at once, with the exact places. What fails again is for the stage.
                 self.log(f"The answer of the {role} has mistakes. It is told which and asked again. " + " ".join(error.faults), {"model": self.llm.name, "prompt": told, "answer": error.answer}, "warning", "model")
                 told, speaking = prompt + block(error.faults, error.answer), False
-                answer = answered(told, attempt + 50)
+                answer = answered(told, attempt + 50, think and not error.cut)  # Whoever thought until the room was used up answers directly now.
         finally:
             self.activity("engine_executing")
         prompt, self.last_answer = told, answer
@@ -221,7 +222,8 @@ class Context:
                 rows.append(json.loads(line))
             except ValueError:  # Cut off by a crash.
                 pass
-        return {"answers": len(rows), "prompt": sum(row["prompt"] for row in rows), "answer": sum(row["answer"] for row in rows)}
+        add = lambda rows: {"answers": len(rows), **{kind: sum(row.get(kind, 0) for row in rows) for kind in ("prompt", "answer", "thinking")}}
+        return {**add(rows), "stages": {stage: add([row for row in rows if row["stage"] == stage]) for stage in dict.fromkeys(row["stage"] for row in rows)}}
 
     def cast(self, who):
         """What a person chose for a character in settings/cast.json."""
@@ -256,7 +258,7 @@ class Runner:
             state = "completed"
             self.store.event("The video is finished: final/video.mp4", id)
             if (used := ctx.tokens())["answers"]:
-                self.store.event(f"The model read {used['prompt']:,} and wrote {used['answer']:,} tokens in {used['answers']} answers.", id, data=used)
+                self.store.event(f"The model read {used['prompt']:,} and wrote {used['answer']:,} tokens, {used['thinking']:,} of them while thinking, in {used['answers']} answers.", id, data=used)
         except Stopped as stop:
             state = stop.state
             self.store.event({"paused": "Paused. What is finished is kept.", "cancelled": "Cancelled.", "queued": "Stopped with the orchestrator. The job goes on when it starts again.", "awaiting_approval": "Waiting for a person to look."}[state], id)

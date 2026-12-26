@@ -9,13 +9,12 @@ from pathlib import Path
 import httpx
 
 from . import NoAnswer, ProviderError, Unavailable
-from .llm import LocalLlm
+from .llm import THINKING, LocalLlm
 
 PART = re.compile(r"-(\d{5})-of-(\d{5})\.gguf$", re.I)
 NOT_MODELS = ("mmproj", "imatrix", "mtp-")  # Helpers that lie beside a model. They cannot write text alone.
 LOADING_S = 900  # Tens of gigabytes from a hard disk take minutes.
 IDLE_S = 900
-THINKING = 6000  # The most tokens that a model may think before each answer, if it may think.
 
 Model = collections.namedtuple("Model", "path name bytes")
 State = collections.namedtuple("State", "state message")
@@ -180,10 +179,6 @@ class GgufLlm(LocalLlm):
         if self.folder and self.folder.suffix.lower() == ".gguf":
             self.folder, self.file = self.folder.parent, self.folder.name
         self.thinks = self.effort != "none"
-        # What Qwen recommends with and without thinking. Its penalty for repeated words is left out: JSON has to repeat its keys.
-        self.temperature = settings.get("temperature", 1.0 if self.thinks else 0.7)
-        self.sampling = {"top_p": 0.95 if self.thinks else 0.8, "top_k": 20, "min_p": 0.0}
-        self.most = 6000 + (THINKING if self.thinks else 0)
 
     # ---- The files ----
 
@@ -229,9 +224,10 @@ class GgufLlm(LocalLlm):
 
     def plan(self):
         """The command that runs the model. llama.cpp itself puts as much on the graphics card as fits, and reads very
-        large lookup tables from the disk; giving it the place of any part by hand would turn that off."""
+        large lookup tables from the disk; giving it the place of any part by hand would turn that off. What it remembers of
+        a text is kept in 8 bits: that way an 8B with 16384 tokens fits on a card with 8 GB, and is twice as fast."""
         model = self.model()
-        return (*launch(self.program), "--model", str(model.path), "--alias", model.name, "--host", "127.0.0.1", "--ctx-size", str(self.context), "--parallel", "1",
+        return (*launch(self.program), "--model", str(model.path), "--alias", model.name, "--host", "127.0.0.1", "--ctx-size", str(self.context), "--parallel", "1", "--cache-type-k", "q8_0", "--cache-type-v", "q8_0",
                 "--reasoning", "on" if self.thinks else "off", "--reasoning-budget", str(THINKING if self.thinks else 0), "--sleep-idle-seconds", str(IDLE_S), "--offline", "--no-ui")
 
     def status(self):
@@ -265,10 +261,11 @@ class GgufLlm(LocalLlm):
         self.endpoint = self.server.address + "/v1"
         self.http.headers["Authorization"] = f"Bearer {self.server.key}"
 
-    def generate_json(self, role, prompt, schema, system="", check=lambda: None, attempt=0, waiting=lambda: None):
+    def generate_json(self, role, prompt, schema, system="", check=lambda: None, attempt=0, think=False, waiting=lambda: None):
+        self.spent = None
         self._load(waiting)
         try:
-            return super().generate_json(role, prompt, schema, system, check, attempt, waiting)
+            return super().generate_json(role, prompt, schema, system, check, attempt, think, waiting)
         except NoAnswer:
             self.server.stop()  # It is stuck. The next question starts it anew.
             raise
@@ -280,13 +277,24 @@ class GgufLlm(LocalLlm):
         except ProviderError:
             return {}
 
+    def _count(self, text):
+        try:
+            return len(self.http.post(self._root() + "/tokenize", json={"content": text}).json()["tokens"])
+        except (httpx.HTTPError, ValueError, KeyError):
+            return None
+
     def _effort(self):
         """The wanted effort, or "high" where the model's template does not know it: Qwen4 has no medium."""
         caps = self.http.get(self._root() + "/props").json().get("chat_template_caps") or {}
         return "high" if self.effort in (caps.get("reasoning_effort_rejected") or []) else self.effort
 
-    def _extras(self):
-        return {**self.sampling, "reasoning_effort": self._effort() if self.thinks else "none"}
+    # What Qwen recommends with and without thinking. Its penalty for repeated words is left out: JSON has to repeat its keys.
+    def _temperature(self, think):
+        return (1.0 if think else 0.7) if self.warmth is None else self.warmth
+
+    def _extras(self, think):
+        """The model's template turns thinking off. Qwen4's refuses an effort beside that, and Qwen3's ignores efforts."""
+        return {"top_p": 0.95 if think else 0.8, "top_k": 20, "min_p": 0.0, **({"reasoning_effort": self._effort()} if think else {"chat_template_kwargs": {"enable_thinking": False}})}
 
     def release(self):
         self.server.stop()

@@ -1,6 +1,6 @@
 """Tests of the orchestrator that need neither the engine nor a model.
 
-Usage: python units_test.py
+Usage: python units_test.py [names of tests, such as patience]
 """
 import base64, copy, io, json, os, subprocess, sys, tempfile, time, wave
 from pathlib import Path
@@ -67,7 +67,7 @@ def test_language_model(folder):
     beats = []
     assert model.generate_json("writer", "Say it.", shape, "Be short.", lambda: beats.append(1), 3) == {"name": "pointer"}
     path, body = asked[0]
-    assert model.spent == {"prompt": 90, "answer": 7}
+    assert model.spent == {"prompt": 90, "answer": 7, "thinking": 0}
     assert path == "/api/chat" and body["options"]["num_ctx"] == 9000 and body["options"]["seed"] == 1003 and body["think"] is False and body["messages"][0]["role"] == "system"
     assert "description" not in body["format"]["properties"]["name"] and len(beats) >= 2
     assert model.generate_json("writer", "", shape) == {"name": "heap"}
@@ -86,7 +86,7 @@ def test_language_model(folder):
     model = llm.LocalLlm({"endpoint": "http://127.0.0.1:1234/v1", "model": "small", "timeout_s": 5}, "key", httpx.MockTransport(other))
     assert model.generate_json("writer", "", shape) == {"name": "a"} and asked[-1][1]["response_format"]["json_schema"]["strict"]
 
-    assert model.spent == {"prompt": 12, "answer": 3}
+    assert model.spent == {"prompt": 12, "answer": 3, "thinking": 0}
 
     agent = llm.AgentLlm({"timeout_s": 5}, folder / "questions")
 
@@ -100,7 +100,7 @@ def test_language_model(folder):
                     reply.write_text(text, "utf-8")
         return check
     assert agent.generate_json("writer", "Say it.", shape, waiting=answers('{"name": "b"}')) == {"name": "b"}
-    refuses(ProviderError, lambda: agent.generate_json("writer", "Say it.", shape, waiting=answers('{"title": 1}')), "wrong form")
+    refuses(ProviderError, lambda: agent.generate_json("writer", "Say it.", shape, waiting=answers('{"title": 1}')), "name is missing")
 
     def gone(request):
         raise httpx.ConnectError("refused")
@@ -121,11 +121,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.answer(200 if time.time() > ready else 503, json.dumps({"chat_template_caps": {"reasoning_effort_rejected": ["medium"]}}))
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if self.path == "/tokenize":
+            return self.answer(200, json.dumps({"tokens": body["content"].split()}))
         if self.headers["Authorization"] != "Bearer " + os.environ["LLAMA_API_KEY"]:
             return self.answer(401, "no")
-        said = json.dumps({"name": f"{body['model']} {body['reasoning_effort']} {body['top_p']}"})
+        said = json.dumps({"name": f"{body['model']} {body.get('reasoning_effort', body.get('chat_template_kwargs'))} {body['top_p']}"})
+        thought = "one two three" if "reasoning_effort" in body else ""
         end = "length" if "cut" in body["messages"][0]["content"] else "stop"
-        self.answer(200, "data: " + json.dumps({"choices": [{"delta": {"content": said}, "finish_reason": end}]}) + "\n\ndata: [DONE]\n\n")
+        self.answer(200, "data: " + json.dumps({"choices": [{"delta": {"content": said, "reasoning_content": thought}, "finish_reason": end}]}) + "\n\ndata: " + json.dumps({"choices": [], "usage": {"prompt_tokens": 9, "completion_tokens": 20}}) + "\n\ndata: [DONE]\n\n")
     def log_message(self, *_):
         pass
 http.server.ThreadingHTTPServer(("127.0.0.1", int(given["--port"])), Handler).serve_forever()
@@ -174,13 +177,15 @@ def test_own_model(folder):
     running, beats = local_model.SERVER, []
     try:
         model = local_model.GgufLlm(made["llm"], made)
-        assert model.generate_json("writer", "Hello.", shape, check=lambda: beats.append(1)) == {"name": "Qwen none 0.8"} and beats
+        assert model.generate_json("writer", "Hello.", shape, check=lambda: beats.append(1), think=True) == {"name": "Qwen {'enable_thinking': False} 0.8"} and beats, "the settings say that it never thinks"
         first = running.process
         assert model.status().state == "ready"
         assert model.generate_json("writer", "Again.", shape) and running.process is first, "the model stays loaded"
         refuses(ProviderError, lambda: model.generate_json("writer", "cut", shape), "cut off")
         thinker = local_model.GgufLlm({**made["llm"], "reasoning_effort": "medium"}, made)
-        assert thinker.generate_json("writer", "Hello.", shape) == {"name": "Qwen high 0.95"} and first.poll() is not None
+        assert thinker.generate_json("writer", "Hello.", shape, think=True) == {"name": "Qwen high 0.95"} and first.poll() is not None
+        assert thinker.spent == {"prompt": 9, "answer": 20, "thinking": 3}
+        assert thinker.generate_json("writer", "Hello.", shape)["name"].endswith("0.8") and thinker.spent["thinking"] == 0, "only where it is worth it"
         broken = local_model.GgufLlm({**made["llm"], "model_file": "broken.gguf"}, made)
         refuses(ProviderError, lambda: broken.generate_json("writer", "", shape), "does not know this kind of model")
         assert broken.status().state == "failed" and model.status().state == "stopped"
@@ -910,17 +915,18 @@ def test_feedback(folder):
     assert place == {"field": "params.cells[1]", "wrote": 12}
     assert build.spot({"pointer": "/clips/5"}, "params", {"from": 99}) == {"wrote": {"from": 99}}
     # An answer in the wrong form is asked for again at once, with the places. What a stage could not use is told to its next attempt.
-    made, prompts = settings(folder), []
+    made, prompts, thinks = settings(folder), [], []
     desk = control.Desk(made)
 
-    def answer(role, prompt, *_, **__):
+    def answer(role, prompt, shape, system, check, attempt, think, waiting):
         prompts.append(prompt)
+        thinks.append(think)
         if len(prompts) in (1, 4):
-            raise WrongAnswer(role, wrong, {"title": "Too long"})
+            raise WrongAnswer(role, wrong, {"title": "Too long"}, cut=len(prompts) == 4)
         return {"title": "Fine"}
 
     def asks(ctx):
-        ctx.ask("writer", "Write.", shape)
+        ctx.ask("writer", "Write.", shape, think=True)
         assert ctx.last_answer == {"title": "Fine"}
         if len(prompts) == 2:
             raise stages.StageError("It has 60 words, but needs 100.")
@@ -929,6 +935,7 @@ def test_feedback(folder):
         worker.runner.llm.generate_json = answer
         assert worker.do(desk)[1] == "completed" and len(prompts) == 3
         assert "Too long" in prompts[1] and "beats[1].action" in prompts[1] and "60 words" in prompts[2] and "beats[1]" not in prompts[2]
+        assert worker.do(desk)[1] == "completed" and thinks == [True, True, True, True, False], "only a model that thought too long has to answer directly"
     desk.store.close()
 
 
@@ -966,6 +973,8 @@ def test_live_events(folder):
 
 if __name__ == "__main__":
     for name, test in [(name, test) for name, test in globals().items() if name.startswith("test_")]:
+        if sys.argv[1:] and name[5:] not in sys.argv[1:]:
+            continue
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temporary:
             test(Path(temporary))
         print("ok   ", name[5:].replace("_", " "), flush=True)

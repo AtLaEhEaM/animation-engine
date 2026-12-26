@@ -49,6 +49,11 @@ class Engine:
                 self._box(renders, params["render_id"]).put((method, params))
             elif message.get("id") is not None:
                 self._box(answers, message["id"]).put(message)
+        try:  # It must be gone before anybody is told, or the next question would still go to it.
+            process.wait(5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
         for box in [*list(answers.values()), *list(renders.values())]:
             box.put(None)  # The process has ended.
 

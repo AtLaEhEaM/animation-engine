@@ -17,11 +17,12 @@ class Unavailable(ProviderError):
 
 
 class WrongAnswer(ProviderError):
-    """The model answered, but not in a form that can be used. `faults` say what is wrong where (feedback.py), `answer` is what it wrote."""
+    """The model answered, but not in a form that can be used. `faults` say what is wrong where (feedback.py), `answer` is what it wrote.
+    `cut` means that its thoughts or its answer took all the room there was."""
 
-    def __init__(self, role, faults, answer=None):
+    def __init__(self, role, faults, answer=None, cut=False):
         super().__init__(f"The answer of the {role} cannot be used. " + " ".join(faults[:4]))
-        self.role, self.faults, self.answer = role, list(faults), answer
+        self.role, self.faults, self.answer, self.cut = role, list(faults), answer, cut
 
 
 class NoAnswer(ProviderError):
