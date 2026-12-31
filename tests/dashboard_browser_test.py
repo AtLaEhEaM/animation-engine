@@ -10,7 +10,8 @@ from pathlib import Path
 
 ADDRESS = "http://localhost:8791"
 EXE = ".exe" if os.name == "nt" else ""
-ANSWERS = Path(__file__).resolve().parent.parent / "orchestrator/tests/answers.json"
+ROOT = Path(__file__).resolve().parent.parent
+ANSWERS = ROOT / "orchestrator/tests/answers.json"
 
 
 def serve(home):
@@ -59,6 +60,8 @@ def picture():
 
 
 def use(page, shot):
+    sys.path.append(str(ROOT))
+    from orchestrator.prompts import STEPS
     from playwright.sync_api import expect
     wrong = []
     page.on("pageerror", lambda error: wrong.append(str(error)))
@@ -105,7 +108,7 @@ def use(page, shot):
 
     # The prompts can be read, also the one that was really sent.
     page.get_by_role("link", name="System prompts").click()
-    expect(page.locator("#prompts article")).to_have_count(9)
+    expect(page.locator("#prompts article")).to_have_count(len(STEPS))
     writer = page.locator("#prompts article").filter(has=page.get_by_role("heading", name="Scriptwriter"))
     expect(writer).to_contain_text("Write the dialogue of a video")
     expect(writer.locator("mark").first).to_be_visible()
