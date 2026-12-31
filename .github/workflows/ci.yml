@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # So that a build can be started by hand, without a change.
+  workflow_dispatch:
 
 permissions:
   contents: read
