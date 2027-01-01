@@ -51,6 +51,7 @@ const std::vector<Code>& codes() {
         {"E_INTERNAL", "A mistake in the engine.", "Report it with the message. Changing the project may avoid it."},
         // Warnings
         {"W_NO_GPU", "The CPU draws, because there is no usable graphics card. The picture is the same.", "Nothing needs to be done."},
+        {"W_NO_FILTERS", "The project has filters, but the CPU draws, and filters need a graphics card. The picture is drawn without them.", "Use a computer with a graphics card, or take \"filters\" out of the project."},
         {"W_ENCODER_FALLBACK", "The graphics card could not encode the video, so the CPU did.", "Nothing needs to be done."},
         {"W_LOUDNESS", "The mix is not as loud as the project asks.", "Raise or lower the gain of the loudest sounds."},
         {"W_TEXT_TOO_SMALL", "A text is under 24 pixels high in the finished picture and hard to read.", "Make it larger, or show it with a closer camera."},

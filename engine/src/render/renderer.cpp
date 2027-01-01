@@ -10,6 +10,7 @@
 #include "rig/pose.h"
 #include "render/canvas.h"
 #include "render/grey.h"
+#include "render/subjects.h"
 #include "render/text_layout.h"
 
 namespace ae {
@@ -501,6 +502,7 @@ void Renderer::draw_shot(Canvas& canvas, const Shot& shot, Ticks time, double cl
     };
     for (const Layer& layer : stage.layers) {
         Canvas& on = in_grey && !layer.screen_space ? *in_grey : canvas;
+        canvas.scenery(layer.id == "background" || layer.id == "wall");
         for (const std::size_t node : layer.nodes) painter.draw_node(on, stage, stage.nodes[node], layer.screen_space ? screen : world);
         if (layer.id != "fx") continue;
         for (const Effect& effect : stage.effects) {
@@ -530,6 +532,7 @@ void Renderer::draw_shot(Canvas& canvas, const Shot& shot, Ticks time, double cl
             canvas.stroke(BLMatrix2D::make_identity(), glass, 10.0 * pixels, BLRgba32(effect.color.argb));
         }
     }
+    canvas.scenery(true);
 }
 
 void Renderer::draw(Canvas& canvas, std::int64_t frame, int width, int height) const {
@@ -573,10 +576,29 @@ void Renderer::draw(Canvas& canvas, std::int64_t frame, int width, int height) c
     }
 }
 
+// How long one drawing stays when a filter draws by hand: about seven a second, as in cartoons made on paper.
+constexpr std::int64_t kBeatMs = 150;
+
 GpuFrame Renderer::record(std::int64_t frame, int width, int height) const {
     GpuCanvas canvas(width, height, background());
     draw(canvas, frame, width, height);
-    return canvas.finish();
+    const std::size_t before = canvas.draws();
+    if (!project_->filters.empty()) {
+        SubjectsCanvas subjects(canvas);
+        canvas.begin_layer();
+        draw(subjects, frame, width, height);
+        canvas.end_layer(1.0);
+    }
+    const bool found = canvas.draws() > before;
+    GpuFrame out = canvas.finish();
+    if (found) {  // Filters read it. It is not part of the picture.
+        out.subjects = out.layers[0].draws.back();
+        out.layers[0].draws.pop_back();
+    }
+    out.filters = project_->filters;
+    out.scale = static_cast<float>(width / project_->width);
+    out.beat = static_cast<float>(frame_time(frame, project_->fps) / ticks_from_ms(kBeatMs));
+    return out;
 }
 
 BLImage Renderer::render(std::int64_t frame, int width, int height) const {

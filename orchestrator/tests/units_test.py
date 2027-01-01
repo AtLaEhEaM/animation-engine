@@ -15,11 +15,11 @@ except ImportError as error:
     print(f"skipped: {error}")
     sys.exit(0)
 
-from orchestrator import config, control, drawings, engine, feedback, prompts
+from orchestrator import config, control, drawings, engine, feedback, filters, prompts
 from orchestrator.agents import artist, doubts, illustrator, infographics, many, mend, obj, researcher, reviewer, stylist, subject, text, writer
 from orchestrator.api import server, studio
 from orchestrator.assets import Library
-from orchestrator.documents import digest, file_digest, problems, read_json, slug, write_json
+from orchestrator.documents import digest, file_digest, problems, read_json, schema, slug, write_json
 from orchestrator.pictures import places, props, shapes
 from orchestrator.pipeline import build, busyness, infographic, moves, pace, runner, scene_planning, sound, stages
 from orchestrator.pipeline.runner import Record
@@ -1000,6 +1000,23 @@ def test_documents(folder):
     refuses(TypeError, lambda: write_json(folder / "a.json", {1, 2}))
     assert read_json(folder / "a.json") == {"b": 1} and len(list(folder.iterdir())) == 1
     assert slug("3 Ways: O(1)?") == "n3_ways_o_1"
+
+
+def test_filters(folder):
+    """What is switched on is kept, in the engine's order, and a damaged file counts as nothing."""
+    home = SimpleNamespace(home=folder / "filters")
+    (home.home / "settings").mkdir(parents=True)
+    assert filters.active(home) == []
+    filters.switch(home, "dots", True)
+    filters.switch(home, "hand_drawn", True)
+    filters.switch(home, "dots", True)
+    assert filters.active(home) == ["hand_drawn", "dots"]
+    filters.switch(home, "hand_drawn", False)
+    assert filters.active(home) == ["dots"]
+    refuses(ValueError, lambda: filters.switch(home, "sepia", True), "sepia")
+    assert list(filters.FILTERS) == schema("project")["properties"]["filters"]["items"]["enum"]
+    filters.file_of(home).write_text("{", "utf-8")
+    assert filters.active(home) == []
 
 
 def test_jobs(folder):

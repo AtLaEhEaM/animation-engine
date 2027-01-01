@@ -37,6 +37,8 @@ The model sees the shapes as text and not the picture, so bad drawings can get t
 
 You can also add files: PNG pictures and WAV or OGG sounds, or have an image model draw a picture if you set one up in Settings. Each file is checked and then waits until you approve it. A new file under an existing name becomes its next version; older videos keep theirs.
 
+The tab **Filters** has a switch for each filter that redraws the whole picture of a video. **Hand-drawn** gives rough ink lines that move a little, warm paint and hatching. **Dots** makes small coloured dots on pale paper, close together on things and loose behind them. With both on, the dots are made from the hand-drawn picture. A picture below the switches shows the result. What is on counts for every video whose timeline is made after that. For a finished video, open it and press "Do again" beside Timeline. Filters need a graphics card; without one the video is made without them, with a warning.
+
 ## System prompts
 
 Everything that the language model is told, in the order of the steps. The page reads it from the program itself, so it always shows what is used now. Yellow words are filled in for each video, and a box marked "If" is only sent when that is so. "What was sent last" has the whole text of the newest video.
