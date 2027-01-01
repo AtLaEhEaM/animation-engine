@@ -93,8 +93,7 @@
     {
       "frame": 48,
       "hashes": {
-        "linux-gcc": "e546bfcb1b7b44a5cb1ac069a5537ccc",
-        "windows-msvc": "e546bfcb1b7b44a5cb1ac069a5537ccc"
+        "linux-gcc": "4da901afadb7f9dfba90605cdb97bd2e"
       },
       "image": "character_demo_0048.png",
       "project": "character_demo"
@@ -138,8 +137,7 @@
     {
       "frame": 45,
       "hashes": {
-        "linux-gcc": "b489a82e7eb148eac2fbcf0e5611c2fe",
-        "windows-msvc": "b489a82e7eb148eac2fbcf0e5611c2fe"
+        "linux-gcc": "72953ed402e887c763b74940dfde5f2f"
       },
       "image": "pointer_demo_0045.png",
       "project": "pointer_demo"
@@ -309,8 +307,7 @@
     {
       "frame": 30,
       "hashes": {
-        "linux-gcc": "bd6bf1399bdd6adbfad6320e9af42308",
-        "windows-msvc": "bd6bf1399bdd6adbfad6320e9af42308"
+        "linux-gcc": "1f36e89e5d06d816f4d6154ec49664d5"
       },
       "image": "vertical_demo_0030.png",
       "project": "vertical_demo"

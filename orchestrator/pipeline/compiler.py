@@ -438,7 +438,7 @@ class Compiler:
             return
         self.acted.append((who, of_move(begin, name)))
         for i, (action, params) in enumerate(move["with"], 1):
-            self.clip(f"{id}_{name}_with_{i}", type="action", target=who, action=action, **self.when(at), duration_ms=length - FADE, params=params)
+            self.clip(f"{id}_{name}_with_{i}", type="action", target=who, action=action, **self.when(at), duration_ms=length - move.get("fade", FADE), params=params)
         for part, keys in move["clips"].items():
             target, property = (who, part) if part[0] != "#" else (who + part, "rotation")
             self.clip(f"{id}_{name}_{part.strip('#')}", type="keyframes", target=target, property=property, **self.when(at), keys=keys)

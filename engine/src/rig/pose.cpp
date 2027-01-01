@@ -32,6 +32,15 @@ struct Arm {
     double finger = 0.0;  // 1 while pointing.
 };
 
+// An arm on its way between two poses. On a long way the elbow folds and leads, and the hand stays near
+// the body: a stretched arm would swing like a windmill. It folds the way the higher of the two poses does.
+Arm swing(const Arm& from, const Arm& to, double p) {
+    const Arm& high = std::fabs(from.upper) > std::fabs(to.upper) ? from : to;
+    const double far = std::clamp((std::fabs(to.upper - from.upper) - 30.0) / 90.0, 0.0, 1.0);
+    const double fold = (high.lower < 0.0 ? -42.0 : 42.0) * far * 4.0 * p * (1.0 - p);
+    return {lerp(from.upper, to.upper, p), lerp(from.lower, to.lower, p) + fold, lerp(from.hand, to.hand, p), lerp(from.finger, to.finger, p)};
+}
+
 // Five segments, as angles from the x axis in degrees, clockwise.
 struct Tentacle {
     std::array<double, 5> angle{};
@@ -72,10 +81,7 @@ void blend(Controls& to, const Controls& from, channel::Mask mask, double p) {
     }
     for (int i = 0; i < 2; ++i) {
         if (!(mask & (i == 0 ? channel::arm_left : channel::arm_right))) continue;
-        mix_into(to.arm[i].upper, from.arm[i].upper);
-        mix_into(to.arm[i].lower, from.arm[i].lower);
-        mix_into(to.arm[i].hand, from.arm[i].hand);
-        mix_into(to.arm[i].finger, from.arm[i].finger);
+        to.arm[i] = swing(to.arm[i], from.arm[i], p);
     }
     if (mask & channel::head) {
         mix_into(to.tilt, from.tilt);
@@ -441,6 +447,8 @@ private:
                 const double high = beat_noise(action, stream, i + offset);
                 const double accent = (i + offset + arm) % 2 == 0 ? 1.0 : 0.45;
                 const double size = accent * (0.45 + 0.9 * action.amount);
+                // The near arm keeps its elbow at his side. Any farther forward, and it would lie across his chest.
+                if (arm == 1) return Arm{12.0 - 20.0 * size * (0.4 + high), -74.0 - 34.0 * size * high, -18.0 * size, 0.0};
                 return Arm{-14.0 - 34.0 * size * (0.4 + high), -58.0 - 42.0 * size * high, -18.0 * size, 0.0};
             };
             const Arm a = pose(-1);
@@ -450,11 +458,10 @@ private:
     }
 
     void react_person(Controls& c, const RigAction& action, double p, double t) const {
-        const double e = swell(p, 0.18, 0.25);
+        const double e = swell(p, 0.23, 0.27);
         const auto arms = [&](Arm left, Arm right) {
             const Arm wanted[] = {left, right};
-            for (int i = 0; i < 2; ++i)
-                c.arm[i] = {lerp(c.arm[i].upper, wanted[i].upper, e), lerp(c.arm[i].lower, wanted[i].lower, e), lerp(c.arm[i].hand, wanted[i].hand, e), 0.0};
+            for (int i = 0; i < 2; ++i) c.arm[i] = swing(c.arm[i], wanted[i], e);
         };
         switch (action.reaction) {
             case RigAction::Reaction::surprised:
@@ -566,7 +573,7 @@ private:
     }
 
     void react_octopus(Controls& c, const RigAction& action, double p, double t) const {
-        const double e = swell(p, 0.18, 0.25);
+        const double e = swell(p, 0.23, 0.27);
         const auto limbs = [&](const auto& make) {
             for (std::size_t limb = 2; limb < 6; ++limb) c.tentacle[limb] = mix_tentacles(c.tentacle[limb], make(limb), e);
         };
