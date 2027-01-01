@@ -103,9 +103,11 @@ class Infographic(Scenery):
         self.write_on(self.name("title"), self.title.upper(), (self.w / 2, min(y - high / 2 for _, y, _, high in self.stands) - size * 0.75), size, "#FFD23F", stages=[self.stage], layer="foreground", z=5)
         self.element("words", self.name("title"), "title", self.c.width_of(self.title.upper()) * size, size)
 
-    def pop(self, name, begin):
-        self.c.clip(f"{name}_hide", type="set", target=name, property="opacity", start_ms=0, value=0)
-        self.clip(name, "opacity", max(begin, 1), value=1)
+    def pop(self, name, begin, there=False):
+        """`there`: it is seen from the start and only jumps, because an empty picture tells nothing."""
+        if not there:
+            self.c.clip(f"{name}_hide", type="set", target=name, property="opacity", start_ms=0, value=0)
+            self.clip(name, "opacity", max(begin, 1), value=1)
         self.clip(name, "scale", begin, 340, keys=[(0, [0.72, 0.72], "ease_out"), (0.65, [1.08, 1.08], "ease_in_out"), (1, [1, 1], "linear")])
 
     def card(self, number, card, begin, share):
@@ -137,7 +139,7 @@ class Infographic(Scenery):
             self.add(name + "_bar", type="shape", shape="rect", parent=name, z=6, size=[full, 26], corner_radius=13, fill="#FFD23F", transform={"position": [round(-length / 2 + full / 2), round(level)]})
             self.clip(name + "_bar", "size", begin + 200, 700, from_=[26, 26], to=[full, 26], easing="ease_out")
             self.clip(name + "_bar", "position", begin + 200, 700, from_=[round(-length / 2 + 13), round(level)], to=[round(-length / 2 + full / 2), round(level)], easing="ease_out")
-        self.pop(name, begin)
+        self.pop(name, begin, there=not number)
 
     def lines(self, says, room, size):
         """The words in up to three rows."""

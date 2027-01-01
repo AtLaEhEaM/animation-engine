@@ -590,8 +590,8 @@ def final_qa(ctx):
 def packaging(ctx):
     made, info = read_json(ctx.job / "state/final_render.json"), ctx.engine.do("engine.info")["data"]
     line = read_json(ctx.job / "timeline/timeline.json")
-    face = next((s for s in line["shots"] if s["preset"] == "character_closeup"), line["shots"][0])
-    ctx.engine.do("scene.preview", project=str(ctx.job), at_ms=face["start_ms"] + 400, out="state/thumbnail.png")
+    # The cover: both characters under the title, before the first caption.
+    ctx.engine.do("scene.preview", project=str(ctx.job), at_ms=300, out="state/thumbnail.png")
     (ctx.out / "final").mkdir(exist_ok=True)
     shutil.move(ctx.job / "state/thumbnail.png", ctx.out / "final/thumbnail.png")
     kinds = {"final/video.mp4": "video", "final/video.srt": "subtitle", "final/video.vtt": "subtitle", "final/thumbnail.png": "frame", "script/script.json": "other", "brief/fact_sheet.json": "other", "storyboard/storyboard.json": "other",

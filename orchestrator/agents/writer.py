@@ -387,7 +387,7 @@ ASKS = re.compile(r"^(?:so,? )?(?:i |do i |should i |can i |how do i |what do i 
 def asked_for(text):
     """The thing in "What the hell is a file stream?", or None."""
     found = re.search(r"\bwh(?:at|o)(?:'s| (?:the \w+ |exactly )?(?:is|are)) (?:an? |the )?([\w'+# -]{3,40})\?", text, re.I)
-    words = [word for word in found[1].split() if word.lower() not in ("this", "that", "it", "going", "happening", "wrong", "on", "even", "with")] if found else []
+    words = [word for word in found[1].split() if word.lower() not in ("this", "that", "it", "going", "happening", "wrong", "on", "in", "even", "with")] if found else []
     return " ".join(words) if 0 < len(words) <= 3 else None
 
 

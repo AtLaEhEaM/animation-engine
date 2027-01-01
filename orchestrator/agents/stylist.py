@@ -120,7 +120,8 @@ def fallback(script, story, recent=()):
     """A look without a model. The same title always gets the same."""
     fitting = {"code.window": "code", "code.terminal": "code", "diagram.chart": "grid", "text": "rays", "diagram.steps": "dots", "diagram.table": "dots", "data.array": "lines"}
     name = offered(script, recent)[0]
-    return made(name, name, [fitting.get(chunk["required_components"][0], "waves") for chunk in story["chunks"]], story, random.Random(script["title"]).sample(list(PLACES), 2))
+    rooms = [room for room in PLACES if room not in COMPUTING or programming(script["central_idea"])]
+    return made(name, name, [fitting.get(chunk["required_components"][0], "waves") for chunk in story["chunks"]], story, random.Random(script["title"]).sample(rooms, 2))
 
 
 def various(names, story):
