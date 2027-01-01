@@ -52,7 +52,8 @@ std::string rate_text(FrameRate fps) {
     return std::to_string(fps.num / divisor) + "/" + std::to_string(fps.den / divisor);
 }
 
-std::vector<std::string> encoder_arguments(const std::string& encoder, const Profile& profile, FrameRate fps) {
+std::vector<std::string> encoder_arguments(const std::string& encoder, const Profile& profile, const PictureFormat& picture) {
+    const FrameRate fps = picture.fps;
     const std::string group = std::to_string(std::max<std::int64_t>(1, 2 * fps.num / fps.den));
     std::vector<std::string> out = {"-c:v", encoder, "-g", group};
     const auto add = [&](std::initializer_list<const char*> more) { out.insert(out.end(), more.begin(), more.end()); };
@@ -65,6 +66,8 @@ std::vector<std::string> encoder_arguments(const std::string& encoder, const Pro
         add({"-x264-params", "open-gop=0"});
     }
     if (std::string(profile.name) == "final") add({"-profile:v", "high"});
+    // The strokes and dots of filters would fill any amount of data. The sites take at most 300 MB, and nobody sees more.
+    if (picture.filtered && (encoder == "libx264" || encoder == "h264_nvenc")) add({"-maxrate", "20M", "-bufsize", "40M"});
     // H.264 stores two bits per colour for each four pixels. Hardware encoders want the same data as nv12.
     const std::string format = encoder == "libx264" ? "yuv420p" : "nv12";
     out.insert(out.end(), {"-vf", "scale=in_range=pc:out_range=tv:out_color_matrix=bt709:flags=bicubic+accurate_rnd+full_chroma_int,format=" + format +
@@ -118,7 +121,7 @@ bool Ffmpeg::works(const std::string& encoder, const Profile& profile) const {
     const PictureFormat format{1920, 1080, {30, 1}};
     const fs::path file = scratch_ / "encoder_test.mp4";
     std::vector<std::string> arguments = {"-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-f", "lavfi", "-i", "testsrc2=size=1920x1080:rate=30", "-frames:v", "10"};
-    const auto more = encoder_arguments(encoder, profile, format.fps);
+    const auto more = encoder_arguments(encoder, profile, format);
     arguments.insert(arguments.end(), more.begin(), more.end());
     arguments.push_back(path_to_utf8(file));
     bool good = false;
@@ -157,7 +160,7 @@ std::string Ffmpeg::choose_encoder(const std::string& wanted, const Profile& pro
 Process Ffmpeg::encode(const std::string& encoder, const Profile& profile, const PictureFormat& format, const fs::path& target) const {
     std::vector<std::string> arguments = {"-hide_banner", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr0", "-video_size", std::to_string(format.width) + "x" + std::to_string(format.height),
                                           "-framerate", rate_text(format.fps), "-i", "pipe:0", "-an"};
-    const auto more = encoder_arguments(encoder, profile, format.fps);
+    const auto more = encoder_arguments(encoder, profile, format);
     arguments.insert(arguments.end(), more.begin(), more.end());
     arguments.insert(arguments.end(), {"-f", "mp4", path_to_utf8(target)});
     std::string why_not;
