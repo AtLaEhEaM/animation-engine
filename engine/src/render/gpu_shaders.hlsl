@@ -186,58 +186,69 @@ float3 drift(float2 at, uint kind) {
     return lerp(lerp(chance(c, kind), chance(c + int2(1, 0), kind), soft.x), lerp(chance(c + int2(0, 1), kind), chance(c + int2(1, 1), kind), soft.x), soft.y);
 }
 
-// How closely the dots stand: 0 in the middle of an even wall, up to 0.5 along the lines of the scenery, and more on things.
+// How light the picture becomes to the right and downwards.
+float2 slope(float2 at) {
+    return float2(light(seen(at + float2(5.0, 0.0)).rgb) - light(seen(at - float2(5.0, 0.0)).rgb), light(seen(at + float2(0.0, 5.0)).rgb) - light(seen(at - float2(0.0, 5.0)).rgb));
+}
+
+// Like letters(), but it fades out softly.
+float beside_letters(float2 at) {
+    float found = 0.0;
+    for (int i = 0; i < 8; ++i) found += thing(at + kAround[i] * 5.0).y + thing(at + kAround[i].yx * 10.0).y + thing(at + kAround[i] * 16.0).y;
+    return smoothstep(0.0, 0.25, found / 24.0);
+}
+
+// The colour around a pixel, and the direction in which the shapes run there: 0 to 1 for half a turn.
 float4 dots_first_fragment(float4 position : SV_Position) : SV_Target0 {
     const float2 at = position.xy / scale;
     const float3 here = seen(at).rgb;
-    float near = 0.0;
-    float far = 0.0;
+    float3 mixed = here;
+    float2 flow = float2(0.0, 0.0);
     for (int i = 0; i < 8; ++i) {
-        near += min(largest(abs(seen(at + kAround[i] * 9.0).rgb - here)), 0.4);
-        far += min(largest(abs(seen(at + kAround[i].yx * 26.0).rgb - here)), 0.4);
+        mixed += seen(at + kAround[i] * 7.0).rgb;
+        const float2 g = slope(at + kAround[i] * 12.0);
+        flow += float2(g.x * g.x - g.y * g.y, 2.0 * g.x * g.y);
     }
-    const float busy = saturate(near * 0.45 + far * 0.3);
-    const float2 mark = thing(at);
-    // Letters that stand on the paper itself are dark, whatever they were.
-    float held = 0.0;
-    for (int j = 0; j < 8; ++j) {
-        const float2 there = thing(at + kAround[j] * 12.0);
-        held += saturate(there.x - there.y) / 8.0;
-    }
-    const float free = mark.y * smoothstep(0.3, 0.1, held);
-    const float3 inked = here * min(1.0, 0.3 / max(light(here), 0.01));
-    return float4(lerp(here, inked, free), max(busy * 0.5, mark.x * (0.75 + 0.25 * busy)));
+    // Where nothing leads the way, the blobs turn slowly from place to place.
+    const float any = (drift(at / 90.0, 41u).x * 2.0 - 1.0) * 6.283;
+    flow += float2(cos(any), sin(any)) * 0.004;
+    const float turn = frac(atan2(flow.y, flow.x) / 6.2832 + 0.5);  // Across the steepest way is along the shape.
+    return float4(lerp(mixed / 9.0, here, max(thing(at).y, beside_letters(at))), turn);  // Letters stay sharp.
 }
 
+// Blobs of colour that fade outwards, stretched along the shapes, as in a scene made of Gaussian splats.
 float4 dots_fragment(float4 position : SV_Position) : SV_Target0 {
     const float2 at = position.xy / scale;
     // Almost white paper with a breath of colour.
-    const float3 tint = drift(at / 420.0, 11u);
-    float3 color = float3(0.955, 0.955, 0.965) + (tint - 0.5) * 0.07;
-    const float4 under = seen(at);
-    const float2 mark = thing(at);
-    const float text = letters(at);
-    color = lerp(color, under.rgb, 0.8 * mark.x * text);  // So that the paper does not shine through behind letters.
-    // Large dots first, then small ones that bring back what is fine.
-    for (int layer = 0; layer < 2; ++layer) {
-        const float size = layer == 0 ? 5.0 : 3.4;
+    float3 color = float3(0.955, 0.955, 0.965) + (drift(at / 420.0, 11u) - 0.5) * 0.07;
+    // Large ones for what is behind, then those of the things, and a few small ones on top.
+    static const float kSize[3] = {84.0, 40.0, 24.0};
+    for (int layer = 0; layer < 3; ++layer) {
+        const float size = kSize[layer];
         const int2 cell = int2(floor(at / size));
-        for (int y = -1; y <= 1; ++y)
-            for (int x = -1; x <= 1; ++x) {
+        for (int y = -2; y <= 2; ++y)
+            for (int x = -2; x <= 2; ++x) {
                 const int2 each = cell + int2(x, y);
                 const float3 luck = chance(each, 21u + uint(layer));
                 const float3 more = chance(each, 31u + uint(layer));
                 const float2 middle = (float2(each) + 0.1 + 0.8 * luck.xy) * size;
+                const float2 away = at - middle;
+                const float2 mark = thing(middle);
+                const float on = saturate(mark.x - mark.y);  // Letters make no blobs.
+                const float strength = layer == 0 ? (1.0 - mark.x) * 0.6 * step(luck.z, 0.85) : layer == 1 ? on * 0.96 : on * 0.85 * step(luck.z, 0.45);
+                if (strength <= 0.0) continue;
                 const float4 found = seen(middle);
-                const float dark = 1.0 - light(found.rgb);
-                const float amount = layer == 0 ? lerp(0.05 + 0.08 * dark, 0.72 + 0.5 * dark, found.a) : smoothstep(0.3, 1.0, found.a) * (0.45 + 0.5 * dark);
-                if (luck.z > amount * (1.0 - 0.9 * text * (1.0 - thing(middle).x))) continue;  // Letters on the paper get some room.
-                const float radius = size * (0.34 + 0.2 * more.x);
-                const float covered = saturate((radius - length(at - middle)) * scale + 0.5);
-                color = lerp(color, saturate(found.rgb * (0.72 + 0.4 * more.y)), covered);
+                const float way = (found.a + (more.z - 0.5) * 0.14) * 3.14159;
+                const float2 along = float2(cos(way), sin(way));
+                const float across = size * (0.32 + 0.16 * more.x);
+                const float far = across * (1.25 + 1.3 * more.y);
+                const float2 part = float2(dot(away, along) / far, (away.y * along.x - away.x * along.y) / across);
+                const float q = dot(part, part);
+                if (q > 7.0) continue;
+                color = lerp(color, saturate(found.rgb * (0.9 + 0.2 * more.x)), strength * saturate(1.15 * exp(-0.5 * q) - 0.035));
             }
     }
-    return float4(lerp(color, under.rgb, 0.7 * mark.y), 1.0);
+    return float4(lerp(color, seen(at).rgb, max(thing(at).y, 0.9 * beside_letters(at))), 1.0);
 }
 
 // How strong an outline runs through a pixel.

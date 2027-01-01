@@ -593,10 +593,10 @@ New drawing code must go through `Canvas`, with no Blend2D images or contexts of
 
 ### 12.2 Filters
 
-`filters` in `project.json` lists styles for the whole finished picture, applied in this order: `hand_drawn` (rough ink lines, warm paint, hatching; drawn anew about seven times a second) and `dots` (small dots on pale paper). Without the list nothing changes.
+`filters` in `project.json` lists styles for the whole finished picture, applied in this order: `hand_drawn` (rough ink lines, warm paint, hatching; drawn anew about seven times a second) and `dots` (large, soft, stretched blobs of colour, as in a Gaussian splat scene; the dashboard calls it Splats). Without the list nothing changes.
 
-- Each filter is two full-screen steps after the frame is painted. The first writes what it finds around each pixel (outlines, or how close the dots stand) into alpha, the second draws.
-- The frame also carries a layer that marks things in red and letters in yellow (`SubjectsCanvas`); what is on the layers `background` and `wall` is scenery. So dots gather on things, and letters stay readable. A light text that stands on the pale paper itself becomes dark.
+- Each filter is two full-screen steps after the frame is painted. The first writes what it finds around each pixel (outlines, or the direction in which the shapes run) into alpha, the second draws.
+- The frame also carries a layer that marks things in red and letters in yellow (`SubjectsCanvas`); what is on the layers `background` and `wall` is scenery. So things get smaller and denser blobs than what is behind them, and letters stay sharp on a soft piece of the original picture.
 - Lengths are in units of the canvas, so a small preview shows the same strokes. All chance comes from whole numbers, the place and the time, so a frame is always the same on one graphics card.
 - Their fine strokes need about six times the data of a plain video, so libx264 and NVENC get a limit of 20 Mbit/s for videos with filters. Hatching and paper stay still between the beats, and only outlines and the edge of the paint move.
 - The CPU does not draw filters. It draws the plain picture and warns with `W_NO_FILTERS`.
