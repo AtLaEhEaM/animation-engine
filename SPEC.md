@@ -597,6 +597,7 @@ New drawing code must go through `Canvas`, with no Blend2D images or contexts of
 - Each filter is two full-screen steps after the frame is painted. The first writes what it finds around each pixel (outlines, or how close the dots stand) into alpha, the second draws.
 - The frame also carries a layer that marks things in red and letters in yellow (`SubjectsCanvas`); what is on the layers `background` and `wall` is scenery. So dots gather on things, and letters stay readable. A light text that stands on the pale paper itself becomes dark.
 - Lengths are in units of the canvas, so a small preview shows the same strokes. All chance comes from whole numbers, the place and the time, so a frame is always the same on one graphics card.
+- Their fine strokes need about six times the data of a plain video, so libx264 and NVENC get a limit of 20 Mbit/s for videos with filters. Hatching and paper stay still between the beats, and only outlines and the edge of the paint move.
 - The CPU does not draw filters. It draws the plain picture and warns with `W_NO_FILTERS`.
 - `content_hash` leaves them out, so that `W_LONG_STILL` still finds a picture in which nothing happens. The key of a cached chunk has them, and where the chunk starts.
 

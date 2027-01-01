@@ -279,7 +279,7 @@ float4 drawn_fragment(float4 position : SV_Position) : SV_Target0 {
     const float grain = drift(at / 1.7, 113u).x;
     color *= 1.0 + (bristles - 0.5) * 0.3 + (grain - 0.5) * 0.13;
     // Hatching in some of the darker and stronger colours.
-    const float2 wave = (drift(at / 38.0, 121u + now).xy - 0.5) * 5.0;
+    const float2 wave = (drift(at / 38.0, 121u).xy - 0.5) * 5.0;
     const float stripes = abs(frac((at.x * 0.52 - at.y * 0.85 + wave.x) / 9.0) - 0.5) * 2.0;
     const float patch = smoothstep(0.55, 0.72, drift(float2(along.x / 210.0, along.y / 90.0), 123u).x * 0.75 + drift(at / 33.0, 124u).x * 0.25) * smoothstep(0.93, 0.6, grey);
     color *= 1.0 - float3(0.2, 0.32, 0.32) * patch * smoothstep(0.58, 0.78, stripes + (grain - 0.5) * 0.5);
