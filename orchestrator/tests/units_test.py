@@ -953,7 +953,7 @@ def test_acting(folder):
     import math
     from orchestrator.agents.acting import ANSWERS, WORDS, Actor, punchy
     from orchestrator.pipeline.compiler import ACTS
-    from orchestrator.pipeline.moves import FADE, MOVES, reach
+    from orchestrator.pipeline.moves import FADE, MOVES, panic, reach
     for who, moves in MOVES.items():
         for name, move in moves.items():
             assert FADE + 300 < move["ms"] and 0 < move["apex"] < move["ms"], (who, name)
@@ -964,6 +964,12 @@ def test_acting(folder):
     upper, lower = (math.radians(a) for a in reach("right", 30, -532))  # The hand ends where it was sent.
     x, y = -50 - 96 * math.sin(upper) - 92 * math.sin(upper + lower), -279 - 146 + 96 * math.cos(upper) + 92 * math.cos(upper + lower)
     assert abs(x - 30) < 1 and abs(y + 532) < 1, (x, y)
+
+    for name, move in {**MOVES["balthazar"], "panic": panic(1600)}.items():  # An arm that goes up at its side has its elbow on the outside, and no elbow bends backwards.
+        for side, out in (("left", -1), ("right", 1)):
+            for up, low in zip(move["clips"].get(f"#upper_arm_{side}", []), move["clips"].get(f"#forearm_{side}", [])):
+                at_side = out * up["value"] > 90
+                assert low["value"] * (out if at_side else -1) >= 0 or 30 < out * up["value"] <= 90, (name, side, up, low)
 
     said = "You just spammed new all over your code and it will never ever stop"
     line = {"speaker": "octopus", "text": said + "!", "expression": "neutral", "mood": "red"}

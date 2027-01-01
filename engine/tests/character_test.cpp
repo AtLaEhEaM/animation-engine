@@ -250,6 +250,21 @@ TEST_CASE("travelling turns a character the way it goes, and it arrives exactly"
     CHECK(there.valid->actions[1].from == Vec2{420, 1010});
 }
 
+TEST_CASE("the elbow leads when an arm goes up or comes down") {
+    for (const std::string side : {"left", "right"}) {
+        const Scene waving = scene(Json::array({action("a", "balthazar", "wave", 500, 1500, {{"arm", side}})}));
+        REQUIRE(waving.valid);
+        const auto stretched = [&](std::int64_t ms) {
+            const auto at = [&](const char* part) { return waving.at_ms("balthazar", part + side, ms); };
+            const auto apart = [&](const char* a, const char* b) { return std::hypot(at(a).x - at(b).x, at(a).y - at(b).y); };
+            return apart("upper_arm_", "hand_") / (apart("upper_arm_", "forearm_") + apart("forearm_", "hand_"));
+        };
+        CHECK(stretched(400) > 0.97);
+        CHECK(stretched(650) < 0.93);
+        CHECK(stretched(2150) < 0.93);
+    }
+}
+
 TEST_CASE("pointing lines the hand up with the target") {
     const auto angle_error = [](Vec2 from, Vec2 through, Vec2 target) {
         const double a = std::atan2(through.y - from.y, through.x - from.x) - std::atan2(target.y - from.y, target.x - from.x);

@@ -269,6 +269,7 @@ Actions claim channels. Two actions on one character may overlap only if their c
 
 A pose is built in this order: idle (only on unclaimed channels), actions, direct clips on part properties, then secondary motion added on top.
 
+- An arm on a long way (more than 30° at the shoulder) folds its elbow while it moves, so that it does not swing like a windmill. A raised arm has its elbow on the outside.
 - An action blends in from its start and blends out *after* its end. Both take 150 ms, or 300 ms for the gestures of an arm or tentacle, 200 ms for `look_at`, `shrug` and `react`, 250 ms for `float_to`, 350 ms for `sit` and `lean`, and 80 ms for `talk`.
 - Some actions use limbs only if nothing else claims them at the time: the arms in `walk`, `run`, `walk_to`, `run_to`, `shrug` and `react`, and the tentacles in `explain` and the octopus's `react`. They never cause a conflict over those limbs, so Balthazar can point while walking.
 - A clip on `eyes.*`, `mouth.*`, `mood.color` or `tentacle_N.*` holds its value and wins over actions from then on.
