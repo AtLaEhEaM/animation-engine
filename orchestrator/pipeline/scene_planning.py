@@ -177,7 +177,7 @@ class Planner:
         beats.append({"at": moment(shows["moment"]), "action": action if action not in ("appear", "fall_in") else "shake", "params": {"thing": "thing", **({"to": "balthazar"} if action == "fly_to" else {})}})
         beats.append({"at": moment(""), "action": "act", "params": {"who": "balthazar", "how": "jump"}})
         order = beats[1]["at"]["word"] <= beats[2]["at"]["word"] or beats[1]["at"]["ref"] != beats[2]["at"]["ref"]
-        return {"id": "v_" + chunk["id"], "component": "scene", "surface": "main_monitor#screen", "props": {"place": place, "time": self.times.get(lines[0]["id"], "day"), "cast": [him], "things": things}, "beats": beats if order else [beats[0], beats[2], beats[1]]}
+        return {"id": "v_" + chunk["id"], "component": "scene", "surface": "main_monitor#screen", "props": {"place": place, "time": self.times.get(chunk["line_ids"][0], "day") if chunk.get("line_ids") else "day", "cast": [him], "things": things}, "beats": beats if order else [beats[0], beats[2], beats[1]]}
 
 
 def word_card(chunk, lines, terms, big_words):
