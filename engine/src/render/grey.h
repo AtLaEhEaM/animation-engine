@@ -35,6 +35,7 @@ public:
     void end_layer(double opacity) override { inner_.end_layer(opacity); }
     void end_layer(const BLPoint (&corners)[4]) override { inner_.end_layer(corners); }
     void end_layer(const BLPath& outline) override { inner_.end_layer(outline); }
+    void scenery(bool on) override { inner_.scenery(on); }
 
 private:
     BLRgba32 greyed(BLRgba32 color) const { return BLRgba32(grey(Color{color.value}, effect_.keep, effect_.tolerance, strength_).argb); }

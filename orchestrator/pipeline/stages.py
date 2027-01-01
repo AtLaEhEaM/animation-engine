@@ -6,6 +6,7 @@ import contextlib, os, re, shutil, subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .. import filters
 from ..agents import PROMPT_VERSION, director, freeform, illustrator, infographics, manner, researcher, reviewer, stylist, writer
 from ..documents import digest, file_digest, intact, problems, read_json, read_or_none, require, write_json
 from ..drawings import Drawings
@@ -473,6 +474,8 @@ def timeline(ctx):
     for item in project["objects"]:  # What the person chose for the characters, kept in the project so that it stays reproducible.
         if item["type"] == "character" and ctx.cast(item["character"]).get("look"):  # Also their doubles in scenes.
             item["look"] = ctx.cast(item["character"])["look"]
+    if filters.active(ctx.config):
+        project["filters"] = filters.active(ctx.config)
     write_json(ctx.out / "project.json", project)
     write_json(ctx.out / "timeline/timeline.json", read_json(folder / "timeline/timeline.json"))
     shutil.rmtree(folder, ignore_errors=True)
@@ -633,7 +636,7 @@ def packaging(ctx):
 BRIEF, SHEET, SCRIPT, STORY, BOARD, REVIEW = "brief/brief.json", "brief/fact_sheet.json", "script/script.json", "script/story_chunks.json", "storyboard/storyboard.json", "script/script_review.json"
 FILES = ["project.json", "timeline/timeline.json"]
 voices = lambda ctx: [ctx.tts.name, *(ctx.voice_of(who) for who in ("balthazar", "octopus"))]
-looks = lambda ctx: [ctx.cast(who).get("look") for who in ("balthazar", "octopus")]
+looks = lambda ctx: [*(ctx.cast(who).get("look") for who in ("balthazar", "octopus")), *filters.active(ctx.config)]
 STAGES = [
     Stage("topic", topic, settings=lambda ctx: ctx.brief),
     Stage("research", research, [BRIEF], model=True, settings=lambda ctx: ctx.config["research"]),

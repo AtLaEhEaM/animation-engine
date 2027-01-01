@@ -85,10 +85,10 @@ for (const [id, key] of [["draw-missing", "draw_missing"], ["auto-review", "auto
     box.disabled = false;
 };
 
-// ---- The two tabs ----
+// ---- The tabs ----
 
-const TABS = ["images", "sounds"];
-let tab = location.hash === "#sounds" ? "sounds" : "images", last;
+const TABS = ["images", "sounds", "filters"];
+let tab = TABS.find(name => location.hash === `#${name}`) ?? "images", last, active;
 function choose(name, focus) {
     tab = name;
     history.replaceState(null, "", `#${name}`);
@@ -97,7 +97,7 @@ function choose(name, focus) {
 }
 for (const [place, name] of TABS.entries()) {
     $(`tab-${name}`).onclick = () => choose(name);
-    $(`tab-${name}`).onkeydown = event => { if (["ArrowLeft", "ArrowRight"].includes(event.key)) choose(TABS[1 - place], true); };
+    $(`tab-${name}`).onkeydown = event => { const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key]; if (step) choose(TABS.at((place + step) % TABS.length), true); };
 }
 $("filter").oninput = () => draw();
 
@@ -108,6 +108,9 @@ function draw() {
         $(`tab-${name}`).ariaSelected = String(name === tab);
         $(`tab-${name}`).tabIndex = name === tab ? 0 : -1;
     }
+    $("filters").hidden = tab !== "filters";
+    $("shown").hidden = $("add").hidden = tab === "filters";
+    if (tab === "filters") return drawFilters();
     $("shown").setAttribute("aria-labelledby", `tab-${tab}`);
     if (!last) return;
     const { inbox, model } = last, images = tab === "images";
@@ -152,14 +155,45 @@ function draw() {
     show($("removed-list"), removed, () => removed.map(each => make("article", { className: "panel asset" }, each.drawn ? view(drawn(each), {}) : null, make("strong", { textContent: each.name }),
         make("div", { className: "row" }, each.drawn ? button("Put it back", act(each, "approve", { name: each.name, called: each.called })) : null, button("Draw it again", act(each, "again"))))));
 }
+
+const FILTERS = { hand_drawn: "Hand-drawn", dots: "Dots" };
+function drawFilters() {
+    if (!active) return;
+    for (const name of Object.keys(FILTERS)) {
+        const box = $(`filter-${name}`);
+        if (box.dataset.saving) continue;
+        box.disabled = false;
+        box.checked = active.includes(name);
+    }
+    const on = Object.keys(FILTERS).filter(name => active.includes(name));
+    $("filter-says").textContent = on.length ? `New videos look like this, with ${on.map(name => FILTERS[name]).join(" and ")}:` : "No filter is on, so new videos look like this:";
+    const source = `/img/filters/${on.join("_") || "none"}.jpg`, sample = $("filter-sample");
+    if (sample.getAttribute("src") !== source) sample.src = source;
+    sample.alt = on.length ? `A scene with ${on.map(name => FILTERS[name]).join(" and ")}` : "A scene without a filter";
+    sample.hidden = false;
+}
+for (const name of Object.keys(FILTERS)) $(`filter-${name}`).onchange = async event => {
+    const box = event.target;
+    box.dataset.saving = "yes";
+    box.disabled = true;
+    try {
+        ({ active } = await ask("/filters", { name, on: box.checked }));
+        trouble("");
+    } catch (error) {
+        trouble(error.message);
+    }
+    delete box.dataset.saving;
+    drawFilters();
+};
 const asset = each => make("article", { className: "panel asset" }, view(`/api/studio/assets/library/${each.id}/${each.version}`, each), make("strong", { textContent: each.id }),
     make("span", { className: "quiet", textContent: `${NAMES[each.type] ?? each.type}, version ${each.version}, ${facts(each)}` }));
 
 async function load() {
-    const [inbox, all, model] = await Promise.all([ask("/assets/inbox"), ask("/assets/library"), ask("/assets/drawings")]);
+    const [inbox, all, model, filters] = await Promise.all([ask("/assets/inbox"), ask("/assets/library"), ask("/assets/drawings"), ask("/filters")]);
     online(true);
     library = all.assets;
     last = { inbox, model };
+    active = filters.active;
     $("generate").hidden = !inbox.image_model;
     draw();
 }

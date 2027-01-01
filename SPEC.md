@@ -508,7 +508,7 @@ Each error or warning has `code`, `severity` and `message`, plus whichever apply
 | Time | `E_TIME_REF_CYCLE`, `E_CLIP_OUT_OF_RANGE`, `E_CLIP_OVERLAP`, `E_CHANNEL_CONFLICT`, `E_CHUNK_COVERAGE`, `E_SHOT_COVERAGE`, `E_CAMERA_CROSSES_SHOT`, `E_PRESET_STAGE_MISMATCH`, `E_DURATION_LIMIT` |
 | Media | `E_ASSET_UNKNOWN`, `E_ASSET_MISSING`, `E_ASSET_HASH`, `E_ASSET_FORMAT`, `E_AUDIO_DURATION`, `E_DIALOGUE_OVERLAP`, `E_GLYPH_MISSING` |
 | Running | `E_PATH_FORBIDDEN`, `E_NOT_PERMITTED`, `E_IO`, `E_FFMPEG`, `E_VERIFY`, `E_CANCELLED`, `E_BUSY`, `E_GPU`, `E_INTERNAL` |
-| Warnings | `W_NO_GPU`, `W_ENCODER_FALLBACK`, `W_LOUDNESS`, `W_TEXT_TOO_SMALL`, `W_OUTSIDE_SAFE_AREA`, `W_UNNATURAL_SPEED`, `W_CHARACTER_COVERS_CONTENT`, `W_AUDIO_CLIPPING`, `W_ASSET_DEPRECATED`, `W_LONG_STILL` |
+| Warnings | `W_NO_GPU`, `W_NO_FILTERS`, `W_ENCODER_FALLBACK`, `W_LOUDNESS`, `W_TEXT_TOO_SMALL`, `W_OUTSIDE_SAFE_AREA`, `W_UNNATURAL_SPEED`, `W_CHARACTER_COVERS_CONTENT`, `W_AUDIO_CLIPPING`, `W_ASSET_DEPRECATED`, `W_LONG_STILL` |
 
 `W_CHARACTER_COVERS_CONTENT` is sampled every 200 ms and comes after three samples in a row, in shots that do not zoom in on a part. `W_LONG_STILL` comes from a render that finds the same picture for more than 1.5 s. The orchestrator adds `E_STAGE`, for a stage that failed for a reason outside the engine, and `W_PRODUCTION`, for what a production report should tell a person.
 
@@ -589,6 +589,16 @@ The painter in `renderer.cpp` draws through the `Canvas` interface and does not 
 - **Checking a computer.** `animator gpu-check <dir>` draws up to 60 frames both ways and reports whether the GPU repeats itself exactly, how far it is from the CPU, and the time per frame. It fails if the frames are not repeatable or are under 45 dB.
 
 New drawing code must go through `Canvas`, with no Blend2D images or contexts of its own, or it will be missing on the GPU.
+
+### 12.2 Filters
+
+`filters` in `project.json` lists styles for the whole finished picture, applied in this order: `hand_drawn` (rough ink lines, warm paint, hatching; drawn anew about seven times a second) and `dots` (small dots on pale paper). Without the list nothing changes.
+
+- Each filter is two full-screen steps after the frame is painted. The first writes what it finds around each pixel (outlines, or how close the dots stand) into alpha, the second draws.
+- The frame also carries a layer that marks things in red and letters in yellow (`SubjectsCanvas`); what is on the layers `background` and `wall` is scenery. So dots gather on things, and letters stay readable. A light text that stands on the pale paper itself becomes dark.
+- Lengths are in units of the canvas, so a small preview shows the same strokes. All chance comes from whole numbers, the place and the time, so a frame is always the same on one graphics card.
+- The CPU does not draw filters. It draws the plain picture and warns with `W_NO_FILTERS`.
+- `content_hash` leaves them out, so that `W_LONG_STILL` still finds a picture in which nothing happens. The key of a cached chunk has them, and where the chunk starts.
 
 ## 13. Orchestrator
 
@@ -740,6 +750,7 @@ ASP.NET Core with Razor Pages and small plain JavaScript modules. It has no data
 | A video (`/videos/{id}`) | Steps, the question at a checkpoint, player, script with its parts, contact sheet, files, log |
 | New video (`/new`) | The brief |
 | System prompts (`/prompts`) | What the language model is told at each step, to read and to change. Changes are kept in `settings/prompts.json`, which an update must keep. Only what the built-in prompt fills in can be filled in; if a change cannot be used, the built-in prompt is, with a warning |
+| Filters (a tab of `/assets`) | A switch for each filter of section 12.2. They are kept in `settings/filters.json`, which an update must keep, and the stage `timeline` writes them into `project.json` |
 | Characters, Library (`/assets`), Publish, Settings | Below; the library and its inbox; section 14.1; the settings and what is missing |
 
 A stage shows its status and its `activity`, which tells "waiting for the model" from "rendering frames". Progress is shown only when a real count exists (frames, chunks, lines). Otherwise the page shows elapsed time.

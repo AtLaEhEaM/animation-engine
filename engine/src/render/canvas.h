@@ -41,6 +41,9 @@ public:
     virtual void end_layer(double opacity) = 0;
     virtual void end_layer(const BLPoint (&corners)[4]) = 0;
     virtual void end_layer(const BLPath& outline) = 0;
+
+    // Whether what follows is only behind the things that a picture is about. True at first.
+    virtual void scenery(bool) {}
 };
 
 // Draws at once, on the CPU, into `target`. Call finish() before using the image.
