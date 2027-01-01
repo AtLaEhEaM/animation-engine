@@ -99,7 +99,8 @@ WORLD = {
     # Food
     "sandwich": (190, "sandwich, toast, lunch, breakfast", "round_box 50 24 110 32 tan; stick 50 44 120 10 green; stick 50 54 108 10 red; stick 50 64 114 10 yellow; round_box 50 82 110 28 tan"),
     "chocolate": (230, "chocolate, chocolate bar, candy, sweets, cocoa", "round_box 50 50 78 100 dark_brown; box 32 20 28 24 brown; box 68 20 28 24 brown; box 32 48 28 24 brown; box 68 48 28 24 brown; box 50 84 84 40 red; stick 50 84 60 7 gold"),
-    "pasta": (200, "pasta, spaghetti, noodles, noodle, rice bowl, bowl, ramen, soup, rice", "squiggle 50 24 78 22 yellow thick=8; squiggle 50 34 84 20 yellow thick=8; circle 36 18 18 18 red; circle 62 14 18 18 red; bowl 50 72 116 56 blue; stick 50 46 120 7 white; stick 92 2 4 70 silver 30"),
+    "pasta": (200, "pasta, spaghetti, noodles, noodle, ramen", "squiggle 50 24 78 22 yellow thick=8; squiggle 50 34 84 20 yellow thick=8; circle 36 18 18 18 red; circle 62 14 18 18 red; bowl 50 72 116 56 blue; stick 50 46 120 7 white; stick 92 2 4 70 silver 30"),
+    "bowl": (190, "bowl, bowl of water, soup bowl, rice bowl, soup, rice, porridge", "bowl 50 66 120 66 blue; circle 50 34 122 26 white; circle 50 34 96 15 teal flat; stick 50 97 46 9 navy"),
     "cherry": (200, "cherry, cherries, berry, berries, strawberry", "stick 38 32 4 56 dark_green 20; stick 62 32 4 56 dark_green -20; leaf 66 6 40 20 green -10; circle 26 74 46 46 red; circle 76 74 46 46 red; leaf 18 66 14 7 white -40 flat; leaf 68 66 14 7 white -40 flat"),
     "carrot": (220, "carrot, carrots, vegetable, vegetables", "leaf 50 0 44 14 green 90; leaf 36 4 40 13 green 60; leaf 64 4 40 13 green 120; triangle 50 62 40 86 orange 180; stick 42 40 16 3 brown; stick 56 54 14 3 brown; stick 48 72 10 3 brown"),
     "tomato": (190, "tomato, tomatoes, ketchup", "circle 50 56 102 86 red; star 50 20 44 30 green; stick 50 10 6 16 dark_green; leaf 24 44 22 9 white -50 flat"),

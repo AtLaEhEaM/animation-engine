@@ -243,6 +243,7 @@ class Compiler:
                 continue
             kept.append((ms if kept else 0, shot))
         self.cuts, scenes = [], {visual["id"] for chunk in self.board["chunks"] for visual in chunk["visuals"] if visual["component"] == "scene"}
+        named = {visual["id"] for chunk in self.board["chunks"] for visual in chunk["visuals"] if visual["id"] in scenes and (self.tall or any(thing.get("label") for thing in visual["props"].get("things", [])))}
         self.walks()
         for (ms, shot), stop in zip(kept, [ms for ms, _ in kept[1:]] + [self.end]):
             stage = self.rooms[shot["place"]] if shot["stage"] == "studio" else shot["stage"] if shot["stage"] in SPECIAL else "s_" + shot["stage"]
@@ -255,7 +256,7 @@ class Compiler:
             shocked = shot["stage"] in ("shock", "panic")
             self.clip(f"{shot['id']}_wobble", type="action", target="camera", action="wobble", start_ms=ms, duration_ms=stop - ms, params={"amplitude": 20, "frequency": 1.6, "tilt": 1.2} if shocked else {"amplitude": 8})
             focus = shot.get("focus")
-            if focus and f"{shot['id']}_focus" not in self.dropped and shot["stage"] in scenes and self.board["format"] == "vertical":  # Going to the thing would push its name into the captions.
+            if focus and f"{shot['id']}_focus" not in self.dropped and shot["stage"] in named:  # Going to the thing would push its name into the captions.
                 self.clip(f"{shot['id']}_focus", type="action", target="camera", action="zoom", start_ms=ms, duration_ms=min(400, stop - ms), params={"zoom": 1.12})
             elif focus and f"{shot['id']}_focus" not in self.dropped:
                 self.clip(f"{shot['id']}_focus", type="action", target="camera", action="focus", start_ms=ms, duration_ms=min(400, stop - ms), params={"at": focus.replace("#", "_"), "margin": 170} if shot["stage"] in scenes else {"at": focus, "margin": 300})

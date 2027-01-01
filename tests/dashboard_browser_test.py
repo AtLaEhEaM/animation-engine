@@ -71,7 +71,15 @@ def use(page, shot):
 
     # A topic goes in.
     page.get_by_role("link", name="New video", exact=True).first.click()
-    page.get_by_label("What should it explain?").fill("Binary search")
+    kind = page.get_by_label("What kind of video?")
+    kind.locator("option[value=own]").wait_for(state="attached")
+    assert page.get_by_label("They may swear").is_checked() and not page.get_by_label("Describe your kind of video").is_visible()
+    kind.select_option("own")
+    assert page.get_by_label("Describe your kind of video").is_visible() and not page.get_by_label("They may swear").is_checked()
+    page.get_by_label("How long?").select_option("180000")
+    kind.select_option("roast")
+    assert page.get_by_label("How long?").input_value() == "50000" and page.get_by_label("They may swear").is_checked(), "a roast is never that long"
+    page.get_by_label("What is it about?").fill("Binary search")
     page.get_by_label("Wishes").fill("Use a phone book.\nKeep it <b>short</b>.")
     page.get_by_label("Vertical, for Shorts").check()
     page.get_by_label("the script").check()

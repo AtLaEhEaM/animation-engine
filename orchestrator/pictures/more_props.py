@@ -102,7 +102,7 @@ MORE = {
     "banana": (220, "banana, bananas", "smile 50 48 104 70 yellow thick=26; stick -2 14 8 14 dark_brown; stick 102 14 8 14 dark_brown"),
     "burger": (240, "burger, hamburger, fast food, calories, food, meal", "half_circle 50 24 112 46 tan; squiggle 50 52 116 14 green thick=8; round_box 50 64 112 18 dark_brown; box 50 53 108 7 yellow; round_box 50 84 108 22 tan; circle 34 16 5 4 cream flat; circle 54 10 5 4 cream flat; circle 72 18 5 4 cream flat"),
     "bread": (210, "bread, loaf, toast, bakery, flour, wheat", "round_box 50 60 124 58 tan; cloud 50 36 130 44 brown; stick 26 36 5 24 cream 30; stick 50 34 5 24 cream 30; stick 74 36 5 24 cream 30"),
-    "egg": (240, "egg, eggs, boiled egg", "drop 50 50 90 112 cream; leaf 32 60 26 11 white 70 flat"),
+    "egg": (240, "egg, eggs, boiled egg", "circle 50 50 78 100 cream; leaf 34 30 26 11 white -60 flat"),
     "milk": (290, "milk, carton, milk carton, dairy", "box 50 62 62 76 white; trapezoid 50 16 62 22 blue; box 50 3 46 9 blue; box 50 66 62 26 blue flat; drop 50 66 14 18 white"),
     "cheese": (210, "cheese", "triangle 50 26 126 40 yellow; box 50 64 126 42 yellow; circle 24 62 17 17 orange; circle 60 74 13 13 orange; circle 90 58 19 19 orange"),
     "ice_cream": (320, "ice cream, dessert, sweet, sugar", "triangle 50 76 48 74 tan 180; circle 36 30 42 42 pink; circle 64 30 42 42 cream; circle 50 8 42 42 brown; circle 50 -14 12 12 red"),
