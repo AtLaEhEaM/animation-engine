@@ -16,6 +16,7 @@ def dressed(color, skin="skin"):
 WORLD = {
     # People
     "woman": (390, "woman, women, lady, mother, girl, wife, sister, daughter, aunt", "round_box 50 32 58 54 brown; " + dressed("purple") + "; half_circle 50 11 46 20 brown"),
+    "boy": (370, "boy, boys, son, brother, schoolboy, nephew", someone("red") + "; half_circle 50 10 46 22 orange; stick 50 64 42 6 white; stick 64 13 32 6 blue"),
     "grandmother": (360, "grandmother, grandma, granny, old woman, old lady, elderly", "circle 50 2 22 20 silver; " + dressed("teal") + "; half_circle 50 11 46 20 silver; ring 42 28 15 14 dark_grey thick=2; ring 58 28 15 14 dark_grey thick=2"),
     "old_man": (380, "old man, grandfather, grandpa, elder, hermit, monk", someone("brown", "dark_grey") + "; half_circle 50 48 34 30 white 180; smile 50 37 12 5 black thick=2; stick 90 76 5 60 dark_brown"),
     "queen": (390, "queen, empress, royal", "round_box 50 34 56 54 gold; " + dressed("red") + "; triangle 36 4 14 20 gold; triangle 50 1 15 26 gold; triangle 64 4 14 20 gold; box 50 12 44 7 gold; circle 50 12 6 6 blue"),
@@ -111,6 +112,11 @@ WORLD = {
     "beer": (230, "beer, pint, pub, mug of beer", "ring 92 56 36 46 silver thick=8; box 50 58 66 84 gold; stick 36 62 4 48 yellow flat; stick 50 62 4 48 yellow flat; stick 64 62 4 48 yellow flat; cloud 50 14 80 34 white"),
     # At home
     "sofa": (230, "sofa, couch, armchair, living room", "round_box 50 40 130 62 teal; round_box 50 70 110 30 green; round_box -12 62 24 54 teal; round_box 112 62 24 54 teal; stick 0 94 7 14 dark_brown; stick 100 94 7 14 dark_brown; stick 50 52 3 40 dark_green"),
+    "potato": (230, "potato, potatoes, spud", "circle 50 56 96 66 tan; circle 30 46 7 5 brown flat; circle 58 40 7 5 brown flat; circle 72 62 7 5 brown flat; circle 42 70 7 5 brown flat"),
+    "crisps": (320, "crisps, crisp, potato crisp, potato crisps, potato chips, bag of crisps", "leaf 26 2 40 26 yellow -35; leaf 52 -6 42 28 gold 10; leaf 76 4 40 26 yellow 40; round_box 50 62 78 100 red; box 50 16 78 10 orange; box 50 108 78 10 orange; circle 50 62 54 54 white; leaf 50 62 42 28 yellow -20"),
+    "match": (330, "match, matches, matchstick, matchbox", "stick 50 74 9 90 tan; flame 50 18 44 62 orange; flame 50 26 24 36 yellow; circle 50 34 14 18 red"),
+    "microwave": (260, "microwave, microwaves, microwave oven", "round_box 50 54 140 84 silver; round_box 34 54 88 62 black; round_box 34 54 72 46 orange flat; leaf 34 66 44 12 white; circle 34 58 24 14 brown; box 101 32 24 12 green; circle 101 54 11 11 dark_grey; circle 101 72 11 11 dark_grey"),
+    "x_ray": (340, "x-ray, x ray, x-rays, x-ray picture, radiograph", "round_box 50 54 92 116 navy; round_box 50 54 78 102 black flat; stick 42 92 7 22 white flat; stick 56 92 7 22 white flat; circle 49 70 32 26 white flat; stick 32 44 6 30 white -14 flat; stick 44 36 6 36 white -4 flat; stick 56 36 6 36 white 4 flat; stick 68 46 6 28 white 16 flat; stick 76 70 6 24 white 48 flat; circle 49 70 18 12 navy flat"),
     "oven": (300, "oven, stove, cooker, kitchen", "box 50 54 88 100 silver; box 50 14 88 18 dark_grey; circle 22 14 9 9 red; circle 40 14 9 9 white; circle 60 14 9 9 white; circle 78 14 9 9 white; round_box 50 64 66 52 black; round_box 50 64 52 38 orange flat; stick 50 32 62 5 dark_grey"),
     "bathtub": (230, "bathtub, bath, shower, bathroom, soap", "circle 20 18 22 22 white; circle 42 8 28 28 white; circle 66 16 24 24 white; circle 84 22 17 17 white; bowl 50 62 140 58 white; stick 50 34 152 11 silver; stick 14 94 9 14 gold; stick 86 94 9 14 gold; hook 118 14 24 34 silver thick=7"),
     "candle": (230, "candle, candles, candlelight", "flame 50 10 20 34 orange; flame 50 15 10 20 yellow; stick 50 30 3 13 black; box 50 64 28 64 cream; drop 40 46 9 22 white; leaf 50 96 72 11 gold"),
