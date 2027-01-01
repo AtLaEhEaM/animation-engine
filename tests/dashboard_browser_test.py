@@ -161,7 +161,7 @@ def use(page, shot):
 
     # Filters are switched one by one, and stay as they were left.
     page.get_by_role("tab", name="Filters").click()
-    drawn, dots = page.get_by_role("switch", name="Hand-drawn"), page.get_by_role("switch", name="Dots")
+    drawn, dots = page.get_by_role("switch", name="Hand-drawn"), page.get_by_role("switch", name="Splats")
     expect(drawn).to_be_enabled()
     expect(page.locator("#add")).to_be_hidden()
     for switch, sample in ((drawn, "hand_drawn"), (dots, "hand_drawn_dots")):

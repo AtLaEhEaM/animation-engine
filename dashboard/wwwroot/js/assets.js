@@ -156,7 +156,7 @@ function draw() {
         make("div", { className: "row" }, each.drawn ? button("Put it back", act(each, "approve", { name: each.name, called: each.called })) : null, button("Draw it again", act(each, "again"))))));
 }
 
-const FILTERS = { hand_drawn: "Hand-drawn", dots: "Dots" };
+const FILTERS = { hand_drawn: "Hand-drawn", dots: "Splats" };
 function drawFilters() {
     if (!active) return;
     for (const name of Object.keys(FILTERS)) {
