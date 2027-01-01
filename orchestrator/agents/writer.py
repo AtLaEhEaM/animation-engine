@@ -2,7 +2,9 @@
 import math, re
 
 from ..feedback import block, fault
+from ..kinds import DEFAULT_LENGTH, length_of, swears
 from ..pipeline.moves import NAMES
+from ..pipeline.pace import size
 from ..providers.spoken import UNITS
 from . import CHANNEL, bullets, many, obj, one_of, text
 from .doubts import mixed_up, numbers
@@ -10,8 +12,6 @@ from .researcher import as_text
 from .subject import climbing, programming
 
 ACTIONS = {"balthazar": ["gesture", "shrug", "think", "point", "check_watch", "react", "jump", "look_at", *NAMES["balthazar"]], "octopus": ["explain", "point", "think", "react", "jump", "wave", "look_at", *NAMES["octopus"]]}
-LEAST, MOST = 100, 160  # Words. ASKED is what the writer is told, a little less, because models overshoot; the length of the recording decides.
-ASKED = "110 to 150"
 # Signs that are said. A minus stands between numbers or single letters; any other dash is a pause.
 SPOKEN = ((r"(\w)\((?!s\))([^()]+)\)", r"\1 of \2"), (r"\s*\u00d7\s*|(?<=[\w)])\*(?=[\w(])|(?<=[\w)]) \* (?=[\w(])", "times"), (r"(?<![!<>=])\s*(?<![!<>=])={1,3}(?![=>])\s*", "equals"), (r"(?<=[\w)])\s*\+\s*(?=[\w(])", "plus"),
           (r"(?<=\d) [-\u2212\u2013] (?=\d)|(?<=\b[a-z])\s?[-\u2212\u2013]\s?(?=\d)|(?<=\b[A-Za-z]) [-\u2212\u2013] (?=[A-Za-z]\b)", "minus"))
@@ -25,12 +25,13 @@ WRITTEN = ((r"\s*(?:\u2192|[-=]>)\s*", " to "), (r"\s*(?:!==?|\u2260)\s*", " != 
 EXAMPLE = """OCTOPUS: You just put a fork in the microwave.
 OCTOPUS: Your whole damn kitchen is about to explode.
 BALTHAZAR: It said three minutes on the box!"""
+SWEARS = '"what the hell is", "a fucking" thing, "holy shit, that is" or "your damn" thing'
 LINE = re.compile(r"line_\d+")
 MOST_FAULTS = 8  # Lines that are written anew at a time.
 ALONE = re.compile(r"[.!?,]\s*(?:fuck|shit|damn|hell|ass|crap)\W*$", re.I)
 ABOUT = {"octopus": r"\b(?:Balthazar(?:'s| is| has| was)|Octavius(?:'s)? )", "balthazar": r"\b(?:Octavius(?:'s| is| has| was)|Balthazar(?:'s)? )"}
 SPEAKER = re.compile(r"^\W*(balthazar|lord octavius|octavius|octopus)\W*:\s*", re.I)
-SWEARING = re.compile(r"\b(?:\w*fuck\w*|\w*shit\w*|damn\w*|goddamn|hell|\w*ass(?:es|hole)?|bastards?|crap\w*|piss\w*|bloody|bitch\w*)\b", re.I)
+SWEARING = re.compile(r"\b(?:\w*fuck\w*|\w*shit\w*|damn\w*|goddamn|hell|(?:dumb|bad|jack|smart|lazy|fat|hard|half|kick)?-?ass(?:es|holes?)?|bastards?|crap\w*|piss\w*|bloody|bitch\w*)\b", re.I)
 
 
 def plain(text):
@@ -94,17 +95,19 @@ def plan(ask, brief, sheet, previous=None, wrong=()):
     """The formula of every video, filled in for this topic: what the viewer just did, the absurd consequence, how it
     comes to that step by step, and how to avoid it. A clock and a counter only run where something really piles up."""
     clocked = climbing(brief["topic"], as_text(sheet))
+    fewest = max(2, (3 if clocked else 4) + round((length_of(brief) - DEFAULT_LENGTH) / 20000))  # A longer video has more steps, not longer ones.
+    most = int(fewest + 1)
     third = "a clock runs, a counter climbs, and it gets worse and worse until the disaster is there" if clocked else "step by step, each with a real fact about how the thing works, and each closer to the disaster"
     heap = f"""- counter: what piles up while it gets worse, one or two words in the plural. Something solid that one could trip over, such as boxes, letters, bills or people. Not an event such as an error, a leak or an attack. They have to come from the mistake itself: whoever does not make it has none of them.
 - rate, per: how many of them come in one second, minute, hour or day in a busy real case. A number that is possible{"" if programming(brief["topic"]) else ", and that stands in the facts"}.
 - growth: why the mistake brings so many of them, one true sentence.
-- steps: three or four moments, each later than the one before. number and time: when it is, for example 1 and minute. The last is at least {CLIMB} times as late as the first. How many there are by then is calculated from the rate, so do not write numbers. happens: what is true at that moment and why, one short sentence of plain fact, with a new fact in every step, so that all steps together explain the whole thing. seen: what the heap or the crowd does to Balthazar at that moment, big and funny."""
-    facts = """- steps: four or five facts, in the order in which one leads to the next. Together they are the answer. thing: the one real part or thing that this step is about, one to three words, such as a part of a machine or an organ. A different one in every step. happens: what it does and what follows from that, one whole sentence that somebody who never heard of it understands, with its real number if there is one. seen: how that brings Balthazar one step closer to the disaster, big and funny. Invent no numbers, no times and no statistics."""
+- steps: {fewest} to {most} moments, each later than the one before. number and time: when it is, for example 1 and minute. The last is at least {CLIMB} times as late as the first. How many there are by then is calculated from the rate, so do not write numbers. happens: what is true at that moment and why, one short sentence of plain fact, with a new fact in every step, so that all steps together explain the whole thing. seen: what the heap or the crowd does to Balthazar at that moment, big and funny."""
+    facts = f"""- steps: {fewest} to {most} facts, in the order in which one leads to the next. Together they are the answer. thing: the one real part or thing that this step is about, one to three words, such as a part of a machine or an organ. A different one in every step. happens: what it does and what follows from that, one whole sentence that somebody who never heard of it understands, with its real number if there is one. seen: how that brings Balthazar one step closer to the disaster, big and funny. Invent no numbers, no times and no statistics."""
     prompt = f"""{CHANNEL}
 
 Every video follows one formula:
 1. An absurd accusation: Octavius tells Balthazar what he just did.
-2. An absurd consequence, which just happened or is about to happen. Swearing is welcome.
+2. An absurd consequence, which just happened or is about to happen.{' Swearing is welcome.' if swears(brief) else ''}
 3. Why that happens: {third}.
 4. How to avoid it.
 At the end the viewer has laughed, and can answer the question of the topic.
@@ -122,7 +125,7 @@ The facts:
 - mistake: the one concrete thing that people do wrong with this, or do without knowing better. Something he does with his hands, not something he thinks. If the topic only asks what something is, he buys, uses or breaks one and has no idea what is inside, for example. If it is an attack, it is what the victim does.
 - truth: what this really leads to. One sentence.
 - statement: the accusation, at most 10 words. It begins with "You just", names the action from the mistake, and sounds like a crime. Never "You just thought" or "You just assumed".
-- consequence: something terrible for him, at most 10 words, with fucking, damn or shit inside the sentence, the way people really talk. A wild exaggeration of the truth, about a thing or a person that everybody can picture: something burns, explodes, drowns, gets buried, robbed or fired. Not a technical term.
+- consequence: something terrible for him, at most 10 words{', with fucking, damn or shit inside the sentence, the way people really talk' if swears(brief) else ', without any swearing'}. A wild exaggeration of the truth, about a thing or a person that everybody can picture: something burns, explodes, drowns, gets buried, robbed or fired. Not a technical term.
 {heap if clocked else facts}
 - fix: what exactly to do instead, and why that works. One or two sentences with the actual name of the thing to use.
 - joke: a silly detail that belongs to this story and can come back at the end. One sentence.
@@ -132,9 +135,9 @@ First give three pitches: three different accusations, each with its consequence
 Only the exaggeration in statement, consequence, seen and joke is invented. Mistake, truth, growth, happens and fix have to be true."""
     if previous:
         prompt += block(wrong, previous)
-    counting = dict(counter=text(30), rate={"type": "integer", "minimum": 1, "maximum": 1000000}, per=one_of(TIMES), growth=text(200), steps=many(obj(number={"type": "integer", "minimum": 1, "maximum": 999}, time=one_of(TIMES), happens=text(200), seen=text(160)), 3, 4))
+    counting = dict(counter=text(30), rate={"type": "integer", "minimum": 1, "maximum": 1000000}, per=one_of(TIMES), growth=text(200), steps=many(obj(number={"type": "integer", "minimum": 1, "maximum": 999}, time=one_of(TIMES), happens=text(200), seen=text(160)), fewest, most))
     schema = obj(pitches=many(obj(statement=text(130), consequence=text(130)), 3, 3), answer=text(260), must_say=many(text(24), 2, 4), mistake=text(160), truth=text(200), statement=text(130), consequence=text(130),
-                 **(counting if clocked else {"steps": many(obj(thing=text(30), happens=text(200), seen=text(160)), 4, 5)}), fix=text(260), joke=text(160))
+                 **(counting if clocked else {"steps": many(obj(thing=text(30), happens=text(200), seen=text(160)), fewest, most)}), fix=text(260), joke=text(160))
     answer = ask("story editor", prompt, schema, "You invent absurd, funny stories that teach something true.", think=True)
     answer.update({name: answer[name].rstrip(" *,") for name in ("statement", "consequence")})
     if not clocked:
@@ -173,7 +176,7 @@ def counted(text, counter):
     return bool(thing and re.search(rf"\b{amount}\b(?:\s+(?:of\s+)?[\w-]+){{0,2}}?\s+{thing}s?\b", text, re.I))
 
 
-def flaws(idea, sheet=None):
+def flaws(idea, sheet=None, swearing=True):
     """What code can see in the idea."""
     out = []
     if "counter" in idea:
@@ -187,7 +190,7 @@ def flaws(idea, sheet=None):
         out.append(fault("the accusation is not about what he did", field="statement", wrote=idea["statement"], fix='begin with "You just"'))
     if re.match(r"you(?: just|'ve just)? (?:thought|assumed|believed|think|assume|believe|said|claimed)\b", idea["statement"], re.I):
         out.append(fault("this is an opinion, and nobody can see it", field="statement", wrote=idea["statement"], fix="accuse him of something that he did with his hands"))
-    if not SWEARING.search(idea["consequence"]):
+    if swearing and not SWEARING.search(idea["consequence"]):
         out.append(fault("the consequence is too polite", field="consequence", wrote=idea["consequence"], fix="say it with fucking, damn or shit in the middle of the sentence, for example before the thing that explodes"))
     foreign = re.findall(r"[^\u0000-\u024f\u2000-\u22ff]+", " ".join([*(value for value in idea.values() if isinstance(value, str)), *(step[key] for step in idea["steps"] for key in ("happens", "seen"))]))
     if foreign:
@@ -259,7 +262,7 @@ def script(ask, brief, sheet, cast, revision, idea, previous=None, changes=()):
 
     prompt = f"""{CHANNEL}
 
-Write the dialogue of a video of about a minute.
+Write the dialogue of a video of {size(length_of(brief)).spoken}.
 
 Topic: {brief['topic']}
 Audience: {brief['audience']}
@@ -271,7 +274,7 @@ The story, which you turn into dialogue:
 {as_idea(idea)}
 
 How such a video begins, from one about something else. Use none of these words:
-{EXAMPLE}
+{EXAMPLE if swears(brief) else EXAMPLE.replace('damn ', '')}
 
 The form:
 - statement: Octavius says only the accusation, dry and certain, like a doctor with bad news. consequence: he says only the consequence. reaction: Balthazar defends himself or panics.
@@ -283,7 +286,7 @@ The form:
 Rules:
 - {"Every line has 5 to 12 words." if climbs(idea) else "What Octavius explains in a step has 10 to 18 words, every other line 5 to 12."} It is a short video, so leave out everything that is not needed. Every line is a whole sentence with a verb, and ends with a full stop, a question mark or an exclamation mark. Never a heading with a colon, never a list of keywords.
 - The viewer has never heard of any of this. Octavius says what a thing is and what it does before he uses its name for anything else.
-- They swear like friends who have worked all night, in three to six lines, never at a group of people. The swear word stands inside the sentence, as in "what the hell is", "a fucking" thing, "holy shit, that is" or "your damn" thing, and never alone at the end.
+- {"They swear like friends who have worked all night, in three to six lines, never at a group of people. The swear word stands inside the sentence, as in "+ SWEARS + ", and never alone at the end." if swears(brief) else "Nobody swears, not even mildly."}
 - They talk to each other: Octavius says "you" to Balthazar and never tells about him.
 - Present tense. Short sentences. Dry humour. Concrete things that can be seen and drawn, with their actual names and numbers. No greeting, no introduction, no "Exactly!", and no line that only repeats what was just said.
 - Balthazar never explains.
@@ -316,16 +319,22 @@ Rules:
     return {"schema_version": "1.0", "kind": "script", "revision": revision, "title": decent(clean(answer["title"]) or brief["topic"]), "central_idea": sheet["central_idea"], "word_count": count_words(lines), "lines": lines}
 
 
-def mended(ask, document, revision, idea, changes):
-    """The script with new words in the lines that the changes name."""
+def broken(document, changes, answers=True):
+    """{line: what is wrong with it}, as many as can be written anew at a time. With `answers`, also the replies to them."""
     wrong = {}
     for change in changes:
         wrong.setdefault(LINE.match(change)[0], []).append(change)
     wrong = {id: said for id, said in wrong.items() if any(line["id"] == id and "gauge" not in line for line in document["lines"])}
     wrong = dict(list(wrong.items())[:MOST_FAULTS])
-    for line, answer in zip(document["lines"], document["lines"][1:]):  # An answer to words that are gone answers nothing.
+    for line, answer in zip(document["lines"], document["lines"][1:]) if answers else ():  # An answer to words that are gone answers nothing.
         if line["id"] in wrong and line["speaker"] == "octopus" and answer["speaker"] == "balthazar" and answer["id"] not in wrong:
             wrong[answer["id"]] = [fault(f"{line['id']} gets new words, and this has to answer them", line=answer["id"], says=answer["text"], fix=f"answer the new {line['id']}")]
+    return wrong
+
+
+def mended(ask, document, revision, idea, changes):
+    """The script with new words in the lines that the changes name."""
+    wrong = broken(document, changes)
     if not wrong:
         return {**document, "revision": revision}
     prompt = f"""{CHANNEL}
@@ -391,13 +400,13 @@ def asked_for(text):
     return " ".join(words) if 0 < len(words) <= 3 else None
 
 
-def faults(document, topic="", idea=None, facts=""):
+def faults(document, topic="", idea=None, facts="", allowed=size(), swearing=True):
     """What code can see. The writer has to mend these before anybody reviews the script."""
     out, lines, words = [], document["lines"], document["word_count"]
-    if words < LEAST:
-        out.append(fault("the script is too short", measured=f"It has only {words} words", allowed=ASKED, fix=f"add {125 - words} words by adding lines to the steps"))
-    if words > MOST:
-        out += shorter(document, words - MOST + 10)
+    if words < allowed.least:
+        out.append(fault("the script is too short", measured=f"It has only {words} words", allowed=allowed.asked, fix=f"add {round(allowed.least * 1.25) - words} words by adding lines to the steps"))
+    if words > allowed.most:
+        out += shorter(document, words - allowed.most + 10)
     known = numbers(f"{facts} {topic} {idea if climbs(idea or {}) else ''}") if facts else None
     spoken = " ".join(line["text"] for line in lines if line["speaker"] == "octopus")
     missing = [each for each in (idea or {}).get("must_say", []) if not said_in(each, spoken)]
@@ -407,7 +416,7 @@ def faults(document, topic="", idea=None, facts=""):
     seen, begins = {}, {}
     for place, line in enumerate(lines):
         here, count, key = {"line": line["id"], "says": line["text"]}, len(line["text"].split()), bare(line["text"])
-        if count > 18 and words <= MOST:
+        if count > 18 and words <= allowed.most:
             out.append(fault("the line is too long", **here, measured=f"{count} words", allowed="at most 12 words", fix="say only the most important part"))
         if not re.search(r"[.!?]\"?$", line["text"]):
             out.append(fault("the sentence is not complete", **here, fix="end it, with a full stop, a question mark or an exclamation mark"))
@@ -454,8 +463,10 @@ def faults(document, topic="", idea=None, facts=""):
             out.append(fault(f"it begins like {' and '.join(begins[begin][:2])}", **here, fix="begin differently, with another kind of joke"))
     texts = {line["id"]: line["text"] for line in lines}
     out += [fault(f"this repeats the words of {earlier}", line=later, says=texts[later], fix="say something new there") for earlier, later in repeated(lines)]
-    swearing = len(SWEARING.findall(" ".join(texts.values())))
-    if swearing < 2:
+    found = len(SWEARING.findall(" ".join(texts.values())))
+    if not swearing:
+        out += [fault("nobody swears in this video", line=line["id"], says=line["text"], fix="say it without the swear word") for line in lines if SWEARING.search(line["text"])]
+    elif found < 2:
         polite = [line for line in lines if not SWEARING.search(line["text"]) and (line["speaker"] == "balthazar" and line.get("part") == "step" or line.get("part") == "consequence")]
         out += [fault("this is too polite for two friends in a disaster", line=line["id"], says=line["text"], fix="swear inside the sentence, with fucking, damn, shit or what the hell") for line in polite[:3]]
     return out

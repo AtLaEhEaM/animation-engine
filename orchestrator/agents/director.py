@@ -6,6 +6,7 @@ never rests. The storyboard it writes is an ordinary file, so a person or a bett
 """
 import copy, re
 
+from ..kinds import DEFAULT_LENGTH
 from ..pipeline.moves import MOVES
 from ..pipeline.pace import GRID
 from .acting import SWEAR, Actor, punchy
@@ -26,14 +27,15 @@ def snap(ms):
     return round(ms / GRID) * GRID
 
 
-def outbursts(lines):
-    """The lines that Balthazar screams alone in the picture, his hands at his head: the loudest one of every video, and one more."""
+def outbursts(lines, least=1):
+    """The lines that Balthazar screams alone in the picture, his hands at his head: the loudest one of every video, and one more.
+    `least` is how loud the first has to be."""
     def loud(line):
         text = line["text"]
         return 3 * bool(re.search(r"\bwh(?:at|y|o|ere) the (?:hell|fuck)", text, re.I)) + 2 * (line["expression"] in SHOCKED) + ("!" in text) + bool(re.search(rf"\b(?:{SWEAR})\b", text, re.I)) + (line.get("part") == "consequence")
     found = []
     for number, line in sorted(enumerate(lines), key=lambda each: (-loud(each[1]), each[0])):
-        if line["speaker"] == "balthazar" and number < len(lines) - 1 and loud(line) >= (4 if found else 1) and all(abs(number - other) > 3 for other in found) and len(found) < PANICS:
+        if line["speaker"] == "balthazar" and number < len(lines) - 1 and loud(line) >= (4 if found else least) and all(abs(number - other) > 3 for other in found) and len(found) < PANICS:
             found.append(number)
     return {lines[number]["id"] for number in found}
 
@@ -43,7 +45,7 @@ def reaction(expression):
 
 
 class Director:
-    def __init__(self, script, story, visuals, words, starts, end, look=None):
+    def __init__(self, script, story, visuals, words, starts, end, look=None, cast="both"):
         """`visuals` has the picture of each chunk, `words` the word times of each line, `starts` when each line begins."""
         self.lines = {line["id"]: line for line in script["lines"]}
         self.order = [line["id"] for line in script["lines"]]
@@ -55,7 +57,10 @@ class Director:
         self.cuts = 0
         self.actor, self.answered, self.punched, self.last_answer = Actor(), 0, 0, None
         self.mark = "left_near_monitor"  # Where Balthazar is.
-        self.outbursts = outbursts(script["lines"])
+        self.cast = cast
+        self.seen_ones = {"both": ("balthazar", "octopus"), "narrator": ()}.get(cast, (cast,))  # The characters that can be seen.
+        self.actor.alone = cast != "both"
+        self.outbursts = (outbursts(script["lines"], 4 if "scene" in script["lines"][0] else 1)) if cast == "both" else set()
         self.full = 0           # So long only pictures were seen, in ms.
         self.away = None        # Since when only pictures were shown.
 
@@ -77,12 +82,13 @@ class Director:
             ids = chunk["line_ids"]
             following = self.order.index(ids[-1]) + 1
             until = self.starts[self.order[following]] if following < len(self.order) else self.end
-            shots = (self.scene_shots if visual and visual["component"] == "scene" else self.shots)(number, chunk, visual, until)
+            shots = (self.told_shots if visual and self.cast != "both" else self.scene_shots if visual and visual["component"] == "scene" else self.shots)(number, chunk, visual, until)
             background = {"background": self.look["backgrounds"][number]} if self.look else {}
             place = {"place": self.place(number)} if self.look and self.look.get("places") else {}
             chunks.append({"id": chunk["id"], "line_ids": ids, **background, **place, "shots": shots, "characters": self.acting(ids), "visuals": [visual] if visual else [],
                            "sfx": [], "effects": self.effects(ids, shots, until)})
-        return {"schema_version": "1.0", "kind": "storyboard", "script_revision": self.script["revision"], "format": brief.get("format", "wide"), "screen_title": self.script["title"][:40],
+        chosen = {"cast": (self.cast, "both"), "target_duration_ms": (brief.get("target_duration_ms", DEFAULT_LENGTH), DEFAULT_LENGTH), "music": (brief.get("music", "upbeat"), "upbeat")}
+        return {"schema_version": "1.0", "kind": "storyboard", "script_revision": self.script["revision"], "format": brief.get("format", "wide"), **{key: value for key, (value, usual) in chosen.items() if value != usual}, "screen_title": self.script["title"][:40],
                 **({"look": {k: v for k, v in self.look.items() if k not in ("backgrounds", "places")}} if self.look else {}), "chunks": chunks}
 
     def place(self, number):
@@ -276,6 +282,59 @@ class Director:
             self.full += until - out[-1]["ms"]
         return self.finished(chunk, out, until)
 
+    def told_shots(self, number, chunk, visual, until):
+        """One voice tells it, so the picture stays, and a closer look and the whole take turns. Who tells it is seen at the beginning,
+        at the end and now and then between pictures. A narrator is never seen."""
+        ids, id, out, who = chunk["line_ids"], visual["id"], [], next(iter(self.seen_ones), None)
+        begin, scene = self.starts[ids[0]] if number else 0, visual["component"] == "scene"
+        ending = max(begin + 1000, until - 1750) if who and ids[-1] == self.order[-1] else until
+
+        def cut(ms, **shot):
+            ms = snap(ms)
+            if out and ms - out[-1]["ms"] < GRID * 2:
+                return False
+            line = next((each for each in reversed(ids) if self.starts[each] <= ms + GRID // 2), ids[0])
+            out.append({"ms": ms, "line": line, **shot})
+            return True
+
+        def picture(ms, **more):
+            new = id not in self.seen
+            if cut(ms, stage=id, preset="concept_stage", **({"transition": chunk.get("transition", "cut")} if new and number else {}), **more) and new:
+                self.seen.add(id)
+                self.hold(visual, out[-1]["ms"], until)
+
+        face = lambda ms: cut(ms, stage="studio", preset="character_closeup", subject=who)
+        now = begin
+        if who and not number:  # The hook: where we are, then the face, then the picture.
+            cut(0, stage="studio", preset="studio_wide")
+            face(1000)
+            now = min(3000, max(2000, until * 0.45))
+        elif who and number % 3 == 0 and ending - begin > 3200:
+            face(begin)
+            now = begin + 1450
+        picture(now)
+        steady = not scene or visual["props"].get("layout") != "one"  # Only one large thing is worth a closer look.
+        beats = [self.time(beat["at"]) for beat in visual["beats"]]
+        busy = lambda ms: any(ms - 1100 <= beat < ms + 1300 for beat in beats)
+        while ending - out[-1]["ms"] > LONG + 1100:
+            since = out[-1]["ms"]
+            at = next((ms for ms in range(snap(since + 2100), int(ending - 1200), GRID) if not busy(ms)), None)
+            if at is None:
+                break
+            if "focus" in out[-1] or out[-1]["stage"] != id:
+                picture(at)
+            elif not steady:
+                picture(at, focus=f"{id}#thing")
+            elif who and not scene:
+                face(at)
+            else:
+                break
+            if out[-1]["ms"] <= since:
+                break
+        if ending < until:
+            cut(ending, stage="studio", preset="studio_wide")
+        return self.finished(chunk, out, until)
+
     def hold(self, visual, begin, until):
         """What happens in the scene before anybody sees it waits until the scene is there."""
         free = begin + 250
@@ -333,7 +392,9 @@ class Director:
     # ---- Acting ----
 
     def acting(self, ids):
-        beats = {"balthazar": [], "octopus": []}
+        if not self.seen_ones:
+            return []
+        beats, both = {"balthazar": [], "octopus": []}, len(self.seen_ones) == 2
         for line in ids:
             said = self.lines[line]
             who, listener, begin, length = said["speaker"], OTHER[said["speaker"]], self.starts[line], self.length(line)
@@ -348,6 +409,8 @@ class Director:
                 beats[who].append({"at": self.at(line, screams), "action": "panic", "params": {"ms": round(stop - screams + 100)}})
                 said = {**said, "actions": []}
             for action in said["actions"][:1]:
+                if action == "look_at" and not both:  # Nobody is there.
+                    continue
                 params = {"react": {"kind": reaction(said["expression"])}, "point": {"at": "main_monitor"}, "look_at": {"at": listener}, "explain": {"line": line}}.get(action, {})
                 beats[who].append({"at": self.at(line, begin + (0 if action == "explain" else 150)), "action": action, **({"params": params} if params else {})})
             busy = {"point": 1600, "think": 1600, "wave": 1500, "react": 1200, "jump": 1000}.get(said["actions"][0], MOVES[who].get(said["actions"][0], {}).get("ms", 0)) if said["actions"] else 0
@@ -359,6 +422,8 @@ class Director:
             beats[who] += [{"at": self.at(line, begin + ms), **move} for ms, move in added]
             if who == "octopus" and length > busy + 1000 and said["actions"][:1] != ["explain"]:
                 beats[who].append({"at": self.at(line, begin + busy), "action": "explain", "params": {"line": line}})
+            if not both:
+                continue
             # The other one listens, and shows it.
             mirror = LISTENING[listener].get(said.get("mood") if listener == "balthazar" else said["expression"], "neutral")
             beats[listener].append({"at": self.at(line, begin + min(600, length // 2)), "expression": mirror})
@@ -368,7 +433,8 @@ class Director:
             if seen is not None or punchy(said) or self.order.index(line) % 3 == 0:
                 beats[listener].append({"at": self.at(line, seen if seen is not None else begin + max(300, length - 500)), **self.actor.answer(said)})
         out = [{"character": who, "beats": each} for who, each in beats.items() if each]
-        self.pace(beats["balthazar"], ids)
+        if beats["balthazar"]:
+            self.pace(beats["balthazar"], ids)
         opening = self.lines[self.order[0]]
         if ids[0] == opening["id"] and opening["speaker"] == "balthazar" and any(word in opening["annotation"].lower() for word in ("run", "rush", "burst", "storm", "hurr")):
             out[0].update(start_mark="left_offscreen", end_mark="left_near_monitor")

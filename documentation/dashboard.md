@@ -15,9 +15,13 @@ From the source instead, build the engine as the [README](../README.md) says and
 
 ## Make a video
 
-1. **New video**: type what it should explain. Paste facts under **Notes** if it should use yours. Everything else is optional. Choose vertical for Shorts, Reels and TikTok.
+1. **New video**: choose the kind of video and type what it is about. Paste facts under **Notes** if it should use yours. Everything else is optional. Choose vertical for Shorts, Reels and TikTok.
 2. Its page shows each step as it happens. Where you asked for it, it stops and asks you. With "No", say what should be different.
 3. When it is finished, press play. **Publish** takes it to the Publish page.
+
+The kinds are an absurd accusation (the usual one, with Balthazar and Octavius), an explanation, an invented story, a true story, a list, instructions, a product clip, news, and **My own kind**, which you describe in your own words. Each has a cast that suits it. You can change who is in it (both, one of them, or only a voice with pictures), the length (30 seconds to 5 minutes), the colours, the music, whether everything has to be true and whether they swear. The voices speak English.
+
+To show your own product, logo or photo, add it under Library as a PNG with a clear background, with a name such as `prop.moon_mug`, and approve it. When a video speaks of a moon mug, it shows that picture.
 
 Below the player is the script. The ▶ button at a part jumps there, and "Make a new picture" draws only that part anew. To compare two versions, choose the second one beside "next to". "Do again" at a step repeats it and what depends on it. At the voices, it records every line anew, so it sounds a little different.
 

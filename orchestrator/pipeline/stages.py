@@ -6,11 +6,13 @@ import contextlib, os, re, shutil, subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ..agents import PROMPT_VERSION, director, illustrator, infographics, manner, researcher, reviewer, stylist, writer
+from ..agents import PROMPT_VERSION, director, freeform, illustrator, infographics, manner, researcher, reviewer, stylist, writer
 from ..documents import digest, file_digest, intact, problems, read_json, read_or_none, require, write_json
 from ..drawings import Drawings
 from ..engine import EngineError
 from ..feedback import fault, of_engine
+from ..kinds import DEFAULT_LENGTH, cast_of, facts_count, kind_of, length_of, name_of, swears
+from ..pictures import own
 from ..providers import ProviderError
 from ..providers.spoken import spoken_words
 from ..providers.tts import save_line
@@ -74,8 +76,9 @@ def workshop(ctx, script):
     return folder
 
 
-def timing(script, alignments):
-    fits, reason = pace.plan([alignments[line["id"]]["duration_ms"] for line in script["lines"]])
+def timing(script, alignments, brief):
+    allowed = pace.of(brief)
+    fits, reason = pace.plan([alignments[line["id"]]["duration_ms"] for line in script["lines"]], allowed.longest, allowed.shortest)
     if not fits:
         raise StageError(reason, permanent=True)
     return dict(zip([line["id"] for line in script["lines"]], fits[0])), fits[1]
@@ -86,24 +89,24 @@ def timing(script, alignments):
 def topic(ctx):
     given = ctx.brief
     write_json(ctx.out / "brief/brief.json", {"topic": given["topic"].strip(), "details": given.get("details", []), "audience": given.get("audience", "curious people who know nothing about it yet"),
-                                              "target_duration_ms": given["target_duration_ms"], "format": given.get("format", "wide"), **({"notes": given["notes"]} if given.get("notes") else {})})
+                                              "target_duration_ms": given["target_duration_ms"], "format": given.get("format", "wide"), **{key: given[key] for key in ("notes", "kind", "form", "true", "cast", "swearing") if given.get(key) is not None}})
 
 
 def research(ctx):
     brief = read_json(ctx.job / "brief/brief.json")
-    documents, trouble = ctx.research.documents(brief["topic"])
+    documents, trouble = ctx.research.documents(brief["topic"]) if facts_count(brief) else ([], [])  # Nobody has to look up an invented story.
     if brief.get("notes"):  # They come first, and at most two documents fit into a small model.
         documents = [{"title": "Notes for this video", "location": "brief/brief.json", "text": brief["notes"]}, *documents][:2]
     for each in trouble:
         ctx.warn(each)
-    if not documents:
+    if not documents and facts_count(brief):
         ctx.warn("No document on this topic was found, so the facts come from the language model alone. Notes in the folder notes/ make them safer.")
     ctx.log(f"Reading {len(documents)} documents.", {"documents": [d["location"] for d in documents]})
     doubted = ctx.notes("research").get("mistakes", [])
     sheets, mistakes = [], doubted
     for turn in range(ctx.attempts):
-        sheet = researcher.fact_sheet(ctx.ask, brief, documents, ctx.llm.name, mistakes)
-        wrong = [*researcher.wrong_names(sheet, brief["topic"]), *researcher.made_up(sheet, documents)]
+        sheet = (researcher.fact_sheet if name_of(brief) == "roast" else freeform.material)(ctx.ask, brief, documents, ctx.llm.name, mistakes)
+        wrong = [*researcher.wrong_names(sheet, brief["topic"]), *researcher.made_up(sheet, documents)] if facts_count(brief) else []
         sheets.append((len(wrong), turn, sheet))
         if not wrong:
             break
@@ -124,10 +127,13 @@ def script(ctx):
     planned = ctx.job / "script/plan.json"
     idea = read_json(planned) if previous and planned.exists() else story_idea(ctx, brief, sheet)
     write_json(ctx.out / "script/plan.json", idea)
-    drafts, facts = [], f"{researcher.as_text(sheet)} {brief.get('notes', '')}"
+    drafts, facts, allowed = [], f"{researcher.as_text(sheet)} {brief.get('notes', '')}", pace.of(brief)
+    roast = name_of(brief) == "roast"
+    write = writer.script if roast else freeform.script
+    judged = lambda draft: writer.faults(draft, brief["topic"], idea, facts, allowed, swears(brief)) if roast else freeform.faults(draft, brief, idea, sheet)
     for turn in range(ctx.attempts + 2):  # Mending a few lines is quick.
-        draft = writer.script(ctx.ask, brief, sheet, cast, revision, idea, previous, changes)
-        wrong = writer.faults(draft, brief["topic"], idea, facts)
+        draft = write(ctx.ask, brief, sheet, cast, revision, idea, previous, changes)
+        wrong = judged(draft)
         if draft["lines"] and draft["lines"][-1]["speaker"] and not problems(draft, "script"):
             drafts.append((len(wrong), turn, draft))
         if not wrong:
@@ -135,12 +141,12 @@ def script(ctx):
         ctx.log(f"Draft {turn + 1} is not good enough yet: {' '.join(wrong)}")
         # Of a script that only got worse, the better one is mended again.
         best = min(drafts, key=lambda d: (d[0], -d[1])) if drafts else (0, 0, draft)
-        previous, changes = best[2], writer.faults(best[2], brief["topic"], idea, facts) or wrong
+        previous, changes = best[2], judged(best[2]) or wrong
     if not drafts:
         raise StageError("The writer did not come up with a script that can be used.")
     best = min(drafts, key=lambda d: d[:2])[2]
-    if not 75 <= best["word_count"] <= 190:
-        raise StageError(f"The best script has {best['word_count']} words, which cannot take {pace.SHORTEST // 1000} to {pace.LONGEST // 1000} seconds.")
+    if not allowed.least * 0.75 <= best["word_count"] <= allowed.most * 1.19:
+        raise StageError(f"The best script has {best['word_count']} words, which cannot take {allowed.shortest // 1000} to {allowed.longest // 1000} seconds.")
     write_json(ctx.out / "script/script.json", require(best, "script"))
     (ctx.out / "script/script.md").write_text(f"# {best['title']}\n\n" + "\n\n".join(f"**{line['speaker'].upper()}** ({line['annotation']}): \"{line['text']}\"" for line in best["lines"]) + "\n", encoding="utf-8")
 
@@ -152,8 +158,8 @@ def story_idea(ctx, brief, sheet):
         return read_json(kept)
     ideas, wrong = [], []
     for turn in range(ctx.attempts):
-        idea = writer.plan(ctx.ask, brief, sheet, ideas[-1][2] if ideas else None, wrong)
-        wrong = writer.flaws(idea, sheet)
+        idea = (writer if name_of(brief) == "roast" else freeform).plan(ctx.ask, brief, sheet, ideas[-1][2] if ideas else None, wrong)
+        wrong = writer.flaws(idea, sheet, swears(brief)) if name_of(brief) == "roast" else freeform.flaws(idea, sheet, brief)
         ideas.append((len(wrong), turn, idea))
         if not wrong:
             break
@@ -165,7 +171,8 @@ def story_idea(ctx, brief, sheet):
 
 def script_review(ctx):
     sheet, said = read_json(ctx.job / "brief/fact_sheet.json"), read_json(ctx.job / "script/script.json")
-    found = require(reviewer.review(ctx.ask, sheet, said, read_or_none(ctx.job / "script/plan.json")), "script_review")
+    brief, planned = read_json(ctx.job / "brief/brief.json"), read_or_none(ctx.job / "script/plan.json")
+    found = require(reviewer.review(ctx.ask, sheet, said, planned, pace.of(brief)) if name_of(brief) == "roast" else freeform.review(ctx.ask, sheet, said, planned, brief), "script_review")
     write_json(ctx.out / "script/script_review.json", found)
     if found["verdict"] == "approved":
         return
@@ -184,7 +191,9 @@ def script_review(ctx):
 def segmentation(ctx):
     sheet, said = read_json(ctx.job / "brief/fact_sheet.json"), read_json(ctx.job / "script/script.json")
     idea = read_or_none(ctx.job / "script/plan.json")
-    story = require(illustrator.concepts(ctx.ask, sheet, said, ctx.engine.capabilities("components"), idea), "story_chunks")
+    brief = read_json(ctx.job / "brief/brief.json")
+    pictures = own.about(ctx.pictures(), " ".join([brief["topic"], *brief["details"], brief.get("notes", ""), brief.get("form", ""), *(line["text"] for line in said["lines"])]))
+    story = require(illustrator.concepts(ctx.ask, sheet, said, ctx.engine.capabilities("components"), idea, cast_of(brief), kind_of(brief)["cards"] and facts_count(brief), pictures), "story_chunks")
     if [line for chunk in story["chunks"] for line in chunk["line_ids"]] != [line["id"] for line in said["lines"]]:
         raise StageError("The chunks do not hold every line once, in order.")
     write_json(ctx.out / "script/story_chunks.json", story)
@@ -202,7 +211,8 @@ def voice(ctx):
         speak(ctx, said, lengths)
     finally:
         ctx.tts.release()
-    fits, reason = pace.plan(lengths, min(pace.LONGEST, ctx.config["limits"]["max_duration_ms"]))
+    allowed = pace.of(ctx.brief)  # The limit in the settings is for videos of the usual length. Another length was chosen for this one.
+    fits, reason = pace.plan(lengths, min(allowed.longest, ctx.config["limits"]["max_duration_ms"]) if length_of(ctx.brief) == DEFAULT_LENGTH else allowed.longest, allowed.shortest)
     if not fits:
         tries = ctx.notes("script").get("lengths", 0)
         if tries >= 3:
@@ -236,18 +246,18 @@ def speak(ctx, said, lengths):
 def visual_planning(ctx):
     sheet, said, story = (read_json(ctx.job / p) for p in ("brief/fact_sheet.json", "script/script.json", "script/story_chunks.json"))
     alignments, assets = words_of(ctx, said), asset_versions(ctx)
-    starts, end = timing(said, alignments)
+    starts, end = timing(said, alignments, ctx.brief)
     terms, kinds = illustrator.terms_of(sheet), illustrator.available(ctx.engine.capabilities("components"))
     lines, redo = {line["id"]: line for line in said["lines"]}, ctx.notes("visual_planning")
-    folder, visuals = workshop(ctx, said), {}
+    folder, visuals, cast = workshop(ctx, said), {}, cast_of(ctx.brief)
     words = {id: each["words"] for id, each in alignments.items()}
     look = chosen_look(ctx, said, story)
     model = ctx.config["llm"]
-    drawings = Drawings(ctx.store)
-    planner = scene_planning.Planner(sheet, said, scene_planning.drawer(ctx, model.get("picture_minutes", 15)) if model.get("own_drawings") else None, drawings.words())
+    drawings, mine = Drawings(ctx.store), own.words(ctx.pictures())
+    planner = scene_planning.Planner(sheet, said, scene_planning.drawer(ctx, model.get("picture_minutes", 15)) if model.get("own_drawings") else None, {**drawings.words(), **mine})
 
     def board():
-        return director.Director(said, story, visuals, words, starts, end, look).storyboard(ctx.brief)
+        return director.Director(said, story, visuals, words, starts, end, look, cast).storyboard(ctx.brief)
 
     def attempt(chunk, visual):
         """Whether the engine accepts the video with this picture in it."""
@@ -288,7 +298,7 @@ def visual_planning(ctx):
         spoken = [lines[id] for id in chunk["line_ids"]]
         asked = redo.get(chunk["id"], {"times": 0, "mistakes": []})
         # A picture that was found for exactly this is taken again: after a crash, or when another chunk is redone.
-        kept = ctx.job / "state/pictures" / (digest(chunk, spoken, model.get("own_drawings", False), terms_key(terms), ctx.llm.name, PROMPT_VERSION, asked) + ".json")
+        kept = ctx.job / "state/pictures" / (digest(chunk, spoken, model.get("own_drawings", False), terms_key(terms), ctx.llm.name, PROMPT_VERSION, asked, *([cast] if cast != "both" else []), *([sorted((part["asset"], assets.get(part["asset"]), part["of"]) for [part] in mine.values())] if mine else [])) + ".json")
         found = read_or_none(kept)
         if found:
             try:
@@ -306,7 +316,7 @@ def visual_planning(ctx):
                         parts = [[lines[id] for id in each["line_ids"]] for each in story["chunks"]]
                         chunk = {**chunk, "info": infographics.design(ctx.ask, sheet, said, parts, read_or_none(ctx.job / "script/plan.json"), number - 1, mistakes)[number - 1]}
                     else:
-                        [again] = illustrator.shows(ctx.ask, sheet, [spoken], {"scene": component}, None, mistakes, chunk["shows"])
+                        [again] = illustrator.shows(ctx.ask, sheet, [spoken], {"scene": component}, None, mistakes, chunk["shows"], cast)
                         chunk = {**chunk, "shows": {key: value for key, value in again.items() if key != "kind"}}
                 except ProviderError as error:
                     if error.permanent:
@@ -325,7 +335,7 @@ def visual_planning(ctx):
                         break
                     kept_state = dict(vars(planner))
                     try:
-                        [again] = illustrator.shows(ctx.ask, sheet, [spoken], {"scene": component}, None, busyness.told(chunk["id"], bad), chunk["shows"])
+                        [again] = illustrator.shows(ctx.ask, sheet, [spoken], {"scene": component}, None, busyness.told(chunk["id"], bad), chunk["shows"], cast)
                         other = planner.visual({**chunk, "shows": {key: value for key, value in again.items() if key != "kind"}}, spoken)
                         if not other:
                             continue
@@ -406,7 +416,8 @@ def visual_planning(ctx):
 
 def chosen_look(ctx, said, story):
     """The colours of the video and what moves behind its pictures. Kept, so that a repaired picture does not repaint the rest."""
-    kept = ctx.job / "state/looks" / (digest(said["title"], [chunk["visual_concept"] for chunk in story["chunks"]], ctx.llm.name, PROMPT_VERSION) + ".json")
+    wanted = ctx.brief.get("scheme")
+    kept = ctx.job / "state/looks" / (digest(said["title"], [chunk["visual_concept"] for chunk in story["chunks"]], ctx.llm.name, PROMPT_VERSION, *([wanted] if wanted else [])) + ".json")
     if kept.exists():
         return read_json(kept)
     recent = []
@@ -414,13 +425,13 @@ def chosen_look(ctx, said, story):
         if board.parent.parent != ctx.job:
             recent.append(read_json(board).get("look", {}).get("scheme"))
     try:
-        found = stylist.look(ctx.ask, said, story, recent, ctx.brief["topic"])
+        found = stylist.look(ctx.ask, said, story, recent, ctx.brief["topic"], wanted)
         ctx.log(f"Colours: {found['scheme']} ({found['mood']}).")
     except ProviderError as error:
         if error.permanent:
             raise
         ctx.log(f"The model chose no colours that can be used, so a ready scheme is taken: {error}")
-        found = stylist.fallback(said, story, recent)
+        found = stylist.fallback(said, story, recent, wanted)
     write_json(kept, found)
     return found
 
@@ -627,8 +638,8 @@ STAGES = [
     Stage("topic", topic, settings=lambda ctx: ctx.brief),
     Stage("research", research, [BRIEF], model=True, settings=lambda ctx: ctx.config["research"]),
     Stage("script", script, [BRIEF, SHEET], model=True),
-    Stage("script_review", script_review, [SHEET, SCRIPT], model=True),
-    Stage("segmentation", segmentation, [SHEET, SCRIPT, "script/plan.json"], model=True),
+    Stage("script_review", script_review, [BRIEF, SHEET, SCRIPT], model=True),
+    Stage("segmentation", segmentation, [BRIEF, SHEET, SCRIPT, "script/plan.json"], model=True),
     Stage("voice", voice, [SCRIPT], settings=voices),
     Stage("visual_planning", visual_planning, [SHEET, SCRIPT, STORY, "audio/"], model=True, engine=True),
     Stage("timeline", timeline, [SHEET, SCRIPT, BOARD, "audio/"], engine=True, settings=looks),

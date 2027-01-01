@@ -9,7 +9,7 @@ from ..pictures.props import PROPS
 from ..pictures.shapes import draw
 from . import places
 from .moves import FADE, MOVES, panic
-from .pace import GRID, LONGEST, SHORTEST, plan
+from .pace import GRID, of, plan
 from .infographic import LAYOUTS, Infographic
 from .scenery import Scenery, gauges
 from .showing import Showing
@@ -168,7 +168,8 @@ class Compiler:
         self.lines = script["lines"]
         self.words = {line["id"]: alignments[line["id"]]["words"] for line in self.lines}
         self.lengths = {line["id"]: alignments[line["id"]]["duration_ms"] for line in self.lines}
-        fits, reason = plan([self.lengths[line["id"]] for line in self.lines])
+        self.size = of(storyboard)
+        fits, reason = plan([self.lengths[line["id"]] for line in self.lines], self.size.longest, self.size.shortest)
         if not fits:
             raise ValueError(reason)
         starts, self.end = fits
@@ -180,6 +181,8 @@ class Compiler:
         self.elements = []  # What the scenes show, for pipeline/busyness.py: id, kind, of, stage and size.
         self.happened, self.acted, self.punches, self.counted = [], [], [], []  # For the sounds: (stage, cue), (character, cue), when the camera jumps closer, and (ms, level) of the counter.
         self.tall = storyboard.get("format") == "vertical"
+        cast = storyboard.get("cast", "both")
+        self.absent = [who for who in ("balthazar", "octopus") if cast not in ("both", who)]  # Whom nobody sees. A voice alone needs its character all the same, because the engine lets only characters talk.
         self.rooms = {}  # The stage of each place.
         for chunk in storyboard["chunks"]:
             place = chunk.get("place", places.PLAIN)
@@ -252,7 +255,9 @@ class Compiler:
             shocked = shot["stage"] in ("shock", "panic")
             self.clip(f"{shot['id']}_wobble", type="action", target="camera", action="wobble", start_ms=ms, duration_ms=stop - ms, params={"amplitude": 20, "frequency": 1.6, "tilt": 1.2} if shocked else {"amplitude": 8})
             focus = shot.get("focus")
-            if focus and f"{shot['id']}_focus" not in self.dropped:
+            if focus and f"{shot['id']}_focus" not in self.dropped and shot["stage"] in scenes and self.board["format"] == "vertical":  # Going to the thing would push its name into the captions.
+                self.clip(f"{shot['id']}_focus", type="action", target="camera", action="zoom", start_ms=ms, duration_ms=min(400, stop - ms), params={"zoom": 1.12})
+            elif focus and f"{shot['id']}_focus" not in self.dropped:
                 self.clip(f"{shot['id']}_focus", type="action", target="camera", action="focus", start_ms=ms, duration_ms=min(400, stop - ms), params={"at": focus.replace("#", "_"), "margin": 170} if shot["stage"] in scenes else {"at": focus, "margin": 300})
             elif shot["preset"] in SWAY:
                 self.film(shot, ms, stop, len(self.cuts))
@@ -381,8 +386,10 @@ class Compiler:
             self.backdrop(name, *SPECIAL[name], **({"colors": BLAZE} if name == "panic" else {"bright": True}))
             if name == "panic":
                 self.explosions(name)
+        for who in self.absent:
+            self.clip(f"{who}_absent", type="set", target=who, property="visible", start_ms=0, value=False)
         gone = None
-        for cut in self.cuts:  # A shot of one character shows that one only, not a hand of the other at the side.
+        for cut in self.cuts if not self.absent else ():  # A shot of one character shows that one only, not a hand of the other at the side.
             alone = cut["stage"] in special or cut["preset"] == "character_closeup"
             other = ("octopus" if cut["subject"].partition("#")[0] == "balthazar" else "balthazar") if alone else None
             if other != gone:
@@ -661,13 +668,13 @@ class Compiler:
     # ---- Files ----
 
     def project(self):
-        used = sorted({"sfx.footstep_soft"} | {s["asset"] for s in [*self.sfx, *self.music]})
+        used = sorted({"sfx.footstep_soft"} | {each["asset"] for each in self.objects if each["type"] == "sprite"} | {s["asset"] for s in [*self.sfx, *self.music]})
         wide = self.board.get("format", "wide") == "wide"
         return {"schema_version": "1.0", "kind": "project", "id": self.id, "title": self.script["title"], "description": self.script["central_idea"], "seed": 120,
                 "canvas": {"width": 1920 if wide else 1080, "height": 1080 if wide else 1920, "fps": {"num": 30, "den": 1}, "background": self.look.get("background", "#10151C")}, **({"colors": self.look} if self.look else {}),
                 "stages": self.stages, "assets": [{"id": asset, "version": self.assets[asset]} for asset in used], "objects": self.objects,
                 "audio_mix": {"sample_rate": 48000, "loudness_lufs": -14, "true_peak_db": -1, "duck_db": -7, "duck_attack_ms": 80, "duck_release_ms": 250, "event_sounds": {"footstep": "sfx.footstep_soft"}},
-                "timeline": "timeline/timeline.json", "export": {"profile": "final", "min_duration_ms": SHORTEST, "max_duration_ms": LONGEST, "subtitles": True}}
+                "timeline": "timeline/timeline.json", "export": {"profile": "final", "min_duration_ms": self.size.shortest, "max_duration_ms": self.size.longest, "subtitles": True}}
 
     def timeline(self):
         return {"schema_version": "1.0", "kind": "timeline", "project_id": self.id, "duration_ms": self.end,

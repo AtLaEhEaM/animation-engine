@@ -15,12 +15,12 @@ except ImportError as error:
     print(f"skipped: {error}")
     sys.exit(0)
 
-from orchestrator import config, control, drawings, engine, feedback, prompts
-from orchestrator.agents import artist, doubts, illustrator, infographics, many, mend, obj, researcher, reviewer, stylist, subject, text, writer
+from orchestrator import config, control, drawings, engine, feedback, kinds, prompts
+from orchestrator.agents import artist, doubts, freeform, illustrator, infographics, many, mend, obj, researcher, reviewer, stylist, subject, text, writer
 from orchestrator.api import server, studio
 from orchestrator.assets import Library
-from orchestrator.documents import digest, file_digest, problems, read_json, slug, write_json
-from orchestrator.pictures import places, props, shapes
+from orchestrator.documents import digest, file_digest, problems, read_json, schema, slug, write_json
+from orchestrator.pictures import own, places, props, shapes
 from orchestrator.pipeline import build, busyness, infographic, moves, pace, runner, scene_planning, sound, stages
 from orchestrator.pipeline.runner import Record
 from orchestrator.providers import ProviderError, Unavailable, WrongAnswer, images, llm, local_model, research, tts
@@ -1095,6 +1095,54 @@ def test_download(folder):
     desk.store.close()
 
 
+def test_kinds(folder):
+    """What can be chosen for a video, and that the choices reach everything that depends on them."""
+    desk = control.Desk(settings(folder))
+    assert "kind" not in desk.submit("Stacks")["brief"] and kinds.cast_of({}) == "both" and kinds.swears({}) and kinds.facts_count({})
+    given = desk.submit("Moon Mug", kind="product", duration_ms=30000, scheme="volcano", music="none")["brief"]
+    assert (given["kind"], given["target_duration_ms"], given["scheme"], given["music"]) == ("product", 30000, "volcano", "none")
+    assert (kinds.cast_of(given), kinds.swears(given), kinds.facts_count(given)) == ("narrator", False, True)
+    for choice, why in (({"kind": "opera"}, "opera"), ({"duration_ms": 180000}, "90 seconds"), ({"cast": "narrator"}, "both characters"), ({"kind": "own"}, "Describe"), ({"kind": "story", "scheme": "beige"}, "no colours"), ({"kind": "story", "duration_ms": 900000}, "300000")):
+        refuses(control.Refused, lambda: desk.submit("x", **choice), why)
+    assert set(kinds.KINDS) == set(schema("job")["properties"]["brief"]["properties"]["kind"]["enum"]) and set(kinds.CASTS) == set(schema("job")["properties"]["brief"]["properties"]["cast"]["enum"])
+    for kind in kinds.KINDS:
+        assert not kinds.wrong({"kind": kind, "form": "a song"}), kind
+    usual, long = pace.size(), pace.size(180000)
+    assert (usual.shortest, usual.longest, usual.least, usual.most) == (40000, 75000, 100, 160) and long.least < 180 * pace.WORDS_PER_SECOND < long.most
+    assert [freeform.scenes_for(length) for length in (20000, 50000, 300000)] == [3, 6, 32]
+    desk.store.close()
+
+
+def test_freeform(folder):
+    """What code finds in the other kinds: invented numbers in true ones, swearing, and who talks about whom."""
+    brief = {"topic": "Moon Mug", "details": [], "audience": "all", "kind": "product", "target_duration_ms": 30000, "notes": "Warm for 2 hours."}
+    sheet = {"topic": "Moon Mug", "central_idea": "Warm for 2 hours.", "concepts": [], "examples": [], "misconceptions": [], "distinctions": [], "claims_to_avoid": []}
+    outline = {"title": "Warm", "answer": "It stays warm.", "must_say": ["Moon Mug"], "steps": [{"thing": "mug", "happens": "It is warm for 2 hours."}, {"thing": "mug", "happens": "It costs 9 dollars."}]}
+    assert ["number" in each for each in freeform.flaws(outline, sheet, brief)] == [True], "a product may be seen twice, but nobody gave a price"
+    line = lambda n, text, who="octopus": {"id": f"line_{n:02}", "speaker": who, "text": text, "annotation": "", "expression": "neutral", "actions": [], "part": "step", "scene": 1}
+    found = lambda lines, **more: freeform.faults({"lines": lines, "word_count": 70}, {**brief, **more}, outline, sheet)
+    good = [line(1, "Moon Mug is made of glass and first class clay."), line(2, "Your coffee waits for you.")]
+    assert found(good) == [], found(good)
+    assert any("nobody swears" in each for each in found([*good, line(3, "This is a damn good cup.")])) and not found([*good, line(3, "This is a damn good cup.")], swearing=True)
+    assert any("not in the material" in each for each in found([*good, line(3, "It costs 9 dollars.")])) and not found([*good, line(3, "It costs 9 dollars.")], true=False)
+    assert any("nobody ever says" in each for each in found([line(1, "It is made of clay.")]))
+
+
+def test_own_pictures(folder):
+    """A picture that a person approved is found by its name and its tags, and before a ready drawing."""
+    asset = lambda id, version=1, **more: {"id": id, "version": version, "type": "sprite", "status": "approved", "source": {"kind": "imported"}, "width": 400, "height": 200, "scale": 0.5, **more}
+    manifest = {"assets": [asset("prop.coffee_cup", tags=["my mug"]), asset("prop.coffee_cup", 2, height=400), asset("prop.memory_chip", source={"kind": "placeholder"}), asset("sfx.cup", type="audio_sfx")]}
+    words = own.words(manifest)
+    assert set(words) == {("coffee", "cup")}, "the newest version counts, and has no tags"
+    manifest["assets"][1]["tags"] = ["my mugs"]
+    words = own.words(manifest)
+    [part] = props.find("the coffee cups", words)
+    assert part["asset"] == "prop.coffee_cup" and props.find("my mug", words) == [part] and props.find("coffee", words) == "coffee"
+    [drawn] = shapes.draw(part, 3.0)
+    assert drawn["type"] == "sprite" and drawn["transform"]["position"] == [0, 0] and drawn["transform"]["scale"][0] * 400 * 0.5 == 300, "as high as a drawing of this size"
+    assert own.about(manifest, "He drops his Coffee Cup.") == ["coffee cup"] and own.about(manifest, "He drops it.") == []
+
+
 def test_prompts(folder):
     """The page with the prompts shows all of them, and exactly what is sent."""
     assert sorted(each["role"] for each in prompts.questions()) == sorted(prompts.STEPS), "a role that asks the model has to stand in prompts.STEPS, and no other"
@@ -1103,6 +1151,9 @@ def test_prompts(folder):
     brief = {"topic": "Stacks", "audience": "beginners", "details": ["Use plates."]}
     sheet = {"topic": "Stacks", "central_idea": "Last in, first out.", "concepts": [], "examples": ["Plates."], "misconceptions": [], "distinctions": [], "claims_to_avoid": []}
     said = {"revision": 1, "word_count": 3, "title": "Plates", "central_idea": "Last in, first out.", "lines": [{"id": "line_01", "speaker": "octopus", "text": "You just broke it.", "annotation": "dry", "part": "statement"}]}
+
+    scenes = {"title": "Plates", "answer": "Last in, first out.", "must_say": [], "steps": [{"thing": "plate", "happens": "It falls."}]}
+    voices = {who: {"expressions": ["neutral"], "moods": ["purple"], "actions": []} for who in ("balthazar", "octopus")}
 
     class Sent(Exception):
         pass
@@ -1121,6 +1172,8 @@ def test_prompts(folder):
         return out
 
     for call in (lambda: researcher.fact_sheet(ask, brief, [], "small"), lambda: writer.plan(ask, brief, sheet), lambda: reviewer.review(ask, sheet, said),
+                 lambda: freeform.material(ask, brief | {"kind": "story"}, [], "small"), lambda: freeform.plan(ask, brief | {"kind": "explainer"}, sheet), lambda: freeform.script(ask, brief | {"kind": "own", "form": "A song."}, sheet, voices, 1, scenes),
+                 lambda: freeform.mended(ask, said, 2, scenes, ["line_01: too dull"], brief | {"kind": "history"}), lambda: freeform.review(ask, sheet, said, scenes, brief | {"kind": "list"}),
                  lambda: artist.draw(ask, "a plate, white", "Plates."), lambda: stylist.look(ask, said, {"chunks": [{"visual_concept": "Plates."}]}, [], "Stacks")):
         try:
             call()

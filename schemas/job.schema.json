@@ -64,8 +64,9 @@
         },
         "target_duration_ms": {
           "type": "integer",
-          "minimum": 40000,
-          "maximum": 60000
+          "minimum": 20000,
+          "maximum": 300000,
+          "description": "About how long the video gets. 50000 means from 40 to 75 seconds."
         },
         "format": {
           "type": "string",
@@ -75,6 +76,59 @@
           ],
           "default": "wide",
           "description": "wide is 1920 x 1080, vertical is 1080 x 1920."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "roast",
+            "explainer",
+            "story",
+            "history",
+            "list",
+            "howto",
+            "product",
+            "news",
+            "own"
+          ],
+          "default": "roast",
+          "description": "What kind of video it is, as orchestrator/kinds.py describes it."
+        },
+        "form": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "The kind of video in a person's own words. Needed for the kind \"own\"; for the others it says more about them."
+        },
+        "true": {
+          "type": "boolean",
+          "description": "Whether everything that is said has to be a fact. The kind decides if this is not set."
+        },
+        "cast": {
+          "type": "string",
+          "enum": [
+            "both",
+            "octopus",
+            "balthazar",
+            "narrator"
+          ],
+          "description": "Who is in the video. narrator is only a voice. The kind decides if this is not set."
+        },
+        "swearing": {
+          "type": "boolean",
+          "description": "Only the roast swears if this is not set."
+        },
+        "scheme": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The name of a colour scheme. The model chooses one if this is not set."
+        },
+        "music": {
+          "type": "string",
+          "enum": [
+            "upbeat",
+            "none"
+          ],
+          "default": "upbeat"
         }
       }
     },

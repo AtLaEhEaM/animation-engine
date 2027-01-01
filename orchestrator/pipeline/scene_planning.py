@@ -10,8 +10,10 @@ from ..providers import ProviderError
 from . import infographic
 from .showing import ROWS, home
 
-NOT_SEEN = {"question_mark", "arrow", "star", "heart", "hand", "key", "eye", "table", "wave", "leaf", "film", "flag", "map", "sign", "tap", "trap", "wall", "button", "road", "door", "fire", "person", "machine", "bank", "chip", "plant", "net", "pipe", "monster", "bug", "window", "crown", "cloud", "scales", "shield", "shelf", "bridge", "mirror", "trap", "horse", "wheel", "box", "book", "server", "king"}  # Or they mean something else, such as the banks of an engine.  # In a spoken line these words hardly ever mean the thing.
+NOT_SEEN = {"question_mark", "arrow", "star", "heart", "hand", "key", "eye", "table", "wave", "leaf", "film", "flag", "map", "sign", "tap", "trap", "wall", "button", "road", "door", "fire", "person", "machine", "bank", "chip", "plant", "net", "pipe", "monster", "bug", "window", "crown", "cloud", "scales", "shield", "shelf", "bridge", "mirror", "trap", "horse", "wheel", "box", "book", "server", "king",
+            "well", "ring", "goal", "stage", "bow", "fork", "mouse", "drum", "bear", "judge", "runner", "rose", "scroll", "mask", "fence", "bell", "woman", "family", "plate", "desert", "drone", "statue", "puzzle", "angel", "devil", "compass", "torch", "ticket"}  # Or they mean something else, such as the banks of an engine.  # In a spoken line these words hardly ever mean the thing.
 EXPLODES = re.compile(r"\b(?:explo\w*|blow\w*|blew|burst\w*|bang\w*|boom\w*|crash\w*|bomb\w*|detonat\w*)\b", re.I)
+TIMES = {"night": r"(?:mid)?night|moonlight|moonlit", "storm": r"(?<!dust )(?<!sand )storm|thunder\w*|hurricane", "sunset": r"sunset|dusk|dawn|sunrise", "day": r"morning|noon|daylight|next day|sunny"}
 WITH_HIM = 2  # So many pictures may have Balthazar in them.
 
 
@@ -33,6 +35,16 @@ def spoken_of(lines):
     return None
 
 
+def times(lines):
+    """The time of day in each line of a story: the last one that was spoken of. The roast jokes about nights, so there it is always day."""
+    out, now = {}, "day"
+    for line in lines:
+        said = [(found.start(), time) for time, words in TIMES.items() for found in re.finditer(rf"\b(?:{words})\b", line["text"], re.I)] if "scene" in line else []
+        now = max(said)[1] if said else now
+        out[line["id"]] = now
+    return out
+
+
 def counts(lines):
     """The number that the counter shows while a line is said."""
     out, now = {}, None
@@ -48,6 +60,7 @@ class Planner:
 
     def __init__(self, sheet, script, drawer=None, library={}):
         self.topic, self.counters = sheet["topic"], counts(script["lines"])
+        self.times = times(script["lines"])
         self.known = numbers(" ".join([line["text"] for line in script["lines"]] + [sheet["central_idea"], *sheet["examples"], *(concept["definition"] for concept in sheet["concepts"])]))
         self.drawer, self.drawn = drawer, {}  # What the model drew itself, by its name.
         self.library, self.missing = library, []  # What was approved of what the model drew, and what had no drawing.
@@ -123,7 +136,7 @@ class Planner:
         if him:
             self.with_him += 1
             return self.with_balthazar(chunk, shows, first, label, action, start, moment)
-        props = {"layout": "one", "place": home([each["drawing"] for each in things]) or "stage", "time": "day", "things": things, **({"drawings": drawings} if drawings else {})}
+        props = {"layout": "one", "place": home([each["drawing"] for each in things]) or "stage", "time": self.times.get(lines[0]["id"], "day"), "things": things, **({"drawings": drawings} if drawings else {})}
         if count > 1:
             props.update(layout="many", place="stage")
             if count <= ROWS:
@@ -164,7 +177,7 @@ class Planner:
         beats.append({"at": moment(shows["moment"]), "action": action if action not in ("appear", "fall_in") else "shake", "params": {"thing": "thing", **({"to": "balthazar"} if action == "fly_to" else {})}})
         beats.append({"at": moment(""), "action": "act", "params": {"who": "balthazar", "how": "jump"}})
         order = beats[1]["at"]["word"] <= beats[2]["at"]["word"] or beats[1]["at"]["ref"] != beats[2]["at"]["ref"]
-        return {"id": "v_" + chunk["id"], "component": "scene", "surface": "main_monitor#screen", "props": {"place": place, "time": "day", "cast": [him], "things": things}, "beats": beats if order else [beats[0], beats[2], beats[1]]}
+        return {"id": "v_" + chunk["id"], "component": "scene", "surface": "main_monitor#screen", "props": {"place": place, "time": self.times.get(lines[0]["id"], "day"), "cast": [him], "things": things}, "beats": beats if order else [beats[0], beats[2], beats[1]]}
 
 
 def word_card(chunk, lines, terms, big_words):

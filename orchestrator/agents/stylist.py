@@ -116,10 +116,10 @@ def offered(script, recent=()):
     return chance.sample(names, min(OFFERED, len(names)))
 
 
-def fallback(script, story, recent=()):
+def fallback(script, story, recent=(), wanted=None):
     """A look without a model. The same title always gets the same."""
     fitting = {"code.window": "code", "code.terminal": "code", "diagram.chart": "grid", "text": "rays", "diagram.steps": "dots", "diagram.table": "dots", "data.array": "lines"}
-    name = offered(script, recent)[0]
+    name = wanted or offered(script, recent)[0]
     return made(name, name, [fitting.get(chunk["required_components"][0], "waves") for chunk in story["chunks"]], story, random.Random(script["title"]).sample(list(PLACES), 2))
 
 
@@ -135,17 +135,18 @@ def various(names, story):
     return out
 
 
-def look(ask, script, story, recent=(), topic=""):
+def look(ask, script, story, recent=(), topic="", wanted=None):
+    """`wanted` is the scheme that a person chose."""
     technical = programming(f"{topic} {script['central_idea']}")
     names, patterns = offered(script, recent), [name for name in PATTERNS if technical or name != "code"]
     random.Random(script["title"]).shuffle(patterns)  # Small models like to go through a list from the top.
     rooms = [name for name in PLACES if technical or name not in COMPUTING]
     random.Random(script["title"] + " places").shuffle(rooms)
     parts = "\n".join(f"{i}. {chunk['visual_concept']}" for i, chunk in enumerate(story["chunks"], 1))
-    prompt = f"""Choose the look of a short, funny cartoon lesson called "{script['title']}". It is about: {script['central_idea']}
+    prompt = f"""Choose the look of a short cartoon video called "{script['title']}". It is about: {script['central_idea']}
 
 - source: one real thing or place that this topic feels like, such as a traffic jam for a deadlock, in at most six words
-- mood: how the lesson feels, in one to three words
+- mood: how it feels, in one to three words
 - scheme: the colours that fit both best. One of: {", ".join(names)}.
 
 Choose the two places where the two characters talk about it, the one that fits best first:
@@ -158,4 +159,4 @@ The pictures:
 Give backgrounds in this order, and use at least three different ones."""
     count, short = len(story["chunks"]), {"type": "string", "minLength": 1, "maxLength": 60}
     answer = ask("art director", prompt, obj(source=short, mood=short, scheme=one_of(names), places=many(one_of(rooms), 2, 2), backgrounds=many(one_of(patterns), count, count)), "You are an art director for lively cartoons.")
-    return made(answer["scheme"], answer["mood"], answer["backgrounds"], story, answer["places"])
+    return made(wanted or answer["scheme"], answer["mood"], answer["backgrounds"], story, answer["places"])

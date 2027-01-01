@@ -33,7 +33,7 @@ class Actor:
     """Chooses moves and remembers what was used."""
 
     def __init__(self):
-        self.used = {}
+        self.used, self.alone = {}, False  # Who is alone points at nobody.
 
     def choose(self, who, names):
         """The one that was used least, and at the same number the first."""
@@ -59,7 +59,7 @@ class Actor:
                 break
             spoken = re.sub(r"[^\w',]", "", word["text"].lower()).strip("',")
             names = next((names for pattern, names in WORDS[who] if re.fullmatch(pattern, spoken)), ())
-            names = [name for name in names if screen or name != "point_screen"]
+            names = [name for name in names if (screen or name != "point_screen") and not (self.alone and name == "point_other")]
             if not names:
                 continue
             likely = min(names, key=lambda each: self.used.get((who, each), 0))

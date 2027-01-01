@@ -1,6 +1,6 @@
 # The production pipeline
 
-A topic goes in, a finished video of 40 to 75 seconds comes out. Everything runs on your own computer. The rules are in [SPEC.md, section 13](../SPEC.md#13-orchestrator).
+A topic goes in, a finished video comes out. By default it is an absurd accusation of 40 to 75 seconds; other kinds and lengths can be chosen. Everything runs on your own computer. The rules are in [SPEC.md, section 13](../SPEC.md#13-orchestrator).
 
 ## Set it up
 
@@ -49,13 +49,29 @@ python -m orchestrator run "Stacks" "Queues" "Hash tables" --vertical
 python -m orchestrator run "Binary search" --detail "Use a phone book as the example." --approve script
 ```
 
+Other kinds of video, with what can be chosen (`run --help` has all of it):
+
+```
+python -m orchestrator run "The last lighthouse keeper" --kind story
+python -m orchestrator run "Moon Mug" --kind product --notes moon_mug.txt --length 30 --vertical --scheme "night city"
+python -m orchestrator run "The weather on Mars" --kind own --form "A weather report, told like a football match" --cast balthazar
+```
+
 The video is in `jobs\<job>\final\video.mp4`. What a model does not know it may invent, so **give it facts**: put a page about the topic into `notes\`, as `.md` or `.txt`, with the topic in its name or first lines. Notes are used first, then Wikipedia. If neither has anything, the job says that the facts come from the model alone: then check the script before you publish.
 
 `python -m orchestrator serve` works on the queue in the background and offers the [web interface](../SPEC.md#134-rest-api). `python -m orchestrator job submit "..."` adds to the queue. If the program is stopped or crashes, it goes on from the last finished stage at the next start.
 
+## The kinds
+
+`orchestrator/kinds.py` describes them: what each is, how it begins, goes on and ends, who is in it, and whether it has to be true. To add one, add an entry there and its name in `schemas/job.schema.json`.
+
+`roast`, the absurd accusation, is written by `agents/writer.py` with the formula below. All others are written by `agents/freeform.py`: the material (facts, or the people and world of an invented story), an outline of scenes of about 9 seconds, then the script, five scenes at a time.
+
+An invented video needs no facts, so nothing is looked up, and the review only asks whether it contradicts itself. In a true one every number above 12 has to be in the material, in a product clip every number above 2.
+
 ## The formula
 
-Every script has the same form, so that it works for any topic:
+Every absurd accusation has the same form, so that it works for any topic:
 
 1. **Statement**: Octavius accuses Balthazar of something that beginners do. "You just ..."
 2. **Consequence**: something absurd that this leads to. Swearing is welcome.

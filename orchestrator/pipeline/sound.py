@@ -107,7 +107,7 @@ class SoundDesign:
 
     def design(self):
         """The lists `sfx` and `music` of the timeline."""
-        music = self.music()
+        music = self.music() if self.c.board.get("music", "upbeat") != "none" else []
         self.camera()
         for stage, cue in self.c.happened:
             if cue and (plays := [play for play in cue.plays if self.c.seen(stage, play[0])]):

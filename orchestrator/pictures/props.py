@@ -8,6 +8,7 @@ import re
 
 from .more_props import MORE
 from .shapes import around, parts_of
+from .world_props import WORLD
 
 
 def prop(size, about, drawing, grip=None, tip=None, deck=None, rest="still", called="", moves=None):
@@ -127,7 +128,7 @@ PROPS = {
     "snail": prop(170, "snail", "pill 50 84 120 26 tan; circle 40 48 74 74 brown; ring 40 48 42 42 dark_brown thick=7; stick 98 34 4 26 tan -15; stick 110 34 4 26 tan 15; circle 104 58 30 30 tan; circle 99 55 6 6 black flat; circle 110 55 6 6 black flat; smile 104 64 12 5 black thick=2"),
     "elephant": prop(430, "elephant", "box 14 88 20 30 grey; box 66 88 20 30 grey; circle 42 54 98 66 grey; circle 98 34 54 54 grey; circle 80 34 34 46 silver; stick 124 60 13 56 grey -12; circle 108 28 7 7 black flat; triangle 110 58 10 18 white 200")}
 
-PROPS.update({name: prop(size, called.split(",")[0], drawing, called=called, moves=moves[0] if moves else None) for name, (size, called, drawing, *moves) in MORE.items()})
+PROPS.update({name: prop(size, called.split(",")[0], drawing, called=called, moves=moves[0] if moves else None) for name, (size, called, drawing, *moves) in {**MORE, **WORLD}.items()})
 CALLED = {  # Other words for the things above.
     "computer": "pc, desktop, programmer", "server": "data center, datacenter, data centre, website server, hosting", "phone": "smartphone, mobile, cell phone, app, notification", "email": "letter, message, mail, spam, phishing", "password": "passwords, login, credentials, pin",
     "paper": "document, page, contract, note", "money_bag": "wealth, rich, wallet, profit, fortune, loot", "coin": "coins, bitcoin, penny, cent, currency", "clock": "time, hour, hours, minute, minutes, watch, delay", "house": "home, houses, building at home, family home", "tree": "trees, forest, wood",
@@ -156,11 +157,12 @@ LONGEST = max(map(len, NAMES))
 def find(what, more={}):
     """The drawing of what these words name, or None. Never something that only comes close: a wrong picture is worse than
     the word itself. The longest name counts, and of two the later, because a car engine is an engine. `more` has other
-    drawings by their words, such as the approved ones of drawings.py; what is found there is returned."""
+    drawings by their words, such as the approved ones of drawings.py and a person's own pictures, which come first; what is
+    found there is returned."""
     words = plain(what)
     for length in range(min(max([LONGEST, *map(len, more)]), len(words)), 0, -1):
         for begin in range(len(words) - length, -1, -1):
             said = tuple(words[begin:begin + length])
-            if found := NAMES.get(said) or more.get(said):
+            if found := more.get(said) or NAMES.get(said):
                 return found
     return None

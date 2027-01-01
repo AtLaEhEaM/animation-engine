@@ -234,6 +234,10 @@ class Context:
         path = self.config.home / "settings/cast.json"
         return read_json(path).get("characters", {}).get(who, {}) if path.exists() else {}
 
+    def pictures(self):
+        """The asset library's list, for a person's own pictures (pictures/own.py)."""
+        return read_or_none(self.config.path(self.config["paths"]["assets"]) / "manifest.json") or {"assets": []}
+
     def voice_of(self, who):
         voice = self.cast(who).get("voice", {})
         return voice.get("id") or self.config["tts"]["voices"][who], voice.get("speed") or self.config["tts"].get("speeds", {}).get(who, 1.0)

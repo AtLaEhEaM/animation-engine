@@ -38,7 +38,7 @@ const idle = () => !["running", "queued"].includes(job.state);
 function draw() {
     document.title = `${job.title} - Animation Engine`;
     $("title").textContent = job.title;
-    show($("about"), [job.state, job.brief], () => [state(job), make("span", { className: "quiet", textContent: ` ${job.brief.format === "vertical" ? "Vertical" : "Wide"}${job.brief.audience ? `, for ${job.brief.audience}` : ""}${job.brief.details?.length ? `. Wishes: ${job.brief.details.join("; ")}` : ""}` })]);
+    show($("about"), [job.state, job.brief], () => [state(job), make("span", { className: "quiet", textContent: ` ${job.brief.format === "vertical" ? "Vertical" : "Wide"}${job.brief.kind && job.brief.kind !== "roast" ? `, ${{ howto: "instructions", own: "your own kind", product: "product clip", history: "true story" }[job.brief.kind] ?? job.brief.kind}` : ""}${job.brief.audience ? `, for ${job.brief.audience}` : ""}${job.brief.details?.length ? `. Wishes: ${job.brief.details.join("; ")}` : ""}${job.brief.form ? `. ${job.brief.form}` : ""}` })]);
     show($("actions"), [job.state, files.some(each => each.path === "project.json")], () => {
         const out = [];
         if (["running", "queued"].includes(job.state)) out.push(button("Pause", act("pause")));

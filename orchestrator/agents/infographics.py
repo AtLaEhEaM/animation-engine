@@ -19,13 +19,19 @@ def said_by(part, who="octopus"):
 
 def chosen(parts):
     """The numbers of the parts that get one, from 0: the part in the middle that tells most, and the last one, which sums up."""
-    last = max((i for i, part in enumerate(parts) if said_by(part)), default=None)
+    who = "octopus" if any(said_by(part) for part in parts) else "balthazar"
+    last = max((i for i, part in enumerate(parts) if said_by(part, who)), default=None)
     if last is None or len(parts) < 4:
         return []
-    middle = [i for i in range(2, last) if said_by(parts[i]) and any(line.get("part") in ("step", "fix") for line in parts[i])]
+    middle = [i for i in range(2, last) if said_by(parts[i], who) and any(line.get("part") in ("step", "fix") for line in parts[i])]
     middle = [i for i in middle if i < last - 1] or middle  # Not two after each other.
-    tells = lambda i: (min(3, len(numbers(said_by(parts[i])))), len(said_by(parts[i])))
-    return [*([max(middle, key=tells)] if middle else []), last]
+    tells = lambda i: (min(3, len(numbers(said_by(parts[i], who)))), len(said_by(parts[i], who)))
+    found = []
+    for share in range(max(1, len(parts) // 12)):  # A long video has one for about every minute.
+        stretch = max(1, len(parts) // 12)
+        here = [i for i in middle if len(parts) * share // stretch <= i < len(parts) * (share + 1) // stretch and not any(abs(i - other) < 2 for other in found)]
+        found += [max(here, key=tells)] if here else []
+    return [*found, last]
 
 
 def flaws(info, known):

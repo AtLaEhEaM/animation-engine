@@ -193,7 +193,7 @@
         }
       },
       "minItems": 3,
-      "maxItems": 12
+      "maxItems": 80
     }
   }
 }

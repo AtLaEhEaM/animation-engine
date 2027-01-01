@@ -98,6 +98,9 @@ def outline(shape, left, top, width, height):
 def draw(part, scale, middle=(50, 50), ink=6.0, tint=lambda color: color):
     """The engine's shapes for one part of a drawing, without id and parent. `middle` is the point of the grid that becomes 0, 0."""
     shape = part["shape"]
+    if shape == "picture":  # A person's own, from the asset library. `of` is its height on a stage at scale 1.
+        size = round(part["h"] * scale / part["of"], 4)
+        return [{"type": "sprite", "asset": part["asset"], "transform": {"position": [round((part["x"] - middle[0]) * scale, 1), round((part["y"] - middle[1]) * scale, 1)], "scale": [size, size]}}]
     width, height = max(part["w"] * scale, 3), max(part["h"] * scale, 3)
     place = {"position": [round((part["x"] - middle[0]) * scale, 1), round((part["y"] - middle[1]) * scale, 1)], **({"rotation": part["turn"]} if part.get("turn") else {})}
     color, thick = tint(color_of(part.get("color", "silver"))), max(ink * 1.6, part.get("thick", 6) * scale)

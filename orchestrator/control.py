@@ -2,7 +2,8 @@
 the MCP tools all use this, so an action means the same everywhere."""
 import os, re, secrets, shutil, subprocess, threading, time, traceback
 
-from . import providers
+from . import kinds, providers
+from .agents.stylist import SCHEMES
 from .documents import problems, replace, schema
 from .drawings import Homework
 from .engine import Engine, EngineError
@@ -29,12 +30,14 @@ class Desk:
     def record(self, id):
         return Record(self.config.jobs / id)
 
-    def submit(self, topic, details=(), audience=None, format="wide", duration_ms=50000, approvals=None, priority=0, notes=None):
-        """Puts a new video in the queue and returns its job."""
-        brief = {"topic": " ".join(str(topic).split()), "details": list(details), "target_duration_ms": duration_ms, "format": format, **({"audience": audience} if audience else {}), **({"notes": notes.strip()} if notes and notes.strip() else {})}
+    def submit(self, topic, details=(), audience=None, format="wide", duration_ms=50000, approvals=None, priority=0, notes=None, kind=None, form=None, true=None, cast=None, swearing=None, scheme=None, music=None):
+        """Puts a new video in the queue and returns its job. kinds.py has what can be chosen."""
+        brief = {"topic": " ".join(str(topic).split()), "details": list(details), "target_duration_ms": duration_ms, "format": format, **({"audience": audience} if audience else {}), **({"notes": notes.strip()} if notes and notes.strip() else {}),
+                 **({"form": form.strip()} if form and form.strip() else {}), **{key: value for key, value in (("kind", kind), ("true", true), ("cast", cast), ("swearing", swearing), ("scheme", scheme), ("music", music)) if value is not None}}
         approvals = self.config["approvals"] or [] if approvals is None else list(approvals)
         shape = schema("job")["properties"]
         wrong = problems(brief, {**shape["brief"]}) + problems(approvals, shape["approvals_required"]) + ([] if len(brief["topic"]) <= 300 else ["topic: at most 300 letters. Put the rest into details."])
+        wrong = wrong or kinds.wrong(brief) + ([] if scheme in (None, *SCHEMES) else [f"There are no colours called {scheme}. There are: {', '.join(SCHEMES)}."])
         if wrong:
             raise Refused("; ".join(wrong))
         letters = "0123456789abcdefghijklmnopqrstuvwxyz"

@@ -10,8 +10,17 @@
 <partial name="_Service" />
 <form id="brief" class="panel form">
     <div>
-        <label for="topic">What should it explain?</label>
-        <input id="topic" required maxlength="300" placeholder="How recursion works" autofocus>
+        <label for="kind">What kind of video?</label>
+        <select id="kind" aria-describedby="kind-about"><option value="roast">Absurd accusation</option></select>
+        <p id="kind-about" class="quiet">You did something silly, this is the absurd disaster, and this is how to avoid it.</p>
+    </div>
+    <div id="own-kind" hidden>
+        <label for="form">Describe your kind of video</label>
+        <textarea id="form" rows="3" maxlength="1000" placeholder="A bedtime story told by a pirate, slow and warm, with a surprise at the end"></textarea>
+    </div>
+    <div>
+        <label for="topic">What is it about?</label>
+        <input id="topic" required maxlength="300" placeholder="How recursion works, or anything else" autofocus>
     </div>
     <div>
         <label for="details">Wishes <span class="quiet">(optional, one on each line)</span></label>
@@ -19,11 +28,31 @@
     </div>
     <div>
         <label for="notes">Notes <span class="quiet">(optional, up to 6000 letters)</span></label>
-        <textarea id="notes" rows="8" maxlength="6000" placeholder="Paste the facts that this video should use"></textarea>
+        <textarea id="notes" rows="8" maxlength="6000" placeholder="Paste the facts or the material that this video should use"></textarea>
     </div>
     <div>
         <label for="audience">For whom?</label>
         <input id="audience" placeholder="curious people who know nothing about it yet">
+    </div>
+    <div>
+        <label for="cast">Who is in it?</label>
+        <select id="cast"><option value="">As it suits this kind</option></select>
+    </div>
+    <div>
+        <label for="length">How long?</label>
+        <select id="length"><option value="50000">About a minute</option></select>
+    </div>
+    <div>
+        <label for="scheme">Colours</label>
+        <select id="scheme"><option value="">Let the model choose</option></select>
+    </div>
+    <div>
+        <label for="music">Music</label>
+        <select id="music"><option value="upbeat">Upbeat</option></select>
+    </div>
+    <div>
+        <label class="tick"><input type="checkbox" id="true" checked> Everything in it has to be true</label>
+        <label class="tick"><input type="checkbox" id="swearing" checked> They may swear</label>
     </div>
     <fieldset id="format">
         <legend>Shape</legend>

@@ -300,6 +300,32 @@
       ],
       "default": "wide"
     },
+    "cast": {
+      "type": "string",
+      "enum": [
+        "both",
+        "octopus",
+        "balthazar",
+        "narrator"
+      ],
+      "default": "both",
+      "description": "Who is seen. Of a narrator only the voice is there."
+    },
+    "target_duration_ms": {
+      "type": "integer",
+      "minimum": 20000,
+      "maximum": 300000,
+      "default": 50000,
+      "description": "About how long the video gets."
+    },
+    "music": {
+      "type": "string",
+      "enum": [
+        "upbeat",
+        "none"
+      ],
+      "default": "upbeat"
+    },
     "screen_title": {
       "type": "string",
       "minLength": 1,

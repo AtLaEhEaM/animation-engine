@@ -11,12 +11,12 @@ import copy, json, re
 from ..documents import slug
 from ..feedback import block
 from ..pictures import places
+from ..pipeline.pace import WORDS_PER_SECOND
 from ..providers import ProviderError
 from . import infographics, many, obj, one_of, text
 from .doubts import doubts, numbers
 from .mend import mend
 from .researcher import as_text
-from .reviewer import WORDS_PER_SECOND
 from .subject import programming
 
 USES = {
@@ -47,7 +47,8 @@ TEXT = {
 SCENE = {"id": "scene", "description": "One clear thing.", "props_schema": obj(), "actions": [{"name": "appear"}], "example": {"props": {}}}
 HAPPENS = {  # What the model may let happen, in its words, and the action of the engine.
     "pops up": "appear", "falls in": "fall_in", "shakes": "shake", "grows": "grow", "explodes": "burst", "goes to the other one": "fly_to", "is wrong, crossed out": "cross_out", "is right, ticked": "tick"}
-TECHNICAL = 2  # So many pictures of a video may be code, diagrams or charts.
+TECHNICAL = 2  # So many pictures of a video may be code, diagrams or charts, and one more for every 8 parts after the first 12.
+AT_ONCE = 12  # So many parts are planned in one answer. A video of about a minute never has more.
 WORDS = 1  # So many may be only huge words.
 
 
@@ -55,18 +56,21 @@ def estimate(line):
     return round(len(line["text"].split()) / WORDS_PER_SECOND * 1000) + 100
 
 
-def split(lines, least=5, most=12):
+def split(lines, ideal=6):
     """Cuts the lines into chunks of about 6 seconds. Each begins with something that Octavius explains, because the picture is
-    seen while he talks, and ends with Balthazar's answer."""
-    new = [i == 0 or line["speaker"] == "octopus" and (lines[i - 1]["speaker"] == "balthazar" or "gauge" in line) for i, line in enumerate(lines)]
+    seen while he talks, and ends with Balthazar's answer. If only one talks, each begins with a new scene where it can."""
+    alone = len({line["speaker"] for line in lines}) == 1
+    new = [i == 0 or line.get("scene") != lines[i - 1].get("scene") or alone and "scene" not in line or line["speaker"] == "octopus" and (lines[i - 1]["speaker"] == "balthazar" or "gauge" in line) for i, line in enumerate(lines)]
     lengths, count, best = [estimate(line) for line in lines], len(lines), {(0, 0): (0.0, [])}
+    usual = round(sum(lengths) / 1000 / ideal)
+    least, most = min(5, max(2, usual)), max(12, usual + 2)
     for chunks in range(1, most + 1):
         for end in range(1, count + 1):
-            for begin in range(chunks - 1, end):
+            for begin in range(max(chunks - 1, end - 14), end):
                 if (chunks - 1, begin) not in best:
                     continue
                 seconds = sum(lengths[begin:end]) / 1000
-                cost = (seconds - 6) ** 2 + (30 * (seconds - 10) if seconds > 10 else 0) + (30 * (3 - seconds) if seconds < 3 else 0) + (0 if new[begin] else 12) + (0 if any(line["speaker"] == "octopus" for line in lines[begin:end]) else 60) + 60 * sum("gauge" in line for line in lines[begin + 1:end])
+                cost = (seconds - ideal) ** 2 + (30 * (seconds - 10) if seconds > 10 else 0) + (30 * (3 - seconds) if seconds < 3 else 0) + (0 if new[begin] else 12) + (0 if alone or any(line["speaker"] == "octopus" for line in lines[begin:end]) else 60) + 60 * sum("gauge" in line for line in lines[begin + 1:end])
                 total = best[chunks - 1, begin][0] + cost
                 if (chunks, end) not in best or total < best[chunks, end][0]:
                     best[chunks, end] = (total, best[chunks - 1, begin][1] + [(begin, end)])
@@ -80,13 +84,16 @@ def available(components):
     return {"scene": SCENE, **{name: known[name] for name in USES if name in known}, "text": TEXT}
 
 
-def concepts(ask, sheet, script, components, idea=None):
-    """story_chunks.json: which lines belong together, and what each part shows. `idea` is the writer's plan of the story."""
-    parts, choices = split(script["lines"]), available(components)
+def concepts(ask, sheet, script, components, idea=None, cast="both", cards=True, pictures=()):
+    """story_chunks.json: which lines belong together, and what each part shows. `idea` is the writer's plan of the story, `cards`
+    tells whether infographics fit, and `pictures` are the names of a person's own pictures that are about this."""
+    parts, choices = split(script["lines"], 4.5 if cast == "narrator" else 6), available(components)
     technical = programming(sheet["topic"])
     kinds = choices if technical else {"scene": choices["scene"]}
-    answer = shows(ask, sheet, parts, kinds, idea)
-    explained = infographics.design(ask, sheet, script, parts, idea)
+    answer = []
+    for begin in range(0, len(parts), AT_ONCE):
+        answer += shows(ask, sheet, parts[begin:begin + AT_ONCE], kinds, idea, cast=cast, pictures=pictures)
+    explained = infographics.design(ask, sheet, script, parts, idea) if cards else {}
     answer = [{**plan, "kind": "scene"} if place in explained else plan for place, plan in enumerate(answer)]
     plans = sober(answer, parts, as_text(sheet))
     chunks = []
@@ -104,8 +111,9 @@ def in_words(plan):
     return f"{many_of}{plan['what']}" + (f", and {plan['beside']}" if plan["beside"] else "") + f". It {plan['happens']}." + (" Balthazar is there." if plan["balthazar"] else "")
 
 
-def shows(ask, sheet, parts, kinds, idea=None, mistakes=(), last=None):
+def shows(ask, sheet, parts, kinds, idea=None, mistakes=(), last=None, cast="both", pictures=()):
     """What each part shows, in words. `mistakes` are what was wrong with an earlier answer."""
+    both, him = cast == "both", cast in ("both", "balthazar")
     def spoken(line):
         gauge = line.get("gauge")
         return f"  {line['speaker'].upper()}: {line['text']}" + (f" [on screen: {gauge['clock']}, {gauge['count']:,} {gauge['unit']}]" if gauge else "")
@@ -114,7 +122,7 @@ def shows(ask, sheet, parts, kinds, idea=None, mistakes=(), last=None):
     choice = "" if len(kinds) == 1 else f"""
 - kind: "scene" for nearly all parts. Another kind only where the viewer has to see the real thing, such as the line of code that is wrong, or the line that is right: at most {TECHNICAL} parts. The kinds are:
 {chr(10).join(f"    - {name}: {USES[name]}" for name in kinds)}"""
-    prompt = f"""Choose the pictures of a short animated video. While Octavius talks, one large drawing fills the screen. While Balthazar answers, his face is seen.
+    prompt = f"""Choose the pictures of a short animated video. {"While Octavius talks, one large drawing fills the screen. While Balthazar answers, his face is seen." if both else "While somebody talks, one large drawing after the other fills the screen."}
 
 The topic: {sheet['topic']}
 
@@ -129,7 +137,8 @@ The script, in {len(parts)} parts:
 Rules:
 - One clear thing in each picture. A viewer without sound sees at once what is talked about.
 - Show the real thing itself. If the part is about pistons, show a piston. If it is about the whole engine, show the engine.
-- A comparison from everyday life is welcome where it helps to understand, but only after the real thing was seen, and never more than two in the video. For example, phishing: Balthazar in a boat, and passwords bite.
+- A comparison from everyday life is welcome where it helps to understand, but only after the real thing was seen, and never more than two in the video.{" For example, phishing: Balthazar in a boat, and passwords bite." if him else ""}
+{"- There are ready pictures of: " + ", ".join(pictures) + ". Use exactly these names where the part is about them." if pictures else ""}
 - Each part shows something else than the part before, or something else happens to it.
 
 For each part:{choice}
@@ -139,20 +148,21 @@ For each part:{choice}
 - label: what is written under the thing: its name or the one number that counts, at most 14 letters. beside_label: the same for the second thing, else empty.
 - happens: what the thing does.
 - moment: the word that is spoken when it happens, copied from what Octavius says in this part.
-- balthazar: true only if he himself does something with the thing in a comparison. Then he stands beside it in place. Else false.
-- place: where that is. "stage" if balthazar is false."""
+{"- balthazar: true only if he himself does something with the thing in a comparison. Then he stands beside it in place. Else false." + chr(10) + '- place: where that is. "stage" if balthazar is false.' if him else ""}"""
     if mistakes:
         prompt += block(mistakes, last)
     fields = dict(what=text(40), how_many={"type": "integer", "minimum": 1, "maximum": 1000000000}, beside=text(40, 0), label=text(14, 0), beside_label=text(14, 0), happens=one_of(HAPPENS), moment=text(24), balthazar={"type": "boolean"}, place=one_of(places.PLACES))
+    if not him:
+        del fields["balthazar"], fields["place"]
     if len(kinds) > 1:
         fields = {"kind": one_of(kinds), **fields}
     found = ask("animation director", prompt, obj(parts=many(obj(**fields), len(parts), len(parts))), "You make difficult things clear with one simple picture at a time.", think=True)
-    return [{"kind": "scene", **each} for each in found["parts"]]
+    return [{"kind": "scene", "balthazar": False, "place": "stage", **each} for each in found["parts"]]
 
 
 def sober(plans, parts, facts):
     """Turns pictures into scenes where the director took too many technical ones, or a chart that has nothing to compare."""
-    out, technical, words = [], 0, 0
+    out, technical, words, allowed = [], 0, 0, TECHNICAL + max(0, len(plans) - 12) // 8
     for part, plan in zip(parts, plans):
         kind = plan["kind"]
         if kind == "diagram.chart" and len(numbers(" ".join(line["text"] for line in part) + " " + facts)) < 2:
@@ -162,7 +172,7 @@ def sober(plans, parts, facts):
             kind = kind if words <= WORDS else "scene"
         elif kind != "scene":
             technical += 1
-            kind = kind if technical <= TECHNICAL else "scene"
+            kind = kind if technical <= allowed else "scene"
         out.append({**plan, "kind": kind})
     return out
 
@@ -296,7 +306,7 @@ def big_words(chunk, lines, terms):
             "beats": [{"at": {"ref": line, "edge": "start", "word": at}, "action": "pop", "params": {"line": i}} for i, (line, at, _) in enumerate(picked, 1)]}
 
 
-WEAK = set("about after again also always because before being could doing every everything exactly from have here into just like make makes maybe more much must needs never only other really should some something still such takes than that their them then there these they thing things this those very want wants what when where which while will with without would your yours you're it's don't isn't can't octavius balthazar".split())
+WEAK = set("the and for not but our are was his her its who how why all any can has had one two about after again also always because before being could doing every everything exactly from have here into just like make makes maybe more much must needs never only other really should some something still such takes than that their them then there these they thing things this those very want wants what when where which while will with without would your yours you're it's don't isn't can't octavius balthazar".split())
 
 
 def clean_word(word):
