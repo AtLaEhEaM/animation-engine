@@ -1034,28 +1034,58 @@
   },
   "shows": [
    [
+    "throw",
+    "trash can",
+    "shakes",
+    ""
+   ],
+   [
     "mistake",
     "question mark",
     "pops up",
     ""
    ],
    [
+    "eleven things",
+    "light bulb",
+    "grows",
+    ""
+   ],
+   [
     "crisp",
-    "knife",
-    "pops up",
+    "crisps",
+    "shakes",
     "CRISPS"
    ],
    [
+    "cook",
+    "chef",
+    "pops up",
+    ""
+   ],
+   [
     "putty",
-    "teddy bear",
-    "shakes",
+    "football",
+    "falls in",
     "PUTTY"
+   ],
+   [
+    "children",
+    "boy",
+    "pops up",
+    ""
    ],
    [
     "firework",
     "fireworks",
     "grows",
     ""
+   ],
+   [
+    "powders",
+    "cauldron",
+    "shakes",
+    "OOPS"
    ],
    [
     "lolly",
@@ -1082,20 +1112,32 @@
     ""
    ],
    [
+    "gas bottle",
+    "bottle",
+    "shakes",
+    "EMPTY"
+   ],
+   [
     "match",
-    "campfire",
+    "match",
     "grows",
-    "THE MATCH"
+    ""
    ],
    [
     "x-ray",
-    "hand",
+    "x-ray",
     "pops up",
-    "X-RAY"
+    ""
+   ],
+   [
+    "professor",
+    "scientist",
+    "pops up",
+    ""
    ],
    [
     "microwave",
-    "oven",
+    "microwave",
     "shakes",
     ""
    ],
@@ -1106,10 +1148,10 @@
     "NUMBER ONE"
    ],
    [
-    "throw",
-    "trash can",
-    "shakes",
-    ""
+    "holiday",
+    "virus",
+    "is wrong, crossed out",
+    "GERMS"
    ]
   ],
   "answers": {
