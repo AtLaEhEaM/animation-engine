@@ -48,8 +48,8 @@ class Showing(Scenery):
             thing.level, room = "air", self.room
             x, y = self.middle_x, self.middle_y
             if self.layout == "two":
-                room = (self.room[0], 360) if self.tall else (640, 460)
-                x, y = (x, y + (-215 if not number else 270)) if self.tall else (x + (-420 if not number else 420), y)
+                room = (self.room[0], 300 if number else 360) if self.tall else (640, 460)  # The lower one leaves room for the name above it.
+                x, y = (x, y + (-225 if not number else 300)) if self.tall else (x + (-420 if not number else 420), y)
             elif self.layout == "many" and self.count_of <= ROWS:
                 room = self.rows(thing)
                 x, y = self.grid[0]
