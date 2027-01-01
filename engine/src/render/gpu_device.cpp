@@ -47,6 +47,7 @@ struct Transfer {
 // What one frame needs while the GPU works on it. Kept for the next one.
 struct Slot {
     Texture target;
+    Texture filtered[2];
     std::vector<Texture> mask_pages;
     std::vector<std::vector<Texture>> layer_pages;
     std::vector<Texture> soft;
@@ -68,6 +69,7 @@ struct GpuDevice::State {
     SDL_GPUTextureFormat mask_format = SDL_GPU_TEXTUREFORMAT_R32_FLOAT;
     SDL_GPUGraphicsPipeline* mask_pipeline = nullptr;
     SDL_GPUGraphicsPipeline* paint_pipeline = nullptr;
+    SDL_GPUGraphicsPipeline* filter_pipelines[2][2] = {};  // The two steps of every Filter.
     SDL_GPUSampler* sampler = nullptr;
     SDL_GPUTexture* nothing = nullptr;  // Bound where a draw uses no mask or image.
     std::mutex mutex;
@@ -82,6 +84,7 @@ struct GpuDevice::State {
             SDL_WaitForGPUIdle(device);
             for (Slot& slot : slots) {
                 release(slot.target);
+                for (Texture& each : slot.filtered) release(each);
                 for (Texture& each : slot.mask_pages) release(each);
                 for (auto& pages : slot.layer_pages)
                     for (Texture& each : pages) release(each);
@@ -95,6 +98,8 @@ struct GpuDevice::State {
             SDL_ReleaseGPUSampler(device, sampler);
             SDL_ReleaseGPUGraphicsPipeline(device, mask_pipeline);
             SDL_ReleaseGPUGraphicsPipeline(device, paint_pipeline);
+            for (const auto& steps : filter_pipelines)
+                for (SDL_GPUGraphicsPipeline* step : steps) SDL_ReleaseGPUGraphicsPipeline(device, step);
             SDL_DestroyGPUDevice(device);
         }
         if (video) SDL_QuitSubSystem(SDL_INIT_VIDEO);
@@ -152,7 +157,7 @@ struct GpuDevice::State {
     }
 
     template <std::size_t DxilSize, std::size_t SpirvSize>
-    SDL_GPUShader* make_shader(const char* entry, const unsigned char (&dxil)[DxilSize], const unsigned char (&spirv)[SpirvSize], SDL_GPUShaderStage stage, Uint32 samplers) {
+    SDL_GPUShader* make_shader(const char* entry, const unsigned char (&dxil)[DxilSize], const unsigned char (&spirv)[SpirvSize], SDL_GPUShaderStage stage, Uint32 samplers, Uint32 uniforms) {
         const bool direct3d = (SDL_GetGPUShaderFormats(device) & SDL_GPU_SHADERFORMAT_DXIL) != 0;
         SDL_GPUShaderCreateInfo info{};
         info.code = direct3d ? dxil : spirv;
@@ -161,7 +166,7 @@ struct GpuDevice::State {
         info.format = direct3d ? SDL_GPU_SHADERFORMAT_DXIL : SDL_GPU_SHADERFORMAT_SPIRV;
         info.stage = stage;
         info.num_samplers = samplers;
-        info.num_uniform_buffers = stage == SDL_GPU_SHADERSTAGE_VERTEX ? 1 : 0;
+        info.num_uniform_buffers = uniforms;
         return need(SDL_CreateGPUShader(device, &info), "loading its programs");
     }
 
@@ -179,7 +184,7 @@ struct GpuDevice::State {
         SDL_GPUGraphicsPipelineCreateInfo info{};
         info.vertex_shader = vertex;
         info.fragment_shader = fragment;
-        info.vertex_input_state = {&buffer, 1, attributes.data(), fields};
+        if (fields > 0) info.vertex_input_state = {&buffer, 1, attributes.data(), fields};
         info.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLESTRIP;
         info.rasterizer_state.enable_depth_clip = true;
         info.target_info.color_target_descriptions = &target;
@@ -193,12 +198,21 @@ struct GpuDevice::State {
     void prepare() {
         constexpr SDL_GPUTextureUsageFlags usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
         if (!SDL_GPUTextureSupportsFormat(device, mask_format, SDL_GPU_TEXTURETYPE_2D, usage)) mask_format = SDL_GPU_TEXTUREFORMAT_R16_FLOAT;
-        mask_pipeline = make_pipeline(make_shader("mask_vertex", shaders::mask_vertex_dxil, shaders::mask_vertex_spirv, SDL_GPU_SHADERSTAGE_VERTEX, 0),
-                                      make_shader("mask_fragment", shaders::mask_fragment_dxil, shaders::mask_fragment_spirv, SDL_GPU_SHADERSTAGE_FRAGMENT, 0), 2, mask_format,
+        mask_pipeline = make_pipeline(make_shader("mask_vertex", shaders::mask_vertex_dxil, shaders::mask_vertex_spirv, SDL_GPU_SHADERSTAGE_VERTEX, 0, 1),
+                                      make_shader("mask_fragment", shaders::mask_fragment_dxil, shaders::mask_fragment_spirv, SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0), 2, mask_format,
                                       SDL_GPU_BLENDFACTOR_ONE);
-        paint_pipeline = make_pipeline(make_shader("paint_vertex", shaders::paint_vertex_dxil, shaders::paint_vertex_spirv, SDL_GPU_SHADERSTAGE_VERTEX, 0),
-                                       make_shader("paint_fragment", shaders::paint_fragment_dxil, shaders::paint_fragment_spirv, SDL_GPU_SHADERSTAGE_FRAGMENT, 2), 7, kColor,
+        paint_pipeline = make_pipeline(make_shader("paint_vertex", shaders::paint_vertex_dxil, shaders::paint_vertex_spirv, SDL_GPU_SHADERSTAGE_VERTEX, 0, 1),
+                                       make_shader("paint_fragment", shaders::paint_fragment_dxil, shaders::paint_fragment_spirv, SDL_GPU_SHADERSTAGE_FRAGMENT, 2, 0), 7, kColor,
                                        SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA);
+        const auto step = [&](SDL_GPUShader* fragment) {
+            return make_pipeline(make_shader("filter_vertex", shaders::filter_vertex_dxil, shaders::filter_vertex_spirv, SDL_GPU_SHADERSTAGE_VERTEX, 0, 0), fragment, 0, kColor, SDL_GPU_BLENDFACTOR_ZERO);
+        };
+        auto& drawn = filter_pipelines[static_cast<int>(Filter::hand_drawn)];
+        drawn[0] = step(make_shader("drawn_first_fragment", shaders::drawn_first_fragment_dxil, shaders::drawn_first_fragment_spirv, SDL_GPU_SHADERSTAGE_FRAGMENT, 2, 1));
+        drawn[1] = step(make_shader("drawn_fragment", shaders::drawn_fragment_dxil, shaders::drawn_fragment_spirv, SDL_GPU_SHADERSTAGE_FRAGMENT, 2, 1));
+        auto& dots = filter_pipelines[static_cast<int>(Filter::dots)];
+        dots[0] = step(make_shader("dots_first_fragment", shaders::dots_first_fragment_dxil, shaders::dots_first_fragment_spirv, SDL_GPU_SHADERSTAGE_FRAGMENT, 2, 1));
+        dots[1] = step(make_shader("dots_fragment", shaders::dots_fragment_dxil, shaders::dots_fragment_spirv, SDL_GPU_SHADERSTAGE_FRAGMENT, 2, 1));
         SDL_GPUSamplerCreateInfo nearest{};
         nearest.address_mode_u = nearest.address_mode_v = nearest.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
         sampler = need(SDL_CreateGPUSampler(device, &nearest), "starting");
@@ -363,7 +377,9 @@ BLImage GpuSession::draw(const GpuFrame& frame) {
     std::unique_lock recording(state.recording);
 
     // Room for everything.
-    state.fit(slot.target, GpuDevice::State::kColor, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET, frame.width, frame.height);
+    state.fit(slot.target, GpuDevice::State::kColor, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER, frame.width, frame.height);
+    if (!frame.filters.empty())
+        for (Texture& each : slot.filtered) state.fit(each, GpuDevice::State::kColor, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER, frame.width, frame.height);
     state.fit_pages(slot.mask_pages, state.mask_format, frame.mask_heights);
     if (slot.layer_pages.size() < frame.layer_heights.size()) slot.layer_pages.resize(frame.layer_heights.size());
     for (std::size_t depth = 0; depth < frame.layer_heights.size(); ++depth) state.fit_pages(slot.layer_pages[depth], GpuDevice::State::kColor, frame.layer_heights[depth]);
@@ -491,9 +507,37 @@ BLImage GpuSession::draw(const GpuFrame& frame) {
     paint(pass, 0);
     SDL_EndGPURenderPass(pass);
 
+    // Every step reads what the one before it made.
+    const Texture* finished_picture = &slot.target;
+    std::size_t steps = 0;
+    for (const Filter filter : frame.filters)
+        for (SDL_GPUGraphicsPipeline* step : state.filter_pipelines[static_cast<int>(filter)]) {
+            const Texture& to = slot.filtered[steps++ % 2];
+            SDL_GPUColorTargetInfo info{};
+            info.texture = to.handle;
+            info.load_op = SDL_GPU_LOADOP_DONT_CARE;
+            info.store_op = SDL_GPU_STOREOP_STORE;
+            float about[12] = {static_cast<float>(frame.width), static_cast<float>(frame.height), frame.scale, frame.beat};
+            SDL_GPUTexture* subjects = state.nothing;
+            if (frame.subjects) {
+                const GpuLayer& layer = frame.layers[frame.subjects->index];
+                subjects = slot.layer_pages[static_cast<std::size_t>(layer.depth) - 1][static_cast<std::size_t>(layer.place.page)].handle;
+                std::copy_n(frame.subjects->quad.offset, 2, about + 4);
+                std::copy_n(frame.subjects->quad.area, 4, about + 8);
+            }
+            SDL_PushGPUFragmentUniformData(commands, 0, about, sizeof about);
+            pass = SDL_BeginGPURenderPass(commands, &info, 1, nullptr);
+            SDL_BindGPUGraphicsPipeline(pass, step);
+            const SDL_GPUTextureSamplerBinding from[2] = {{finished_picture->handle, state.sampler}, {subjects, state.sampler}};
+            SDL_BindGPUFragmentSamplers(pass, 0, from, 2);
+            SDL_DrawGPUPrimitives(pass, 4, 1, 0, 0);
+            SDL_EndGPURenderPass(pass);
+            finished_picture = &to;
+        }
+
     copy = SDL_BeginGPUCopyPass(commands);
     SDL_GPUTextureRegion whole{};
-    whole.texture = slot.target.handle;
+    whole.texture = finished_picture->handle;
     whole.w = static_cast<Uint32>(frame.width);
     whole.h = static_cast<Uint32>(frame.height);
     whole.d = 1;

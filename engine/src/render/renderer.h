@@ -30,6 +30,7 @@ public:
     GpuFrame record(std::int64_t frame, int width, int height) const;
 
     // Equal for two frames only if everything drawn in them is equal, whoever draws. Much faster than drawing.
+    // Filters are left out, so that a picture in which nothing happens is found although its strokes move.
     std::string content_hash(std::int64_t frame, int width, int height) const;
 
     const CompiledProject& project() const { return *project_; }

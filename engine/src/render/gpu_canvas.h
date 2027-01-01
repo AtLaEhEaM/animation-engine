@@ -68,6 +68,10 @@ struct GpuFrame {
     int width = 0;
     int height = 0;
     BLRgba32 background;
+    std::vector<Filter> filters;
+    std::optional<GpuDraw> subjects;  // A layer that SubjectsCanvas made, for filters.
+    float scale = 1.0f;  // Pixels for one unit of the canvas ...
+    float beat = 0.0f;   // ... and how often the hand has drawn anew. Only filters need these.
     std::vector<std::vector<GpuEdge>> mask_pages;
     std::vector<int> mask_heights;  // How much of each page is used.
     std::vector<BLImage> soft;
@@ -81,6 +85,8 @@ class GpuCanvas : public Canvas {
 public:
     GpuCanvas(int width, int height, BLRgba32 background);
     GpuFrame finish();
+
+    std::size_t draws() const { return frame_.layers[0].draws.size(); }  // On the picture itself so far.
 
     void fill(const BLMatrix2D& at, const BLPath& path, BLRgba32 color) override;
     void fill(const BLMatrix2D& at, const BLRect& rect, BLRgba32 color) override;

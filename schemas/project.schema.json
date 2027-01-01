@@ -194,6 +194,18 @@
       },
       "description": "The colour scheme of this video. Each colour replaces the one of the same name in templates/theme.json, for the studio, the technical pictures and texts without a colour of their own."
     },
+    "filters": {
+      "type": "array",
+      "maxItems": 2,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "hand_drawn",
+          "dots"
+        ]
+      },
+      "description": "Styles for the whole finished picture, one after the other. hand_drawn: rough ink lines, warm paint and hatching. dots: a cloud of small dots on pale paper. They need a graphics card."
+    },
     "stages": {
       "type": "array",
       "items": {

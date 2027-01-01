@@ -5,7 +5,7 @@ from fastapi import Request
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, ConfigDict
 
-from .. import prompts
+from .. import filters, prompts
 from ..assets import LIMIT, Library
 from ..control import Refused, doctor
 from ..documents import utc_now
@@ -45,6 +45,12 @@ class Wish(BaseModel):
     name: str
     size: str = "1024x1024"
     transparent: bool = True
+
+
+class Switch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str
+    on: bool
 
 
 class Role(BaseModel):
@@ -99,6 +105,18 @@ def add_routes(app, desk, worker, envelope):
         except ValueError as error:
             raise Refused(str(error)) from None
         return envelope(request, prompts.catalog(desk.store, desk.config))
+
+    @app.get("/api/v1/filters", name="filters")
+    def all_filters(request: Request):
+        return envelope(request, {"filters": filters.FILTERS, "active": filters.active(desk.config)})
+
+    @app.post("/api/v1/filters", name="filters.switch")
+    def switch_filter(request: Request, body: Switch):
+        try:
+            filters.switch(desk.config, body.name, body.on)
+        except ValueError as error:
+            raise Refused(str(error)) from None
+        return envelope(request, {"filters": filters.FILTERS, "active": filters.active(desk.config)})
 
     @app.get("/api/v1/doctor", name="doctor")
     def health(request: Request):

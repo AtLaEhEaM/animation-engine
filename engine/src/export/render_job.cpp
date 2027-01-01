@@ -433,7 +433,13 @@ private:
             const auto bytes = read_file(executable_path());
             return bytes ? sha256_hex(*bytes) : throw ExportError("E_IO", "The engine cannot read its own program file.");
         }();
-        return text_sha256(Json{engine, request_.renderer, ffmpeg, encoder, profile_.name, format_.width, format_.height, format_.fps.num, format_.fps.den, chunk.count, chunk.content}.dump());
+        Json key = Json{engine, request_.renderer, ffmpeg, encoder, profile_.name, format_.width, format_.height, format_.fps.num, format_.fps.den, chunk.count, chunk.content};
+        // Strokes that move depend on the time in the whole video, and not only on what is shown.
+        if (!project_.filters.empty()) {
+            key.push_back(chunk.first);
+            for (const Filter filter : project_.filters) key.push_back(static_cast<int>(filter));
+        }
+        return text_sha256(key.dump());
     }
 
     void draw(const Ffmpeg& ffmpeg, const std::string& encoder) {

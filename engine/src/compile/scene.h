@@ -150,6 +150,9 @@ struct Shot {
     Ticks transition_end = 0;
 };
 
+// Redraws the finished picture in another style.
+enum class Filter : std::uint8_t { hand_drawn, dots };
+
 struct CompiledProject {
     std::string id;
     double width = 1920.0;
@@ -158,6 +161,7 @@ struct CompiledProject {
     std::int64_t duration_ms = 0;
     std::int64_t frames = 0;
     Color background;
+    std::vector<Filter> filters;  // In the order in which they work.
     std::vector<Stage> stages;
     std::vector<Shot> shots;  // Sorted by start.
     std::map<std::string, AssetVersion> images;    // The image assets in use.

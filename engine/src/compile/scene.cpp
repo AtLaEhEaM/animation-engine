@@ -430,6 +430,7 @@ std::shared_ptr<const CompiledProject> compile_project(const ValidProject& valid
     out->duration_ms = static_cast<std::int64_t>(timeline["duration_ms"].get<double>());
     out->frames = frame_count(out->duration_ms, out->fps);
     out->background = parse_color(project["canvas"]["background"].get<std::string>());
+    for (const Json& filter : project.value("filters", Json::array())) out->filters.push_back(filter == "dots" ? Filter::dots : Filter::hand_drawn);
     out->assets_folder = library.assets_folder();
     // Stand-ins are labelled in this font.
     out->fonts.emplace("inter_semibold", library.theme()["fonts"].value("inter_semibold", "fonts/Inter-SemiBold.ttf"));

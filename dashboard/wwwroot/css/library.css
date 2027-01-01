@@ -14,3 +14,14 @@
 .asset button { justify-self: start; padding: 4px 9px; font-size: 13px; }
 .asset .row { gap: 6px; }
 .asset .see img { max-height: 130px; max-width: 90%; }
+#filters { display: grid; gap: 16px; margin-top: 18px; }
+#filters p { margin: 0; }
+.switches { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.switch { display: flex; gap: 14px; align-items: center; font-weight: 400; cursor: pointer; }
+.switch span { display: grid; gap: 2px; }
+.switch input { appearance: none; flex: none; width: 44px; height: 24px; margin: 0; border-radius: 12px; background: var(--line); position: relative; cursor: pointer; transition: background 0.15s; }
+.switch input::after { content: ""; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--text); transition: left 0.15s; }
+.switch input:checked { background: var(--accent); }
+.switch input:checked::after { left: 23px; background: var(--ink); }
+.sample { display: block; width: 100%; max-width: 960px; height: auto; border-radius: var(--radius); }
+.sample[hidden] { display: none; }

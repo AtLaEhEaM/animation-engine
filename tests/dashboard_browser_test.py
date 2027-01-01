@@ -151,6 +151,24 @@ def use(page, shot):
     expect(page.locator("#library")).not_to_contain_text("prop.coffee_cup")
     shot("sounds")
 
+    # Filters are switched one by one, and stay as they were left.
+    page.get_by_role("tab", name="Filters").click()
+    drawn, dots = page.get_by_role("switch", name="Hand-drawn"), page.get_by_role("switch", name="Dots")
+    expect(drawn).to_be_enabled()
+    expect(page.locator("#add")).to_be_hidden()
+    for switch, sample in ((drawn, "hand_drawn"), (dots, "hand_drawn_dots")):
+        switch.check()
+        expect(page.locator("#filter-sample")).to_have_attribute("src", f"/img/filters/{sample}.jpg")
+    assert page.locator("#filter-sample").evaluate("async picture => { await picture.decode(); return picture.naturalWidth; }") == 1280
+    shot("filters")
+    page.reload()
+    expect(drawn).to_be_checked()
+    drawn.uncheck()
+    expect(page.locator("#filter-sample")).to_have_attribute("src", "/img/filters/dots.jpg")
+    assert json.loads((Path(sys.argv[1]) / "settings/filters.json").read_text("utf-8")) == {"filters": ["dots"]}
+    dots.uncheck()
+    expect(page.locator("#filter-says")).to_contain_text("No filter is on")
+
     # Settings are saved.
     page.get_by_role("link", name="Settings").click()
     expect(page.locator("#checks")).to_contain_text("Animation engine")

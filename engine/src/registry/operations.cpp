@@ -70,6 +70,7 @@ std::optional<Renderer> choose_renderer(const Session& session, const OpenedProj
         }
         if (!gpu) outcome.diagnostics.add("W_NO_GPU", "The CPU draws, because no graphics card can be used: " + why_not);
     }
+    if (!gpu && !opened.compiled->filters.empty()) outcome.diagnostics.add("W_NO_FILTERS", "The picture has no filters, because only a graphics card can draw them.");
     return Renderer(opened.compiled, opened.resources, std::move(gpu));
 }
 
@@ -205,6 +206,10 @@ Outcome gpu_check(const Session& session, const Json& params) {
     choice.renderer = "cpu";
     const auto cpu = open_project(choice, params["project"].get<std::string>(), out);
     if (!cpu) return out;
+    if (!gpu->project().filters.empty()) {
+        fail(out, Exit::invalid, "E_PARAMS", "This project has filters, which only the graphics card draws, so the two cannot be compared. Take \"filters\" out of a copy of it.");
+        return out;
+    }
 
     const int width = static_cast<int>(gpu->project().width);
     const int height = static_cast<int>(gpu->project().height);

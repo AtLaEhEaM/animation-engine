@@ -12,6 +12,7 @@
 <div class="tabs" role="tablist" aria-label="What to show">
     <button type="button" role="tab" id="tab-images" aria-controls="shown" aria-selected="true">Images <span class="count" hidden></span></button>
     <button type="button" role="tab" id="tab-sounds" aria-controls="shown" aria-selected="false" tabindex="-1">Sound effects <span class="count" hidden></span></button>
+    <button type="button" role="tab" id="tab-filters" aria-controls="filters" aria-selected="false" tabindex="-1">Filters</button>
 </div>
 <div id="shown" role="tabpanel" aria-labelledby="tab-images">
     <section id="model-does" class="panel" aria-labelledby="model-title">
@@ -37,7 +38,16 @@
         <div id="removed-list" class="gallery"></div>
     </details>
 </div>
-<section aria-labelledby="add-title">
+<div id="filters" role="tabpanel" aria-labelledby="tab-filters" hidden>
+    <p class="quiet">A filter redraws the whole picture of a video. What is on here counts for every new video. For a finished one, open it and press "Do again" beside Timeline. Filters need a graphics card.</p>
+    <div class="switches">
+        <label class="panel switch"><input id="filter-hand_drawn" type="checkbox" role="switch" disabled><span><strong>Hand-drawn</strong><span class="quiet">Rough ink lines that move a little, warm paint and hatching.</span></span></label>
+        <label class="panel switch"><input id="filter-dots" type="checkbox" role="switch" disabled><span><strong>Dots</strong><span class="quiet">Small coloured dots on pale paper, close together on things and loose behind them.</span></span></label>
+    </div>
+    <p id="filter-says" class="quiet" role="status"></p>
+    <img id="filter-sample" class="sample" alt="" width="1280" height="720" hidden>
+</div>
+<section id="add" aria-labelledby="add-title">
     <h2 id="add-title">Add pictures and sounds</h2>
     <div id="drop" class="panel drop">
         <label class="button" for="pick">Choose files</label>
