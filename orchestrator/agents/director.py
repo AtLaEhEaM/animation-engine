@@ -431,7 +431,9 @@ class Director:
                 beats[listener].append({"at": self.at(line, begin + 200), "action": "look_at", "params": {"at": who}})
             seen = next((shot["ms"] for shot in self.last_shots if shot["line"] == line and shot.get("subject") == listener and shot["ms"] > begin + length // 2), None)
             if seen is not None or punchy(said) or self.order.index(line) % 3 == 0:
-                beats[listener].append({"at": self.at(line, seen if seen is not None else begin + max(300, length - 500)), **self.actor.answer(said)})
+                at = seen if seen is not None else begin + max(300, length - 500)
+                if self.in_view(listener, at) and not self.about_to_act(listener, line, at):
+                    beats[listener].append({"at": self.at(line, at), **self.actor.answer(said)})
         out = [{"character": who, "beats": each} for who, each in beats.items() if each]
         if beats["balthazar"]:
             self.pace(beats["balthazar"], ids)
@@ -439,6 +441,17 @@ class Director:
         if ids[0] == opening["id"] and opening["speaker"] == "balthazar" and any(word in opening["annotation"].lower() for word in ("run", "rush", "burst", "storm", "hurr")):
             out[0].update(start_mark="left_offscreen", end_mark="left_near_monitor")
         return out
+
+    def in_view(self, who, ms):
+        """Whether a character can be seen then. A move that nobody sees would only keep his arms busy, and its end would be seen."""
+        shot = next((shot for shot in reversed(self.last_shots) if shot["ms"] <= ms), self.last_shots[0])
+        return shot["stage"] == "studio" and shot["preset"] != "character_closeup" or str(shot.get("subject")).partition("#")[0] == who
+
+    def about_to_act(self, who, line, ms):
+        """Whether he speaks next with a move of his own, which the answer to this line would take the arms from."""
+        following = self.order[self.order.index(line) + 1:][:1]
+        said = self.lines[following[0]] if following else None
+        return said is not None and said["speaker"] == who and bool(said["actions"]) and self.starts[following[0]] + 150 - ms < 1500
 
     def pace(self, beats, ids):
         """Balthazar does not stand still when all of him is in the picture: he walks away from the screen and back."""

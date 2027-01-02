@@ -26,11 +26,14 @@ def planned(chunk, seen, find=kit.find):
         if found and not isinstance(found, str):
             drawings[id], found = found, "own"
         things.append({"id": id, **({"drawing": found} if found else {}), **{key: item[key] for key in ("name", "value", "says") if item[key]}})
+    parts = [0] + [i for i in range(1, len(words)) if words[i][0] is not words[i - 1][0] or words[i - 1][0]["text"].split()[words[i - 1][1]][-1] in ".,;:!?"]
     beats, before = [], -1
     for number, thing in enumerate(things):  # Each comes when it is named, or when its turn is.
         turn = round(len(words) * 0.7 * number / len(things))
         named = [words.index((line, found)) for line, found in ((line, find_word(line, thing["name"])) for line in seen) if found is not None]
         named = next((place for place in named if number and before < place <= turn + len(words) // 3), None)
+        if named is None and number:  # Not in the middle of what is said about the card before.
+            named = min((i for i in parts if i > before and abs(i - turn) <= max(2, len(words) // 4)), key=lambda i: abs(i - turn), default=None)
         before = min(len(words) - 1, max(before + 1, turn if named is None else named))
         line, word = words[before]
         beats.append({"at": {"ref": line["id"], "edge": "start", "word": word}, "action": "appear", "params": {"thing": thing["id"]}})

@@ -658,6 +658,9 @@ def test_infographics(folder):
     assert [each["value"] for each in infographics.from_plan(sheet, {"lines": climbing}, None, False)["items"]] == ["1,000", "5,000"]
     visual = infographic.planned({"id": "chunk_04", "info": made[3]}, parts[3][:1])
     assert visual["props"]["layout"] == "facts" and [beat["at"]["word"] for beat in visual["beats"]] == [0, 1]
+    half = [line("a", "octopus", "Five hours later, half of it is still in you. Ten hours later, a quarter.")]
+    timed = infographic.planned({"id": "chunk_05", "info": {**made[3], "items": [item("6 PM", "200 mg"), item("11 PM", "100 mg"), item("4 AM", "50 mg")]}}, half)
+    assert [beat["at"]["word"] for beat in timed["beats"]] == [0, 3, 10], "a card comes with its part of the sentence"
     assert infographic.amounts(["1,000", "5,000"]) == [1000, 5000] and infographic.amounts(["8", "90 degrees"]) is None and infographic.amounts(["8", None]) is None
 
 
@@ -978,6 +981,14 @@ def test_acting(folder):
     assert len(found) == 3 and all(b - a >= 1000 for (a, _), (b, _) in zip(found, found[1:])) and punchy(line) and found == Actor().moves(line, words, True)
     actor = Actor()
     assert len({str(actor.answer(line)) for _ in range(3)}) == 3, "the listener does not do the same each time"
+
+    from orchestrator.agents.director import Director
+    scene = Director.__new__(Director)
+    scene.last_shots = [{"ms": 0, "stage": "studio", "preset": "studio_wide"}, {"ms": 900, "stage": "s_v_chunk_01", "preset": "concept_wide"}, {"ms": 2000, "stage": "panic", "preset": "character_closeup", "subject": "balthazar"}]
+    assert [scene.in_view("balthazar", ms) for ms in (100, 1000, 2100)] == [True, False, True] and not scene.in_view("octopus", 2100)
+    scene.order, scene.starts = ["a", "b"], {"a": 0, "b": 2000}
+    scene.lines = {"a": {"speaker": "octopus", "actions": []}, "b": {"speaker": "balthazar", "actions": ["shrug"]}}
+    assert scene.about_to_act("balthazar", "a", 1500) and not scene.about_to_act("balthazar", "a", 400) and not scene.about_to_act("octopus", "b", 2100)
 
 
 def test_charts(folder):
