@@ -57,11 +57,11 @@ main() {
     read -r -p "Press Enter to go on, or Ctrl+C to stop. " _ || true
 
     # llama.cpp draws on this library to use the graphics card. It comes with most desktops.
-    if ! ldconfig -p | grep -q 'libvulkan\.so\.1 '; then
+    if ! ldconfig -p | grep 'libvulkan\.so\.1 ' >/dev/null; then  # Not grep -q: it stops early, and with pipefail that counts as missing.
         say "A system package is missing: vulkan-icd-loader. Your password may be needed."
         sudo pacman -S --needed --noconfirm vulkan-icd-loader || fail "vulkan-icd-loader could not be installed. Update the system with \"sudo pacman -Syu\", restart, and run this again."
     fi
-    if lspci 2>/dev/null | grep -qi 'vga.*nvidia\|3d.*nvidia' && ! nvidia-smi >/dev/null 2>&1; then
+    if lspci 2>/dev/null | grep -i 'vga.*nvidia\|3d.*nvidia' >/dev/null && ! nvidia-smi >/dev/null 2>&1; then
         echo "Note: the NVIDIA driver does not answer, so everything will run on the processor, which is slow. CachyOS can install it with: sudo chwd -a"
     fi
 
