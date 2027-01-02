@@ -4,7 +4,7 @@
 
 Clips of the type `action` in the timeline. Two actions of one character may overlap only if they use different channels. Arms and tentacles that an action moves only for show give way to other actions. The actions of technical visuals are in [components](components.md).
 
-**balthazar** has the expressions `neutral`, `confused`, `worried`, `excited`, `angry`, `surprised`, `exhausted`, `smug`, `panicked`, and the places `bag_left`, `bag_line_left`, `bag_line_right`, `bag_right`, `button_1`, `button_2`, `button_3`, `center`, `chin`, `crown`, `ear`, `face`, `feet`, `finger_left`, `finger_right`, `foot_left`, `foot_right`, `forearm_left`, `forearm_right`, `hair_back`, `hair_front`, `hair_shine`, `hand_left`, `hand_right`, `head`, `knuckles_left`, `knuckles_right`, `mug`, `mug_handle`, `mug_text`, `neck`, `nose`, `pelvis`, `pencil`, `pencil_rubber`, `pencil_tip`, `pocket`, `pocket_card`, `seam`, `shin_left`, `shin_right`, `shirt`, `sole_left`, `sole_right`, `stool`, `stubble`, `thigh_left`, `thigh_right`, `torso`, `upper_arm_left`, `upper_arm_right`, `watch`, `watch_face`, written `balthazar#bag_left`.
+**balthazar** has the expressions `neutral`, `confused`, `worried`, `excited`, `angry`, `surprised`, `exhausted`, `smug`, `panicked`, and the places `bag_left`, `bag_line_left`, `bag_line_right`, `bag_right`, `button_1`, `button_2`, `button_3`, `center`, `chin`, `crown`, `ear`, `face`, `feet`, `foot_left`, `foot_right`, `forearm_left`, `forearm_right`, `hair_back`, `hair_front`, `hair_shine`, `hand_left`, `hand_right`, `head`, `mug`, `mug_handle`, `mug_text`, `neck`, `nose`, `pelvis`, `pencil`, `pencil_rubber`, `pencil_tip`, `pocket`, `pocket_card`, `seam`, `shin_left`, `shin_right`, `shirt`, `sole_left`, `sole_right`, `stool`, `stubble`, `thigh_left`, `thigh_right`, `torso`, `upper_arm_left`, `upper_arm_right`, `watch`, `watch_face`, written `balthazar#bag_left`.
 
 **octopus** has the expressions `neutral`, `happy`, `excited`, `smug`, `annoyed`, `confused`, `focused`, `shocked`, `satisfied`, the moods `green`, `purple`, `red`, `yellow`, and the places `body`, `bow_knot`, `bow_left`, `bow_right`, `center`, `chin`, `face`, `feet`, `hat`, `hat_band`, `hat_brim`, `hat_shine`, `head`, `moustache`, `shine`, `tentacle_tip_1`, `tentacle_tip_2`, `tentacle_tip_3`, `tentacle_tip_4`, `tentacle_tip_5`, `tentacle_tip_6`, `tentacle_tip_7`, `tentacle_tip_8`, written `octopus#body`.
 
@@ -145,6 +145,7 @@ Who: balthazar. Channels: `arm`.
 | --- | --- | --- | --- |
 | `arm` | `"left"`, `"right"`, `"both"` | `"both"` | Which arm. |
 | `energy` | number, 0 to 1 | `0.6` | How large the movements are. |
+| `hand` | `"auto"`, `"relaxed"`, `"open"`, `"fist"`, `"point"` | `"auto"` | How the hand is held. "auto" opens it on the strong beats. |
 
 ```json
 {

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 
 #include "core/hash.h"
 
@@ -29,7 +30,7 @@ struct Arm {
     double upper = 0.0;
     double lower = 0.0;
     double hand = 0.0;
-    double finger = 0.0;  // 1 while pointing.
+    Grasp grasp = Grasp::relaxed;
 };
 
 // An arm on its way between two poses. On a long way the elbow folds and leads, and the hand stays near
@@ -38,7 +39,9 @@ Arm swing(const Arm& from, const Arm& to, double p) {
     const Arm& high = std::fabs(from.upper) > std::fabs(to.upper) ? from : to;
     const double far = std::clamp((std::fabs(to.upper - from.upper) - 30.0) / 90.0, 0.0, 1.0);
     const double fold = (high.lower < 0.0 ? -42.0 : 42.0) * far * 4.0 * p * (1.0 - p);
-    return {lerp(from.upper, to.upper, p), lerp(from.lower, to.lower, p) + fold, lerp(from.hand, to.hand, p), lerp(from.finger, to.finger, p)};
+    // The hand comes after the arm.
+    const double drag = (to.upper > from.upper ? -26.0 : 26.0) * far * 4.0 * p * (1.0 - p);
+    return {lerp(from.upper, to.upper, p), lerp(from.lower, to.lower, p) + fold, lerp(from.hand, to.hand, p) + drag, p < 0.5 ? from.grasp : to.grasp};
 }
 
 // Five segments, as angles from the x axis in degrees, clockwise.
@@ -156,8 +159,8 @@ private:
             out.pelvis = {0.0, 1.0};
             out.foot[0] = {24.0, 0.0};
             out.foot[1] = {-24.0, 0.0};
-            out.arm[0] = {-9.0 - 1.2 * breath, -12.0 - 1.5 * breath, 0.0, 0.0};
-            out.arm[1] = {8.0 + 1.2 * breath, -16.0 - 1.5 * breath, 0.0, 0.0};
+            out.arm[0] = {-9.0 - 1.2 * breath, -12.0 - 1.5 * breath, 0.0, Grasp::relaxed};
+            out.arm[1] = {8.0 + 1.2 * breath, -16.0 - 1.5 * breath, 0.0, Grasp::relaxed};
             out.turn = 0.3;
             out.look = {0.2, 0.0};
             if (plan_.idle) {
@@ -260,7 +263,7 @@ private:
             case jump: return jump_all(c, p);
             case react: return rig_.walks() ? react_person(c, action, p, t) : react_octopus(c, action, p, t);
             case check_watch:
-                c.arm[0] = {-34.0, 132.0 + 3.0 * ae::wave(t / 0.7), 0.0, 0.0};
+                c.arm[0] = {-34.0, 132.0 + 3.0 * ae::wave(t / 0.7), 0.0, Grasp::fist};
                 c.tilt = 13.0;
                 c.turn = 0.15;
                 c.look = {-0.35, 0.9};
@@ -291,7 +294,7 @@ private:
             // The arm swings against the leg on its side.
             const double swing = math::sin(math::kPi * at) * strength;
             Arm& arm = c.arm[foot];
-            arm = running ? Arm{-52.0 * swing + 8.0, -98.0 + 12.0 * swing, 0.0, 0.0} : Arm{-24.0 * swing, -16.0 - 9.0 * swing, 0.0, 0.0};
+            arm = running ? Arm{-52.0 * swing + 8.0, -98.0 + 12.0 * swing, 0.0, Grasp::fist} : Arm{-24.0 * swing, -16.0 - 9.0 * swing, 9.0 * swing, Grasp::relaxed};
         }
         const double bounce = math::cos(kTau * (steps - std::floor(steps)));
         c.pelvis = {0.0, running ? 22.0 - 14.0 * bounce * strength : 12.0 + 4.0 * bounce * strength};
@@ -337,8 +340,8 @@ private:
         const double e = swell(p, 0.25, 0.3);
         c.stretch = lerp(c.stretch, 1.035, e);
         c.tilt = lerp(c.tilt, 9.0, e);
-        c.arm[0] = {lerp(c.arm[0].upper, -26.0, e), lerp(c.arm[0].lower, -78.0, e), lerp(0.0, -30.0, e), 0.0};
-        c.arm[1] = {lerp(c.arm[1].upper, 26.0, e), lerp(c.arm[1].lower, 78.0, e), lerp(0.0, 30.0, e), 0.0};
+        c.arm[0] = {lerp(c.arm[0].upper, -26.0, e), lerp(c.arm[0].lower, -78.0, e), lerp(0.0, -24.0, e), e > 0.4 ? Grasp::open : Grasp::relaxed};
+        c.arm[1] = {lerp(c.arm[1].upper, 26.0, e), lerp(c.arm[1].lower, 78.0, e), lerp(0.0, 24.0, e), e > 0.4 ? Grasp::open : Grasp::relaxed};
     }
 
     void jump_all(Controls& c, double p) const {
@@ -401,7 +404,7 @@ private:
     Arm hand_at(int arm, Vec2 target, double bend) const {
         const RigChain& chain = rig_.arms[static_cast<std::size_t>(arm)];
         const TwoBones bones = reach(chain.upper_length, chain.lower_length, bend * chain.bend, target - rig_.parts[static_cast<std::size_t>(chain.upper)].position);
-        return {bones.upper, bones.lower, 0.0, 0.0};
+        return {bones.upper, bones.lower, 0.0, Grasp::relaxed};
     }
 
     void point_arm(Controls& c, const RigAction& action, double t) const {
@@ -414,18 +417,19 @@ private:
         const double span = std::min(std::max(distance - 40.0, 40.0), full) / distance;
         Arm& arm = c.arm[action.limb];
         arm = hand_at(action.limb, {shoulder.x + way.x * span, shoulder.y + way.y * span}, 1.0);
-        arm.finger = 1.0;
+        arm.grasp = Grasp::point;
     }
 
     void wave_arm(Controls& c, int limb, double t) const {
         const double out = limb == 0 ? -1.0 : 1.0;  // Away from the body.
-        c.arm[limb] = {out * 128.0, out * (44.0 + 24.0 * wave(t / 0.55)), out * 10.0 * wave(t / 0.55 - 0.15), 0.0};
+        c.arm[limb] = {out * 128.0, out * (44.0 + 24.0 * wave(t / 0.55)), out * 14.0 * wave(t / 0.55 - 0.15), Grasp::open};
     }
 
     void think_arm(Controls& c, const RigAction& action, double t) const {
         const Vec2 head = rig_.parts[static_cast<std::size_t>(rig_.head)].position;
-        c.arm[action.limb] = hand_at(action.limb, {head.x + 18.0, head.y + 6.0 + 2.0 * wave(t / 1.6)}, 1.0);
-        c.arm[action.limb].hand = 150.0;
+        c.arm[action.limb] = hand_at(action.limb, {head.x + 8.0, head.y + 44.0 + 2.0 * wave(t / 1.6)}, 1.0);
+        c.arm[action.limb].hand = 18.0;  // The chin rests on the fist.
+        c.arm[action.limb].grasp = Grasp::fist;
         c.tilt = -7.0 + 1.5 * wave(t / 2.6);
         c.turn = 0.5;
     }
@@ -447,13 +451,15 @@ private:
                 const double high = beat_noise(action, stream, i + offset);
                 const double accent = (i + offset + arm) % 2 == 0 ? 1.0 : 0.45;
                 const double size = accent * (0.45 + 0.9 * action.amount);
+                // An open hand on the strong beats, and sometimes a finger that makes the point.
+                const Grasp grasp = action.grasp ? *action.grasp : accent < 1.0 ? Grasp::relaxed : beat_noise(action, arm == 0 ? "point_left" : "point_right", i + offset) > 0.72 ? Grasp::point : Grasp::open;
                 // The near arm keeps its elbow at his side. Any farther forward, and it would lie across his chest.
-                if (arm == 1) return Arm{12.0 - 20.0 * size * (0.4 + high), -74.0 - 34.0 * size * high, -18.0 * size, 0.0};
-                return Arm{-14.0 - 34.0 * size * (0.4 + high), -58.0 - 42.0 * size * high, -18.0 * size, 0.0};
+                if (arm == 1) return Arm{12.0 - 20.0 * size * (0.4 + high), -74.0 - 34.0 * size * high, -18.0 * size, grasp};
+                return Arm{-14.0 - 34.0 * size * (0.4 + high), -58.0 - 42.0 * size * high, -18.0 * size, grasp};
             };
             const Arm a = pose(-1);
             const Arm b = pose(0);
-            c.arm[arm] = {lerp(a.upper, b.upper, move), lerp(a.lower, b.lower, move), lerp(a.hand, b.hand, move), 0.0};
+            c.arm[arm] = swing(a, b, move);
         }
     }
 
@@ -468,29 +474,30 @@ private:
                 c.lean = -11.0 * e;
                 c.stretch = 1.0 + 0.045 * e;
                 c.tilt = -7.0 * e;
-                arms({-62.0, -88.0, -20.0, 0.0}, {62.0, 88.0, 20.0, 0.0});
+                arms({-62.0, -88.0, -12.0, Grasp::open}, {62.0, 88.0, 12.0, Grasp::open});
                 break;
             case RigAction::Reaction::annoyed:
                 c.lean = 4.0 * e;
                 c.tilt = (6.0 + 5.0 * wave(t / 0.5)) * e;
                 c.turn = lerp(c.turn, 0.3 + 0.45 * wave(t / 0.5), e);
-                arms({-54.0, 88.0, 0.0, 0.0}, {54.0, -88.0, 0.0, 0.0});  // Hands on the hips.
+                arms({-54.0, 88.0, 0.0, Grasp::fist}, {54.0, -88.0, 0.0, Grasp::fist});  // Hands on the hips.
                 break;
             case RigAction::Reaction::delighted: {
                 const double hop = std::fabs(wave(t / 0.9));
                 c.pelvis.y += 22.0 * hop * e;
                 c.stretch = 1.0 + 0.03 * (1.0 - hop) * e;
                 c.tilt = -6.0 * e;
-                arms({-138.0, -22.0 - 16.0 * hop, 0.0, 0.0}, {138.0, 22.0 + 16.0 * hop, 0.0, 0.0});
+                arms({-138.0, -22.0 - 16.0 * hop, -14.0 * hop, Grasp::open}, {138.0, 22.0 + 16.0 * hop, 14.0 * hop, Grasp::open});
                 break;
             }
             case RigAction::Reaction::confused: {
                 const Vec2 head = rig_.parts[static_cast<std::size_t>(rig_.head)].position;
-                Arm scratch = hand_at(1, {head.x - 74.0 + 5.0 * wave(t / 0.35), head.y - 92.0}, -1.0);
-                scratch.hand = 160.0;
+                Arm scratch = hand_at(1, {head.x - 104.0 + 4.0 * wave(t / 0.35), head.y - 74.0}, -1.0);
+                scratch.hand = 22.0 + 10.0 * wave(t / 0.35);
+                scratch.grasp = Grasp::point;
                 c.lean = -3.0 * e;
                 c.tilt = 11.0 * e;
-                arms({-30.0, -70.0, -30.0, 0.0}, scratch);
+                arms({-30.0, -70.0, -24.0, Grasp::open}, scratch);
                 break;
             }
         }
@@ -682,13 +689,23 @@ private:
                 set(leg.lower, bones.lower);
                 set(leg.end, now_.pitch[i] - bones.upper - bones.lower);
             }
-            grow("finger_left", now_.arm[0].finger);
-            grow("finger_right", now_.arm[1].finger);
             grow("stool", now_.stool);
         }
         for (std::size_t i = 0; i < count; ++i)
             if (rig_.parts[i].while_free) out.scales[i] = 1.0 - busy(rig_.parts[i].while_free);
         for (const PartTrack& direct : plan_.parts) apply_direct(direct, turned[static_cast<std::size_t>(direct.part)]);
+        for (std::size_t i = 0; i < 2 && !rig_.hands.empty(); ++i) {
+            const RigChain& arm = rig_.arms[i];
+            const double lower = turned[static_cast<std::size_t>(arm.lower)];
+            out.hands[i].grasp = now_.arm[i].grasp;
+            // The thumb stays on top, or towards the head, when the hand points backwards.
+            out.hands[i].mirrored = turned[static_cast<std::size_t>(arm.upper)] + lower > 20.0;
+            // He turns a little away, so his body is in front of the left shoulder, unless the forearm folds over it.
+            if (i == 0) out.far_arm_behind = lower < 45.0;
+        }
+        for (std::size_t i = 0; i < count; ++i)  // Something held needs fingers around it.
+            for (std::size_t arm = 0; arm < 2 && !rig_.hands.empty(); ++arm)
+                if (rig_.parts[i].while_free && out.scales[i] > 0.4 && out.hands[arm].grasp == Grasp::relaxed && rig_.has_part_below(static_cast<int>(i), rig_.arms[arm].end)) out.hands[arm].grasp = Grasp::fist;
 
         for (std::size_t i = 0; i < count; ++i) {
             const RigPart& part = rig_.parts[i];
@@ -938,6 +955,120 @@ void draw_tentacle(const RigTentacle& tentacle, const std::vector<Vec2>& points,
     }
 }
 
+// A piece of an arm: a round stroke along the shoulder, the elbow and the wrist, drawn as its line first and its
+// colour over it. The elbow is a curve, and the ink begins a little after the start, so that a sleeve grows out
+// of the body and a forearm out of its upper arm.
+struct Limb {
+    Vec2 joints[3];
+    double width[3];
+    Color fill;
+    double from = 0.0;  // Share of the way: 0 the shoulder, 0.5 the elbow, 1 the wrist.
+    double to = 1.0;
+    double plain = 6.0;  // So far from the start there is no line, and after `fade` more all of it.
+    double fade = 20.0;   // 0: the line goes around the start.
+    bool cuff = false;
+    bool open = false;  // No line across the end, because something goes on from it.
+};
+
+void draw_limb(const Limb& limb, const Ink& ink, std::vector<PlacedShape>& out) {
+    constexpr int kSteps = 40;
+    constexpr double kCut = 36.0;  // Of each bone goes into the curve of the elbow.
+    const Vec2 upper = limb.joints[1] - limb.joints[0];
+    const Vec2 lower = limb.joints[2] - limb.joints[1];
+    const double lengths[2] = {std::max(length(upper), 1.0), std::max(length(lower), 1.0)};
+    const auto at = [&](double share) {
+        const double along = share < 0.5 ? (share * 2.0 - 1.0) * lengths[0] : (share * 2.0 - 1.0) * lengths[1];  // From the elbow.
+        if (along <= -kCut) return lerp(limb.joints[1], limb.joints[0], -along / lengths[0]);
+        if (along >= kCut) return lerp(limb.joints[1], limb.joints[2], along / lengths[1]);
+        const double t = (along + kCut) / (2.0 * kCut);
+        const Vec2 a = lerp(limb.joints[1], limb.joints[0], kCut / lengths[0]);
+        const Vec2 b = lerp(limb.joints[1], limb.joints[2], kCut / lengths[1]);
+        return lerp(lerp(a, limb.joints[1], t), lerp(limb.joints[1], b, t), t);
+    };
+    std::vector<Vec2> line;
+    std::vector<Vec2> normals;
+    std::vector<double> half;
+    std::vector<double> gone{0.0};  // Length so far.
+    for (int i = 0; i <= kSteps; ++i) {
+        const double share = lerp(limb.from, limb.to, static_cast<double>(i) / kSteps);
+        line.push_back(at(share));
+        half.push_back((share < 0.5 ? lerp(limb.width[0], limb.width[1], share * 2.0) : lerp(limb.width[1], limb.width[2], share * 2.0 - 1.0)) / 2.0);
+        if (i > 0) gone.push_back(gone.back() + length(line.back() - line[line.size() - 2]));
+    }
+    for (std::size_t i = 0; i < line.size(); ++i) {
+        const Vec2 along = line[std::min(i + 1, line.size() - 1)] - line[i == 0 ? 0 : i - 1];
+        const double size = std::max(length(along), 1.0e-6);
+        normals.push_back({-along.y / size, along.x / size});
+    }
+    // Discs and the pieces between them, all turning the same way, so that together they are one shape.
+    const auto tube = [&](const std::function<double(std::size_t)>& grown, Color fill) {
+        ShapeData shape;
+        shape.kind = ShapeData::Kind::path;
+        shape.fill = fill;
+        const auto add = [&](const std::vector<Vec2>& loop) {
+            double area = 0.0;
+            for (std::size_t i = 0; i < loop.size(); ++i) area += loop[i].x * loop[(i + 1) % loop.size()].y - loop[(i + 1) % loop.size()].x * loop[i].y;
+            for (std::size_t i = 0; i < loop.size(); ++i) {
+                const Vec2& p = loop[area < 0.0 ? loop.size() - 1 - i : i];
+                shape.path.push_back({i == 0 ? 'M' : 'L', {p.x, p.y}});
+            }
+            shape.path.push_back({'Z', {}});
+        };
+        for (std::size_t i = 0; i < line.size(); ++i) {
+            const double r = half[i] + grown(i);
+            if (i + 1 < line.size()) {
+                const double s = half[i + 1] + grown(i + 1);
+                add({{line[i].x + normals[i].x * r, line[i].y + normals[i].y * r}, {line[i + 1].x + normals[i + 1].x * s, line[i + 1].y + normals[i + 1].y * s},
+                     {line[i + 1].x - normals[i + 1].x * s, line[i + 1].y - normals[i + 1].y * s}, {line[i].x - normals[i].x * r, line[i].y - normals[i].y * r}});
+            }
+            // Round at the start and in the curve. The end is cut straight.
+            if ((i > 0 && i % 4 != 0) || gone.back() - gone[i] < r) continue;
+            std::vector<Vec2> disc;
+            for (int k = 0; k < 28; ++k) {
+                const math::SinCos turn = math::sincos(2.0 * math::kPi * k / 28.0);
+                disc.push_back({line[i].x + r * turn.cos, line[i].y + r * turn.sin});
+            }
+            add(disc);
+        }
+        out.push_back({std::move(shape), {}});
+    };
+    const double edge = ink.outline / 2.0;
+    if (ink.outline > 0.0) tube([&](std::size_t i) { return limb.fade > 0.0 ? lerp(-edge - 1.0, edge, smooth((gone[i] - limb.plain) / limb.fade)) : edge; }, ink.color);
+    tube([&](std::size_t) { return -edge; }, limb.fill);
+    const auto across = [&](std::size_t i, double share) { return Vec2{line[i].x + normals[i].x * half[i] * share, line[i].y + normals[i].y * half[i] * share}; };
+    const auto lines = [&](Color color, double width, const std::function<void(ShapeData&)>& draw) {
+        ShapeData shape;
+        shape.kind = ShapeData::Kind::path;
+        shape.stroke = color;
+        shape.stroke_width = width;
+        draw(shape);
+        if (!shape.path.empty()) out.push_back({std::move(shape), {}});
+    };
+    const auto join = [](ShapeData& shape, Vec2 a, Vec2 b) {
+        shape.path.push_back({'M', {a.x, a.y}});
+        shape.path.push_back({'L', {b.x, b.y}});
+    };
+    if (ink.spacing > 0.0)  // Hatching on the side away from the light, which comes from above and behind him.
+        lines(ink.hatch, ink.width, [&](ShapeData& shape) {
+            double next = limb.fade > 0.0 ? limb.plain + 0.5 * limb.fade : 6.0;
+            for (std::size_t i = 1; i + 2 < line.size(); ++i) {
+                if (gone[i] < next || gone.back() - gone[i] < (limb.cuff ? 20.0 : 6.0)) continue;
+                next = gone[i] + ink.spacing;
+                const double side = normals[i].x + 0.6 * normals[i].y > 0.0 ? 1.0 : -1.0;
+                join(shape, across(i, 0.9 * side), across(i + 2, 0.42 * side));
+            }
+        });
+    if (ink.outline > 0.0) {
+        const std::size_t last = line.size() - 1;
+        if (limb.cuff) {
+            std::size_t band = last;
+            while (band > 0 && gone[last] - gone[band] < 13.0) --band;
+            lines(ink.color, ink.outline * 0.7, [&](ShapeData& shape) { join(shape, across(band, 0.95), across(band, -0.95)); });
+        }
+        if (!limb.open) lines(ink.color, ink.outline, [&](ShapeData& shape) { join(shape, across(last, 1.0), across(last, -1.0)); });
+    }
+}
+
 }  // namespace
 
 TwoBones reach(double upper_length, double lower_length, double bend, Vec2 target) {
@@ -996,6 +1127,73 @@ Affine CharacterPose::place(const Rig& rig, const std::string& name) const {
 
 CharacterPose pose_character(const Stage& stage, std::size_t node, const CharacterData& data, Ticks time) { return Poser(stage, node, data, time).pose(); }
 
+namespace {
+
+// Draws a part of an arm in the smooth way, if the rig has hands for it. Sleeves and skin are one limb each; the
+// forearm of a sleeve goes over the hand, and a bare hand over its forearm.
+bool draw_arm(const Rig& rig, const CharacterPose& pose, int index, std::vector<PlacedShape>& out) {
+    if (rig.hands.empty()) return false;
+    for (std::size_t side = 0; side < 2; ++side) {
+        const RigChain& arm = rig.arms[side];
+        const auto part = [&](int i) -> const RigPart& { return rig.parts[static_cast<std::size_t>(i)]; };
+        const auto joint = [&](int i) { return pose.parts[static_cast<std::size_t>(i)].map({}); };
+        const Color sleeve = *part(arm.upper).art->fill;
+        const Color skin = *part(arm.end).art->fill;
+        const bool dressed = sleeve.argb != skin.argb;
+        // Only what has the colour of the body can grow out of it. The left arm comes from behind it.
+        const RigPart& body = part(rig.body);
+        const auto fading = [&](Color fill) { return side == 1 && body.art && body.art->fill && body.art->fill->argb == fill.argb ? 20.0 : 0.0; };
+        Limb limb{{joint(arm.upper), joint(arm.lower), joint(arm.end)}, {part(arm.upper).art->size.x + 4.0, part(arm.lower).art->size.x + 2.0, part(arm.lower).art->size.x - (dressed ? 4.0 : 12.0)}, sleeve, 0.0, 1.0, 6.0, fading(sleeve), dressed};
+        if (!rig.parts[static_cast<std::size_t>(index)].art) return false;
+        if (part(index).sleeve > 0.0 && part(index).parent == arm.upper) {
+            limb.to = part(index).sleeve / 2.0;
+            limb.fill = *part(index).art->fill;
+            limb.fade = fading(limb.fill);
+            limb.width[0] = limb.width[1] = part(index).art->size.x;
+            limb.cuff = true;
+            draw_limb(limb, rig.ink, out);
+            return true;
+        }
+        if (index == arm.upper) {
+            limb.to = 0.56;
+            limb.cuff = false;
+            limb.open = true;
+            draw_limb(limb, rig.ink, out);
+            return true;
+        }
+        if (index == arm.lower) return true;
+        if (index != arm.end) continue;
+        limb.from = 0.5;
+        limb.plain = 0.0;  // Out of the upper arm.
+        limb.fade = 9.0;
+        const auto hand = [&] {
+            const CharacterPose::Hand& held = pose.hands[side];
+            const HandArt& art = rig.hands[static_cast<std::size_t>(held.grasp)];
+            const Affine at = pose.parts[static_cast<std::size_t>(arm.end)] * place({}, 0.0, {held.mirrored ? -1.0 : 1.0, 1.0});
+            PlacedShape shape{art.shape, at};
+            shape.shape.fill = skin;
+            out.push_back(std::move(shape));
+            out.push_back({art.lines, at});
+        };
+        if (dressed) hand();
+        limb.open = !dressed;
+        draw_limb(limb, rig.ink, out);
+        if (!dressed) {
+            hand();
+            Ink none;  // Skin over the line between the two.
+            none.outline = 0.0;
+            none.spacing = 0.0;
+            limb.from = 0.82;
+            for (double& width : limb.width) width -= rig.ink.outline;
+            draw_limb(limb, none, out);
+        }
+        return true;
+    }
+    return false;
+}
+
+}  // namespace
+
 std::vector<PlacedShape> draw_character(const CharacterData& data, const CharacterPose& pose) {
     const Rig& rig = *data.rig;
     const bool colored = !rig.moods.empty();
@@ -1021,9 +1219,12 @@ std::vector<PlacedShape> draw_character(const CharacterData& data, const Charact
     const int tentacles = static_cast<int>(rig.tentacles.size());
     const int parts = static_cast<int>(rig.parts.size());
     std::vector<Item> items;
+    // Brings the left arm from in front of the body to between the body and the legs.
+    const int far_arm = rig.hands.empty() ? 0 : rig.parts[static_cast<std::size_t>(rig.arms[0].end)].z + 3 - rig.parts[static_cast<std::size_t>(rig.body)].z;
     for (int i = 0; i < tentacles; ++i) items.push_back({rig.tentacles[static_cast<std::size_t>(i)].z, i});
     for (int i = 0; i < parts; ++i)
-        if (rig.parts[static_cast<std::size_t>(i)].tentacle < 0) items.push_back({rig.parts[static_cast<std::size_t>(i)].z, tentacles + i});
+        if (const RigPart& part = rig.parts[static_cast<std::size_t>(i)]; part.tentacle < 0)
+            items.push_back({pose.far_arm_behind && rig.has_part_below(i, rig.arms[0].upper) ? part.z - far_arm : part.z, tentacles + i});
     // What tentacles hold is in front of all of them, but never in front of the face.
     for (int i = 0; i < tentacles; ++i) {
         const std::size_t before = items.size();
@@ -1054,6 +1255,7 @@ std::vector<PlacedShape> draw_character(const CharacterData& data, const Charact
         }
         const auto index = static_cast<std::size_t>(item.order - tentacles);
         const RigPart& part = rig.parts[index];
+        if (draw_arm(rig, pose, static_cast<int>(index), out)) continue;
         if (part.art && pose.scales[index] > 0.02) {
             const Affine joint = part.on_face ? pose.parts[index] * place({rig.face.shift(pose.turn), 0.0}, 0.0) : pose.parts[index];
             PlacedShape shape{*part.art, joint * place(part.art_offset, 0.0)};

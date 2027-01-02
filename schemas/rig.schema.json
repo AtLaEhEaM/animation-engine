@@ -82,6 +82,31 @@
         }
       }
     },
+    "hands": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Drawings of a hand, for both arms. With them, each arm is drawn as one smooth limb in the colours and widths of its parts, and the engine picks the hand that fits the action and mirrors it. tools/make_hands.py writes them.",
+      "required": [
+        "relaxed",
+        "open",
+        "fist",
+        "point"
+      ],
+      "properties": {
+        "relaxed": {
+          "$ref": "#/definitions/hand"
+        },
+        "open": {
+          "$ref": "#/definitions/hand"
+        },
+        "fist": {
+          "$ref": "#/definitions/hand"
+        },
+        "point": {
+          "$ref": "#/definitions/hand"
+        }
+      }
+    },
     "parts": {
       "type": "array",
       "items": {
@@ -608,6 +633,30 @@
           "type": "string",
           "pattern": "^tentacle_[1-8]$",
           "description": "Held by this tentacle instead of having a parent: position counts from its tip. On the left side the picture is mirrored."
+        },
+        "sleeve": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "description": "For a part on an upper arm: the share of it that this sleeve covers. It is drawn along the arm, in the colour and width of its placeholder."
+        }
+      }
+    },
+    "hand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "lines"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Outline, as an SVG path. The wrist is at 0, 0, the fingers point down and the thumb to x > 0."
+        },
+        "lines": {
+          "type": "string",
+          "description": "Lines between the fingers, as an SVG path."
         }
       }
     }

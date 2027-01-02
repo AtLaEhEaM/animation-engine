@@ -60,6 +60,7 @@ struct RigAction {
     Reaction reaction = Reaction::surprised;
     int limb = 0;         // Arm 0 left, 1 right, 2 both; or tentacle 0 to 7.
     double amount = 0.0;  // Speed, height, amplitude or energy.
+    std::optional<Grasp> grasp;  // How a gesture holds the hand.
     double period = 0.0;  // Seconds.
     std::vector<Ticks> beats;  // When gestures change.
 

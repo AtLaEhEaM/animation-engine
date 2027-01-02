@@ -16,6 +16,12 @@ struct CharacterPose {
     std::vector<Affine> parts;  // In the character's space.
     std::vector<std::vector<Vec2>> tentacles;  // Six points each, in the character's space.
     std::vector<double> scales;  // How far parts that come and go have grown, 0 to 1.
+    struct Hand {
+        Grasp grasp = Grasp::relaxed;
+        bool mirrored = false;  // The thumb on the other side.
+    };
+    std::array<Hand, 2> hands;  // Left, right.
+    bool far_arm_behind = false;  // The body hides the top of the left arm.
     FacePose face;
     Vec2 look;
     double turn = 0.0;

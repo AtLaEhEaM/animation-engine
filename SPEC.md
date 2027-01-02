@@ -250,6 +250,7 @@ A rig's `ink` gives the comic look:
 - `shade` on a part hatches the side it points to. The lines are computed from the shape, never clipped, and are fixed to the part.
 - `continues` joins a limb to the capsule before it, with no line across the elbow or knee.
 - `on_face` moves a part sideways with the eyes and the mouth as the head turns.
+- `hands` holds four drawings of a hand: relaxed, open, fist and point (written by `tools/make_hands.py`). With them, each arm is drawn as one smooth limb in the colours and widths of its parts: the elbow is a curve, a sleeve in the colour of the body grows out of it with no line around the shoulder, and it ends in a cuff over the hand. `sleeve` on a part of an upper arm draws a short sleeve the same way. The action picks the hand (`gesture` takes it as `hand`), a held thing closes it, and the engine mirrors it so that the thumb is on top. The left arm is behind the body unless its forearm folds over it.
 - `while_free` names a channel. The part is there only while no action other than walking uses that channel, so the mug is gone while its hand points.
 
 Nothing may cover the mouth in any of its shapes, the moustache included.
@@ -269,7 +270,7 @@ Actions claim channels. Two actions on one character may overlap only if their c
 
 A pose is built in this order: idle (only on unclaimed channels), actions, direct clips on part properties, then secondary motion added on top.
 
-- An arm on a long way (more than 30° at the shoulder) folds its elbow while it moves, so that it does not swing like a windmill. A raised arm has its elbow on the outside.
+- An arm on a long way (more than 30° at the shoulder) folds its elbow while it moves, so that it does not swing like a windmill. A raised arm has its elbow on the outside. The hand trails behind the arm.
 - An action blends in from its start and blends out *after* its end. Both take 150 ms, or 300 ms for the gestures of an arm or tentacle, 200 ms for `look_at`, `shrug` and `react`, 250 ms for `float_to`, 350 ms for `sit` and `lean`, and 80 ms for `talk`.
 - Some actions use limbs only if nothing else claims them at the time: the arms in `walk`, `run`, `walk_to`, `run_to`, `shrug` and `react`, and the tentacles in `explain` and the octopus's `react`. They never cause a conflict over those limbs, so Balthazar can point while walking.
 - A clip on `eyes.*`, `mouth.*`, `mood.color` or `tentacle_N.*` holds its value and wins over actions from then on.
@@ -293,7 +294,7 @@ Parameters in brackets are optional. "Arms" means the arm channels not otherwise
 | `point` | both | `at`, [`arm` or `tentacle`] | one arm or tentacle | - |
 | `wave` | both | [`arm` or `tentacle`] | one arm or tentacle | - |
 | `explain` | O | `line`, [`energy`] | body, tentacles 1, 2, 7, 8 | - |
-| `gesture` | B | [`arm`, `energy`] | one or both arms | - |
+| `gesture` | B | [`arm`, `energy`, `hand`] | one or both arms | - |
 | `shrug` | B | - | body, arms, head | - |
 | `think` | both | - | one arm or tentacle, head or body | - |
 | `jump` | both | [`height`] | root, body, legs (B) | `landed` |

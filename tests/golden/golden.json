@@ -84,8 +84,7 @@
     {
       "frame": 21,
       "hashes": {
-        "linux-gcc": "93f184579837f65ede8d656ae29e6d33",
-        "windows-msvc": "93f184579837f65ede8d656ae29e6d33"
+        "linux-gcc": "e1c98d583eafc1fc0d839ca6c4de2f2e"
       },
       "image": "character_demo_0021.png",
       "project": "character_demo"
@@ -93,7 +92,7 @@
     {
       "frame": 48,
       "hashes": {
-        "linux-gcc": "4da901afadb7f9dfba90605cdb97bd2e"
+        "linux-gcc": "043c0b66d0fc34c70957cdd8567e682e"
       },
       "image": "character_demo_0048.png",
       "project": "character_demo"
@@ -101,8 +100,7 @@
     {
       "frame": 99,
       "hashes": {
-        "linux-gcc": "b569be8ada0963a259b5fbef674cd8bb",
-        "windows-msvc": "b569be8ada0963a259b5fbef674cd8bb"
+        "linux-gcc": "ce1af68566c8e24d148e9b8edd0fde16"
       },
       "image": "character_demo_0099.png",
       "project": "character_demo"
@@ -119,8 +117,7 @@
     {
       "frame": 279,
       "hashes": {
-        "linux-gcc": "50cb385010a6dca835bec77edd5c6393",
-        "windows-msvc": "50cb385010a6dca835bec77edd5c6393"
+        "linux-gcc": "bf615363a4bd6a32abe89bb99b80fcae"
       },
       "image": "character_demo_0279.png",
       "project": "character_demo"
@@ -128,8 +125,7 @@
     {
       "frame": 408,
       "hashes": {
-        "linux-gcc": "4ce3d14f3cd27ffd4c4c24a79c7c2e51",
-        "windows-msvc": "4ce3d14f3cd27ffd4c4c24a79c7c2e51"
+        "linux-gcc": "65b3fdb7f599d54876c86ac56bbd14ad"
       },
       "image": "character_demo_0408.png",
       "project": "character_demo"
@@ -137,7 +133,7 @@
     {
       "frame": 45,
       "hashes": {
-        "linux-gcc": "72953ed402e887c763b74940dfde5f2f"
+        "linux-gcc": "f6659747e5be08c370c4007a2293a79a"
       },
       "image": "pointer_demo_0045.png",
       "project": "pointer_demo"
@@ -145,8 +141,7 @@
     {
       "frame": 141,
       "hashes": {
-        "linux-gcc": "62d5a81e805dba9d3e7fa0f6760d3df8",
-        "windows-msvc": "62d5a81e805dba9d3e7fa0f6760d3df8"
+        "linux-gcc": "46c5510ab21648a6d6497edef862c7ab"
       },
       "image": "pointer_demo_0141.png",
       "project": "pointer_demo"
@@ -307,7 +302,7 @@
     {
       "frame": 30,
       "hashes": {
-        "linux-gcc": "1f36e89e5d06d816f4d6154ec49664d5"
+        "linux-gcc": "5711dc09de1a023716057a4c4d75a3ea"
       },
       "image": "vertical_demo_0030.png",
       "project": "vertical_demo"
@@ -315,8 +310,7 @@
     {
       "frame": 54,
       "hashes": {
-        "linux-gcc": "3b40474330b6ada387f643585a5c6ef8",
-        "windows-msvc": "3b40474330b6ada387f643585a5c6ef8"
+        "linux-gcc": "01fbdf4a92f4e1e33ee032bee21a72af"
       },
       "image": "vertical_demo_0054.png",
       "project": "vertical_demo"
@@ -324,8 +318,7 @@
     {
       "frame": 90,
       "hashes": {
-        "linux-gcc": "a15ca8c90b09fb54111ca5554f445a8a",
-        "windows-msvc": "a15ca8c90b09fb54111ca5554f445a8a"
+        "linux-gcc": "4c78f008b3b8094da4d4f373bfb56139"
       },
       "image": "vertical_demo_0090.png",
       "project": "vertical_demo"
@@ -342,8 +335,7 @@
     {
       "frame": 186,
       "hashes": {
-        "linux-gcc": "b7e1ccb8d36c83316ba5b00dc10f5c83",
-        "windows-msvc": "b7e1ccb8d36c83316ba5b00dc10f5c83"
+        "linux-gcc": "7ea146da89f7e974573c57557d95c5a8"
       },
       "image": "vertical_demo_0186.png",
       "project": "vertical_demo"
@@ -351,8 +343,7 @@
     {
       "frame": 234,
       "hashes": {
-        "linux-gcc": "147e74afa46d8097b871ef6c394ba332",
-        "windows-msvc": "147e74afa46d8097b871ef6c394ba332"
+        "linux-gcc": "fd5a0ac09a3aac090967a60c4d8dcac4"
       },
       "image": "vertical_demo_0234.png",
       "project": "vertical_demo"
