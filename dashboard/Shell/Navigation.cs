@@ -11,8 +11,9 @@ public static class Navigation
         new("/videos", "Videos"),
         new("/new", "New video"),
         new("/characters", "Characters"),
-        new("/assets", "Assets"),
+        new("/assets", "Library"),
         new("/publish", "Publish"),
+        new("/prompts", "System prompts"),
         new("/settings", "Settings"),
     ];
 }

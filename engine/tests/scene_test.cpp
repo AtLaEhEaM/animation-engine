@@ -33,7 +33,7 @@ Json rect(const char* id, double x, double y, double size, const char* fill) {
     return {{"id", id}, {"type", "shape"}, {"shape", "rect"}, {"size", {size, size}}, {"fill", fill}, {"transform", {{"position", {x, y}}}}};
 }
 
-constexpr std::uint32_t kBackground = 0x10151C;
+constexpr std::uint32_t kBackground = 0x1B1F4B;
 constexpr std::uint32_t kRed = 0xFF0000;
 constexpr std::uint32_t kBlue = 0x0000FF;
 

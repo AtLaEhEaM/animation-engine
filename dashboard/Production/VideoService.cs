@@ -80,12 +80,15 @@ public sealed class VideoService(EngineHome home, IHostApplicationLifetime life,
         }
     }
 
-    /// <summary>Starts the service in a window of its own. If it runs already, the second one ends by itself.</summary>
+    /// <summary>
+    /// Starts the service in a window of its own, or on Linux without one: then it writes to database/video_service.log.
+    /// If it runs already, the second one ends by itself.
+    /// </summary>
     public void Start()
     {
         var start = OperatingSystem.IsWindows()
             ? new ProcessStartInfo(Path.Combine(home.Folder, "start-video-service.cmd")) { UseShellExecute = true }
-            : new ProcessStartInfo("python3", ["-m", "orchestrator", "serve"]);
+            : new ProcessStartInfo("setsid", ["-f", Path.Combine(home.Folder, "start-video-service.sh"), "--quiet"]);
         start.WorkingDirectory = home.Folder;
         using var process = Process.Start(start);
     }

@@ -9,14 +9,15 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict
 from starlette.exceptions import HTTPException
 
-from .. import __version__
+from .. import __version__, kinds
+from ..agents.stylist import SCHEMES
 from ..config import Config
 from ..control import Missing, Refused
 from ..documents import HOME, utc_now, write_json
 from . import model
 from .studio import add_routes
 
-OPEN_SECTIONS = ("llm", "tts", "research", "render", "limits", "approvals", "image_generation")  # What PATCH /config may change. Never which programs are started.
+OPEN_SECTIONS = ("llm", "tts", "research", "render", "limits", "approvals", "image_generation", "asset_library")  # What PATCH /config may change. Never which programs are started.
 
 
 def token(config):
@@ -45,11 +46,23 @@ class NewJob(Closed):
     target_duration_ms: int = 50000
     approvals_required: list[str] | None = None
     priority: int = 0
+    kind: str | None = None  # What can be chosen here: GET /api/v1/choices.
+    form: str | None = None
+    true: bool | None = None
+    cast: str | None = None
+    swearing: bool | None = None
+    scheme: str | None = None
+    music: str | None = None
 
 
 class Comment(Closed):
     comment: str | None = None
     chunk: str | None = None
+
+
+class Download(Closed):
+    sounds: bool = True
+    music: bool = True
 
 
 def machine(config):
@@ -122,8 +135,13 @@ def make_app(desk, worker, config_path=HOME / "config.json"):
 
     @app.post("/api/v1/jobs", name="jobs.submit")
     def submit(request: Request, body: NewJob):
-        job = desk.submit(body.topic, body.details, body.audience, body.format, body.target_duration_ms, body.approvals_required, body.priority, body.notes)
+        job = desk.submit(body.topic, body.details, body.audience, body.format, body.target_duration_ms, body.approvals_required, body.priority, body.notes, body.kind, body.form, body.true, body.cast, body.swearing, body.scheme, body.music)
         return envelope(request, job, job["id"], status=201)
+
+    @app.get("/api/v1/choices", name="choices")
+    def choices(request: Request):
+        """What can be chosen for a new video."""
+        return envelope(request, {**kinds.choices(), "schemes": list(SCHEMES)})
 
     @app.get("/api/v1/jobs", name="jobs.list")
     def jobs(request: Request, state: str | None = None, limit: int = 100):
@@ -142,6 +160,10 @@ def make_app(desk, worker, config_path=HOME / "config.json"):
     post("/rerender", "jobs.rerender", lambda id, body: desk.rerender(id))
     post("/approvals/{checkpoint}/reject", "jobs.reject", lambda id, body, checkpoint: desk.reject(id, checkpoint, body.comment, body.chunk))
     post("/approvals/{checkpoint}", "jobs.approve", lambda id, body, checkpoint: desk.approve(id, checkpoint, body.comment))
+
+    @app.post("/api/v1/jobs/{id}/download", name="jobs.download")
+    def download(request: Request, id: str, body: Download):
+        return envelope(request, {"path": desk.download(id, body.sounds, body.music)}, id)
 
     @app.get("/api/v1/jobs/{id}/files", name="jobs.files")
     def files(request: Request, id: str):

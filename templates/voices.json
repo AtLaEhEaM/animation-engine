@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "kind": "voices",
-  "license": "Kokoro's stock voices, Apache 2.0. No one's voice was cloned.",
+  "license": "Stock voices of Kokoro and Qwen3-TTS, both Apache 2.0. No one's voice was cloned.",
   "characters": {
     "balthazar": {
       "default": "am_puck",
@@ -53,6 +53,30 @@
           "id": "am_onyx",
           "title": "Onyx",
           "description": "American, very low",
+          "speed": 1.0
+        },
+        {
+          "id": "qw_aiden",
+          "title": "Aiden (acts)",
+          "description": "American, shouts and whispers, strongest feelings",
+          "speed": 1.0
+        },
+        {
+          "id": "qw_ryan",
+          "title": "Ryan (acts)",
+          "description": "Lively, acts",
+          "speed": 1.0
+        },
+        {
+          "id": "qw_dylan",
+          "title": "Dylan (acts)",
+          "description": "Young and clear, acts",
+          "speed": 1.0
+        },
+        {
+          "id": "qw_fu",
+          "title": "Uncle Fu (acts)",
+          "description": "Low and mellow, acts",
           "speed": 1.0
         }
       ]
@@ -107,6 +131,30 @@
           "id": "am_santa",
           "title": "Santa",
           "description": "American, very high, lively",
+          "speed": 1.0
+        },
+        {
+          "id": "qw_aiden",
+          "title": "Aiden (acts)",
+          "description": "American, shouts and whispers, strongest feelings",
+          "speed": 1.0
+        },
+        {
+          "id": "qw_ryan",
+          "title": "Ryan (acts)",
+          "description": "Lively, acts",
+          "speed": 1.0
+        },
+        {
+          "id": "qw_dylan",
+          "title": "Dylan (acts)",
+          "description": "Young and clear, acts",
+          "speed": 1.0
+        },
+        {
+          "id": "qw_fu",
+          "title": "Uncle Fu (acts)",
+          "description": "Low and mellow, acts",
           "speed": 1.0
         }
       ]

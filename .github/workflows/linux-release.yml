@@ -1,0 +1,60 @@
+name: Linux release
+
+# A new version in tools/linux-version.txt builds the Linux download and puts it on the releases page under that tag,
+# with the text file that installs it. Nothing happens if there is such a release already, as after a merge.
+on:
+  push:
+    paths: [tools/linux-version.txt]
+
+permissions:
+  contents: write
+
+jobs:
+  new:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(cat tools/linux-version.txt)
+          gh release view "$version" >/dev/null 2>&1 || echo "version=$version" >>"$GITHUB_OUTPUT"
+
+  linux:
+    needs: new
+    if: needs.new.outputs.version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "10.0.x"
+      # The desktop packages are for the preview window, mesa for drawing with Vulkan on the CPU.
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build ffmpeg mesa-vulkan-drivers libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxtst-dev libxfixes-dev libwayland-dev libxkbcommon-dev libegl-dev libgles-dev wayland-protocols libdecor-0-dev
+          pip install jsonschema -r orchestrator/requirements.txt
+      - run: cmake --preset linux
+      - run: cmake --build --preset linux
+      - run: ctest --preset linux -j4
+        env:
+          AE_REQUIRE_GPU: 1
+          AE_REQUIRE_FFMPEG: 1
+          AE_REQUIRE_MCP: 1
+      - run: tools/package_linux.sh release
+      - name: Test the packaged dashboard
+        run: |
+          mkdir try && tar -xzf release/animation-engine-linux-x64.tar.gz -C try
+          python tests/dashboard_test.py try/AnimationEngine
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.new.outputs.version }}
+        run: gh release create "$VERSION" release/* --target "$GITHUB_SHA" --latest --title "Animation Engine for Linux ($VERSION)" --notes-file documentation/linux.md

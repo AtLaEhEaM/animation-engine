@@ -2,6 +2,9 @@
 import itertools, json, queue, subprocess, threading, time
 
 
+SILENCE = 600  # Seconds. An engine that says nothing for so long hangs. Even slow computers draw a picture in less.
+
+
 class EngineError(Exception):
     """The engine said no. `errors` are diagnostics as in common.schema.json."""
 
@@ -36,12 +39,21 @@ class Engine:
 
     def _read(self, process, answers, renders):
         for line in process.stdout:
-            message = json.loads(line)
+            try:
+                message = json.loads(line)
+            except ValueError:  # Nothing after this can be trusted.
+                process.kill()
+                break
             method, params = message.get("method"), message.get("params")
             if method in ("render.progress", "render.finished"):
                 self._box(renders, params["render_id"]).put((method, params))
             elif message.get("id") is not None:
                 self._box(answers, message["id"]).put(message)
+        try:  # It must be gone before anybody is told, or the next question would still go to it.
+            process.wait(5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
         for box in [*list(answers.values()), *list(renders.values())]:
             box.put(None)  # The process has ended.
 
@@ -49,10 +61,16 @@ class Engine:
         with self.lock:
             return boxes.setdefault(key, queue.Queue())
 
+    def _hangs(self, process):
+        """Ends an engine that no longer answers. The next call starts a new one."""
+        process.kill()
+        process.wait()
+        return ConnectionError(f"The engine said nothing for {SILENCE / 60:.0f} minutes and was stopped.")
+
     def call(self, method, **params):
         """The whole result of an operation, also if it failed."""
         self._start()
-        number = next(self.ids)
+        number, silent, process = next(self.ids), 0, self.process  # Counted waits, not the clock: the computer may have slept.
         box = self._box(self.answers, number)
         try:
             with self.lock:
@@ -65,9 +83,12 @@ class Engine:
                 message = box.get(timeout=1)
                 break
             except queue.Empty:
-                if self.process.poll() is not None and box.empty():
+                if process.poll() is not None and box.empty():
                     message = None
                     break
+                silent += 1
+                if silent >= SILENCE:
+                    raise self._hangs(process) from None
         self.answers.pop(number, None)
         if message is None:
             raise ConnectionError("The engine stopped unexpectedly.")
@@ -84,7 +105,7 @@ class Engine:
 
     def render(self, method, progress=lambda done, total: None, check=lambda: None, **params):
         """Waits for a render. `check` may raise to stop it; finished chunks are kept."""
-        while True:
+        for _ in range(SILENCE):
             result = self.call(method, **params)
             if result["ok"] or {e["code"] for e in result["errors"]} != {"E_BUSY"}:
                 break
@@ -95,14 +116,18 @@ class Engine:
         if not result["data"].get("started"):
             return result
         render_id = result["render_id"]
-        box = self._box(self.renders, render_id)
+        box, process, silent = self._box(self.renders, render_id), self.process, 0
         try:
             while True:
                 try:
                     message = box.get(timeout=0.5)
                 except queue.Empty:
                     check()
+                    silent += 0.5
+                    if silent >= SILENCE:
+                        raise self._hangs(process) from None
                     continue
+                silent = 0
                 if message is None:
                     raise ConnectionError("The engine stopped during a render. Its finished chunks are kept.")
                 method, params_ = message
@@ -119,8 +144,11 @@ class Engine:
             raise
         except BaseException:
             self.call("render.cancel", project=params["project"])
-            while (message := box.get()) is not None and message[0] != "render.finished":
-                pass
+            try:
+                while (message := box.get(timeout=60)) is not None and message[0] != "render.finished":
+                    pass
+            except queue.Empty:
+                self._hangs(process)
             raise
         finally:
             self.renders.pop(render_id, None)

@@ -71,7 +71,7 @@ std::vector<Action> balthazar_actions(const std::vector<std::string>& expression
             {"look_at", {at()}, {"eyes", "head"}, {}, 200},
             {"point", {at(), arm()}, {"arm"}, {}, kLimbBlend},
             {"wave", {arm()}, {"arm"}, {}, kLimbBlend},
-            {"gesture", {choice_of("arm", {"left", "right", "both"}, "both"), amount("energy", 0.0, 1.0, 0.6)}, {"arm"}, {}, kLimbBlend},
+            {"gesture", {choice_of("arm", {"left", "right", "both"}, "both"), amount("energy", 0.0, 1.0, 0.6), choice_of("hand", {"auto", "relaxed", "open", "fist", "point"}, "auto")}, {"arm"}, {}, kLimbBlend},
             {"shrug", {}, {"body", "head"}, arms, 200},
             {"think", {arm()}, {"arm", "head"}, {}, kLimbBlend},
             {"jump", {amount("height", 10.0, 600.0, 120.0)}, {"root", "body", "legs"}, {}},
@@ -175,8 +175,10 @@ void describe(Param& param, const std::string& owner) {
         {"tentacle", {"Which tentacle: 1 to 4 hang on the left from the outside in, 5 to 8 on the right from the inside out. That is while the octopus faces right. While it faces left, as is usual on the right side of the studio, the sides are swapped, so 8 is the outermost on the left."}},
         {"kind", {"What the reaction shows."}},
         {"energy", {"How large the movements are."}},
+        {"hand", {"How the hand is held. \"auto\" opens it on the strong beats."}},
         {"amplitude", {"How far it moves from the middle.", nullptr, "world units"}},
         {"period_ms", {"Time of one rise and fall.", nullptr, "ms"}},
+        {"tilt", {"How far it leans to either side.", nullptr, "degrees"}},
         {"height", {"How high.", nullptr, "world units"}},
         {"zoom", {"1 shows the whole canvas, 2 half of it."}},
         {"dramatic_zoom.zoom", {"Factor on the zoom there is."}},
@@ -235,6 +237,7 @@ std::vector<Action> described(std::vector<Action> actions) {
         {"focus", {"Moves and zooms until something fills the picture.", {{"at", "main_monitor"}, {"margin", 60}}}},
         {"follow", {"Keeps a moving thing in the middle during the clip.", {{"target", "balthazar"}}}},
         {"shake", {"Shakes the picture during the clip.", {{"amplitude", 18}}}},
+        {"wobble", {"Sways a little for the whole clip, as if a person held the camera.", {{"amplitude", 10}}}},
         {"dramatic_zoom", {"Zooms in with a rush.", {{"zoom", 1.6}}}},
         {"reset", {"Goes back to the shot's preset."}}};
     for (Action& action : actions) {
@@ -307,6 +310,7 @@ const std::vector<Action>& camera_actions() {
         {"focus", {at(), amount("margin", 0.0, 1000.0, 80.0)}, {"center", "zoom"}, {}},
         {"follow", {{{"target", string, {}, {}, {}}, true, nullptr, Param::Names::place}, amount("smoothing_ms", 0.0, 3000.0, 400.0)}, {"center"}, {}},
         {"shake", {amount("amplitude", 0.0, 200.0, 14.0), amount("frequency", 0.5, 30.0, 9.0)}, {}, {}},
+        {"wobble", {amount("amplitude", 0.0, 200.0, 7.0), amount("frequency", 0.1, 30.0, 0.5), amount("tilt", 0.0, 10.0, 0.35)}, {}, {}},
         {"dramatic_zoom", {amount("zoom", 1.0, 8.0, 1.5)}, {"zoom"}, {}},
         {"reset", {}, {"center", "zoom", "rotation"}, {}}});
     return all;

@@ -1,16 +1,17 @@
 """Makes a video job in the packaged dashboard with a real browser: ordered, watched, paused, resumed and approved, and
 once more with the dashboard closed. A canned language model answers and a tone speaks. The stages that draw the video
-are left out, so this takes seconds; pipeline_test.py covers those.
+are left out, and it is only grey, so this takes seconds; pipeline_test.py covers those.
 
 Usage: python tests/dashboard_browser_test.py <folder with the package> [folder for screenshots]
-It saves settings and jobs there, so give it a copy. Needs Playwright with Chromium, and orchestrator/requirements.txt.
+It saves settings and jobs there, so give it a copy. Needs Playwright with Chromium, FFmpeg, and orchestrator/requirements.txt.
 """
 import json, os, re, subprocess, sys, time
 from pathlib import Path
 
 ADDRESS = "http://localhost:8791"
 EXE = ".exe" if os.name == "nt" else ""
-ANSWERS = Path(__file__).resolve().parent.parent / "orchestrator/tests/answers.json"
+ROOT = Path(__file__).resolve().parent.parent
+ANSWERS = ROOT / "orchestrator/tests/answers.json"
 
 
 def serve(home):
@@ -26,8 +27,15 @@ def serve(home):
             time.sleep(0.4)  # So that there is time to press Pause.
             return super().generate_json(*given, **more)
 
-    keep = [stage.id for stage in stages.STAGES].index("scene_construction") + 1
-    del stages.STAGES[keep:]
+    def grey_video(ctx):
+        (ctx.out / "final").mkdir()
+        length = json.loads((ctx.job / "timeline/timeline.json").read_text("utf-8"))["duration_ms"] / 1000
+        subprocess.run([ctx.ffmpeg, "-v", "error", "-f", "lavfi", "-i", f"color=gray:s=108x192:r=30:d={length}", "-i", str(ctx.job / "audio/mix.wav"), "-c:v", "mpeg4", "-c:a", "aac", str(ctx.out / "final/video.mp4")], check=True)
+
+    names = [stage.id for stage in stages.STAGES]
+    kept = stages.STAGES[:names.index("scene_construction") + 1] + [stages.STAGES[names.index("audio_mix")], stages.STAGES[names.index("final_render")]]
+    kept[-1].run = grey_video
+    stages.STAGES[:] = kept
     settings = config.load(home / "config.json")
     desk = control.Desk(settings)
     worker = control.Worker(settings, desk.store, llm=Slow(json.loads(ANSWERS.read_text("utf-8"))))
@@ -52,6 +60,8 @@ def picture():
 
 
 def use(page, shot):
+    sys.path.append(str(ROOT))
+    from orchestrator.prompts import STEPS
     from playwright.sync_api import expect
     wrong = []
     page.on("pageerror", lambda error: wrong.append(str(error)))
@@ -61,7 +71,15 @@ def use(page, shot):
 
     # A topic goes in.
     page.get_by_role("link", name="New video", exact=True).first.click()
-    page.get_by_label("What should it explain?").fill("Binary search")
+    kind = page.get_by_label("What kind of video?")
+    kind.locator("option[value=own]").wait_for(state="attached")
+    assert page.get_by_label("They may swear").is_checked() and not page.get_by_label("Describe your kind of video").is_visible()
+    kind.select_option("own")
+    assert page.get_by_label("Describe your kind of video").is_visible() and not page.get_by_label("They may swear").is_checked()
+    page.get_by_label("How long?").select_option("180000")
+    kind.select_option("roast")
+    assert page.get_by_label("How long?").input_value() == "50000" and page.get_by_label("They may swear").is_checked(), "a roast is never that long"
+    page.get_by_label("What is it about?").fill("Binary search")
     page.get_by_label("Wishes").fill("Use a phone book.\nKeep it <b>short</b>.")
     page.get_by_label("Vertical, for Shorts").check()
     page.get_by_label("the script").check()
@@ -72,7 +90,7 @@ def use(page, shot):
     page.wait_for_url(re.compile(r"/videos/job_"))
     expect(page.get_by_role("heading", name="Is the script right?")).to_be_visible(timeout=60000)
     expect(page.locator("#about")).to_contain_text("Keep it <b>short</b>.")
-    expect(page.locator("#parts")).to_contain_text("nine hundred names")
+    expect(page.locator("#parts")).to_contain_text("You just read a million names")
     shot("approve_script")
     page.get_by_role("button", name="No, do it again").click()
     expect(page.locator("#trouble")).to_contain_text("Say what should be different")
@@ -96,8 +114,39 @@ def use(page, shot):
     page.get_by_role("link", name="Videos").click()
     expect(page.get_by_role("link", name="Binary search")).to_be_visible()
 
+    # The prompts can be read, also the one that was really sent.
+    page.get_by_role("link", name="System prompts").click()
+    expect(page.locator("#prompts article")).to_have_count(len(STEPS))
+    writer = page.locator("#prompts article").filter(has=page.get_by_role("heading", name="Scriptwriter"))
+    expect(writer).to_contain_text("Write the dialogue of a video")
+    expect(writer.locator("mark").first).to_be_visible()
+    expect(writer.locator("pre.sent")).to_be_hidden()
+    writer.get_by_text("What was sent last").click()
+    expect(writer.locator("pre.sent")).to_contain_text("Topic: Binary search")
+    shot("prompts")
+
+    # They can be changed, not into nonsense, and changed back.
+    reviewer = page.locator("#prompts article").filter(has=page.get_by_role("heading", name="Script reviewer"))
+    reviewer.get_by_role("button", name="Edit").click()
+    typed = page.get_by_label("Instructions of the script reviewer")
+    before = typed.input_value()
+    typed.fill(before + " <<the weather>>")
+    reviewer.get_by_role("button", name="Save").click()
+    expect(reviewer.get_by_role("alert")).to_contain_text("<<the weather>> is not known here")
+    typed.fill("Be kind to beginners.\n" + before)
+    shot("prompt_edit")
+    reviewer.get_by_role("button", name="Save").click()
+    expect(reviewer).to_contain_text("Changed by you")
+    page.reload()
+    expect(reviewer).to_contain_text("Be kind to beginners.")
+    reviewer.get_by_role("button", name="Reset to the built-in prompt").click()
+    shot("prompt_reset")
+    page.get_by_role("button", name="Reset", exact=True).click()
+    expect(reviewer).not_to_contain_text("Be kind to beginners.")
+    expect(reviewer).not_to_contain_text("Changed by you")
+
     # A picture goes into the library only after a yes.
-    page.get_by_role("link", name="Assets").click()
+    page.get_by_role("link", name="Library").click()
     page.locator("#pick").set_input_files({"name": "Coffee cup.png", "mimeType": "image/png", "buffer": picture()})
     name = page.get_by_label("Name in projects")
     expect(name).to_have_value("prop.coffee_cup")
@@ -105,6 +154,28 @@ def use(page, shot):
     shot("assets")
     page.get_by_role("button", name="Approve").click()
     expect(page.locator("#library")).to_contain_text("prop.coffee_cup")
+    page.get_by_role("tab", name="Sound effects").click()
+    expect(page.locator("#library")).to_contain_text("sfx.pop")
+    expect(page.locator("#library")).not_to_contain_text("prop.coffee_cup")
+    shot("sounds")
+
+    # Filters are switched one by one, and stay as they were left.
+    page.get_by_role("tab", name="Filters").click()
+    drawn, dots = page.get_by_role("switch", name="Hand-drawn"), page.get_by_role("switch", name="Splats")
+    expect(drawn).to_be_enabled()
+    expect(page.locator("#add")).to_be_hidden()
+    for switch, sample in ((drawn, "hand_drawn"), (dots, "hand_drawn_dots")):
+        switch.check()
+        expect(page.locator("#filter-sample")).to_have_attribute("src", f"/img/filters/{sample}.jpg")
+    assert page.locator("#filter-sample").evaluate("async picture => { await picture.decode(); return picture.naturalWidth; }") == 1280
+    shot("filters")
+    page.reload()
+    expect(drawn).to_be_checked()
+    drawn.uncheck()
+    expect(page.locator("#filter-sample")).to_have_attribute("src", "/img/filters/dots.jpg")
+    assert json.loads((Path(sys.argv[1]) / "settings/filters.json").read_text("utf-8")) == {"filters": ["dots"]}
+    dots.uncheck()
+    expect(page.locator("#filter-says")).to_contain_text("No filter is on")
 
     # Settings are saved.
     page.get_by_role("link", name="Settings").click()
@@ -119,6 +190,17 @@ def use(page, shot):
     page.get_by_role("link", name="Videos").click()
     page.get_by_role("link", name="Binary search").click()
     expect(page.locator("#about")).to_contain_text("Finished")
+    # The finished video can be saved with or without its effects and music.
+    sizes = {}
+    for sounds, music, name in ((True, True, "Binary search.mp4"), (True, False, "Binary search (without music).mp4"), (False, False, "Binary search (without sound effects or music).mp4")):
+        page.get_by_label("Sound effects").set_checked(sounds)
+        page.get_by_label("Background music").set_checked(music)
+        with page.expect_download(timeout=60000) as saved:
+            page.get_by_role("button", name="Download").click()
+        assert saved.value.suggested_filename == name, saved.value.suggested_filename
+        sizes[name] = Path(saved.value.path()).read_bytes()
+    assert len(set(sizes.values())) == 3 and all(data[4:8] == b"ftyp" for data in sizes.values())
+    shot("download")
     id = page.url.rsplit("/", 1)[1]
     folder = Path(sys.argv[1]).resolve() / "jobs" / id
     page.get_by_role("button", name="Delete", exact=True).click()
@@ -167,7 +249,7 @@ def main():
         dashboard.wait()
         assert service.poll() is None, "the video service goes on without the dashboard"
         python = [sys.executable, "-m", "orchestrator", "job"]
-        id = subprocess.run([*python, "submit", "Heaps", "--approve", "script"], cwd=home, capture_output=True, text=True, check=True).stdout.split()[0]
+        id = subprocess.run([*python, "submit", "Binary search", "--approve", "script"], cwd=home, capture_output=True, text=True, check=True).stdout.split()[0]
         state = ""
         for _ in range(120):
             state = subprocess.run([*python, "show", id], cwd=home, capture_output=True, text=True, check=True).stdout.split()[1]

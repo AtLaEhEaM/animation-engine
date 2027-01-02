@@ -27,6 +27,7 @@ public:
         read_ink();
         read_parts();
         read_chains();
+        read_hands();
         read_tentacles();
         read_face(*character);
         if (!ok_) return nullptr;
@@ -80,6 +81,7 @@ private:
             } else if (out.parent >= 0) {
                 out.tentacle = rig_.parts[static_cast<std::size_t>(out.parent)].tentacle;
             }
+            out.sleeve = from.value("sleeve", 0.0);
             if (from.contains("while_free")) out.while_free = channel::from_name(from["while_free"].get<std::string>());
             if (from.contains("rotation_limits")) {
                 out.lowest = from["rotation_limits"][0].get<double>();
@@ -181,6 +183,28 @@ private:
         rig_.pelvis = below >= 0 ? below : rig_.body;
         const bool limbs = rig_.arms[0].upper >= 0 && rig_.arms[1].upper >= 0 && rig_.legs[0].upper >= 0 && rig_.legs[1].upper >= 0;
         if (rig_.id == "balthazar" && (!limbs || rig_.head < 0)) fail("", "E_REF_UNKNOWN", "Balthazar needs a head and the chains of both arms and both legs.");
+    }
+
+    void read_hands() {
+        if (!json_.contains("hands")) return;
+        if (rig_.arms[0].end < 0 || rig_.arms[1].end < 0) return fail("/hands", "E_REF_UNKNOWN", "Hands need the chains of both arms.");
+        for (const RigChain& arm : rig_.arms)
+            for (const int index : {arm.upper, arm.lower, arm.end})
+                if (!rig_.parts[static_cast<std::size_t>(index)].art) return fail("/hands", "E_VALUE_RANGE", "The parts of an arm need a placeholder, which gives the limb its colour and width.");
+        for (const char* name : {"relaxed", "open", "fist", "point"}) {
+            const Json& from = json_["hands"][name];
+            HandArt out;
+            for (const auto& [field, shape] : {std::pair{"path", &out.shape}, std::pair{"lines", &out.lines}}) {
+                std::string problem = "A hand needs a path";
+                auto path = parse_svg_path(from[field].get<std::string>(), problem);
+                if (!path) return fail(std::string("/hands/") + name + "/" + field, "E_VALUE_TYPE", problem + ".");
+                shape->kind = ShapeData::Kind::path;
+                shape->path = std::move(*path);
+                shape->stroke = rig_.ink.color;
+                shape->stroke_width = rig_.ink.outline * (shape == &out.shape ? 0.9 : 0.6);
+            }
+            rig_.hands.push_back(std::move(out));
+        }
     }
 
     void read_tentacles() {
@@ -305,6 +329,11 @@ private:
 double tone(Color color, int shift) { return static_cast<double>((color.argb >> shift) & 0xFFu); }
 
 }  // namespace
+
+bool Rig::has_part_below(int part, int above) const {
+    while (part >= 0 && part != above) part = parts[static_cast<std::size_t>(part)].parent;
+    return part >= 0;
+}
 
 int Rig::find_part(const std::string& name) const {
     const auto found = std::find_if(parts.begin(), parts.end(), [&](const RigPart& part) { return part.id == name; });

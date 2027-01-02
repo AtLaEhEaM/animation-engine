@@ -1,0 +1,1493 @@
+{
+ "story": {
+  "brief": {
+   "topic": "The last lighthouse keeper and a very small dragon",
+   "kind": "story"
+  },
+  "shows": [
+   [
+    "midnight",
+    "lighthouse",
+    "shakes",
+    ""
+   ],
+   [
+    "old marten",
+    "old man",
+    "pops up",
+    "MARTEN"
+   ],
+   [
+    "somebody",
+    "lantern",
+    "shakes",
+    ""
+   ],
+   [
+    "goat",
+    "dragon",
+    "pops up",
+    "TOO SMALL"
+   ],
+   [
+    "ship blows",
+    "sailing ship",
+    "pops up",
+    ""
+   ],
+   [
+    "straight for the rocks",
+    "rock",
+    "grows",
+    "ROCKS"
+   ],
+   [
+    "wind",
+    "candle",
+    "is wrong, crossed out",
+    ""
+   ],
+   [
+    "tickles",
+    "dragon",
+    "shakes",
+    ""
+   ],
+   [
+    "sneezes",
+    "fire",
+    "grows",
+    "ACHOO"
+   ],
+   [
+    "turns",
+    "sailing ship",
+    "is right, ticked",
+    "SAFE"
+   ],
+   [
+    "sailors",
+    "lighthouse",
+    "shakes",
+    "HICCUPS"
+   ],
+   [
+    "twice",
+    "barrel",
+    "falls in",
+    "MORE OIL"
+   ]
+  ],
+  "answers": {
+   "material researcher": [
+    {
+     "central_idea": "An old lighthouse keeper finds a tiny dragon that drinks his lamp oil, and it saves a ship.",
+     "concepts": [
+      {
+       "term": "Marten",
+       "definition": "The old keeper of the lighthouse, stubborn and kind.",
+       "source_ids": [
+        "model_knowledge"
+       ]
+      },
+      {
+       "term": "The dragon",
+       "definition": "As small as a goat, and always hungry for lamp oil.",
+       "source_ids": [
+        "model_knowledge"
+       ]
+      },
+      {
+       "term": "The ship",
+       "definition": "It comes home in the dark with forty sailors.",
+       "source_ids": [
+        "model_knowledge"
+       ]
+      }
+     ],
+     "examples": [
+      "The dragon sneezes a flame across the sea."
+     ],
+     "distinctions": [],
+     "claims_to_avoid": []
+    }
+   ],
+   "outline editor": [
+    {
+     "title": "The Lighthouse Has Hiccups",
+     "answer": "The dragon that stole the light becomes the light, and nobody knows but Marten.",
+     "must_say": [
+      "dragon",
+      "lighthouse"
+     ],
+     "scenes": [
+      {
+       "thing": "lighthouse",
+       "happens": "The light goes out at midnight, and Marten climbs up with a candle."
+      },
+      {
+       "thing": "dragon",
+       "happens": "A tiny dragon sits in the lamp and drinks the oil."
+      },
+      {
+       "thing": "sailing ship",
+       "happens": "A ship comes straight at the rocks in the dark."
+      },
+      {
+       "thing": "candle",
+       "happens": "The wind blows out the last candle."
+      },
+      {
+       "thing": "dragon",
+       "happens": "Marten tickles the dragon, and it sneezes an enormous flame."
+      },
+      {
+       "thing": "sailing ship",
+       "happens": "The ship turns away in time, and the sailors tell a story about it."
+      }
+     ]
+    }
+   ],
+   "screenwriter": [
+    {
+     "scenes": [
+      {
+       "lines": [
+        {
+         "annotation": "quiet, tense",
+         "expression": "neutral",
+         "text": "At midnight, the lighthouse goes dark for the first time in forty years."
+        },
+        {
+         "annotation": "slow",
+         "expression": "neutral",
+         "text": "Old Marten climbs the stairs with a candle."
+        }
+       ]
+      },
+      {
+       "lines": [
+        {
+         "annotation": "whispering",
+         "expression": "shocked",
+         "text": "Up there, somebody is drinking the lamp oil."
+        },
+        {
+         "annotation": "amused",
+         "expression": "happy",
+         "text": "It is a dragon, and it is no bigger than a goat."
+        }
+       ]
+      },
+      {
+       "lines": [
+        {
+         "annotation": "urgent",
+         "expression": "shocked",
+         "text": "Out at sea, a ship blows its horn three times."
+        },
+        {
+         "annotation": "alarmed",
+         "expression": "shocked",
+         "text": "It is heading straight for the rocks."
+        }
+       ]
+      },
+      {
+       "lines": [
+        {
+         "annotation": "breathless",
+         "expression": "shocked",
+         "text": "Marten holds up his candle, but the wind blows it out."
+        },
+        {
+         "annotation": "hushed",
+         "expression": "neutral",
+         "text": "Now nobody can see anything at all."
+        }
+       ]
+      },
+      {
+       "lines": [
+        {
+         "annotation": "sly",
+         "expression": "happy",
+         "text": "So he tickles the dragon under its chin."
+        },
+        {
+         "annotation": "loud, thrilled",
+         "expression": "happy",
+         "text": "It sneezes, and a flame as long as a street shoots across the water."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "scenes": [
+      {
+       "lines": [
+        {
+         "annotation": "relieved",
+         "expression": "happy",
+         "text": "The ship turns away just in time."
+        },
+        {
+         "annotation": "warm",
+         "expression": "happy",
+         "text": "Since that night, sailors say this lighthouse has the hiccups."
+        },
+        {
+         "annotation": "dry, tender",
+         "expression": "happy",
+         "text": "Marten says nothing, and buys twice as much oil."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "script critic": [
+    {
+     "checks": {
+      "accuracy": {
+       "notes": "Fine.",
+       "passed": true
+      },
+      "completeness": {
+       "notes": "Fine.",
+       "passed": true
+      },
+      "clarity": {
+       "notes": "Fine.",
+       "passed": true
+      },
+      "opening": {
+       "notes": "Fine.",
+       "passed": true
+      },
+      "dialogue": {
+       "notes": "Fine.",
+       "passed": true
+      },
+      "personality": {
+       "notes": "Fine.",
+       "passed": true
+      },
+      "repetition": {
+       "notes": "Fine.",
+       "passed": true
+      }
+     },
+     "required_changes": []
+    }
+   ]
+  },
+  "look": {
+   "source": "a dark coast with one warm light",
+   "mood": "cosy and stormy",
+   "scheme": "deep ocean"
+  }
+ },
+ "howto": {
+  "brief": {
+   "topic": "How to boil the perfect egg",
+   "kind": "howto",
+   "notes": "An egg that goes into boiling water has a runny yolk after 6 minutes and a firm yolk after 10 minutes. Cold water stops the cooking. Older eggs peel more easily than fresh ones."
+  },
+  "shows": [
+   [
+    "perfect",
+    "egg",
+    "pops up",
+    "PERFECT"
+   ],
+   [
+    "pot",
+    "cooking pot",
+    "shakes",
+    "BOILING"
+   ],
+   [
+    "spoon",
+    "spoon",
+    "pops up",
+    ""
+   ],
+   [
+    "six",
+    "clock",
+    "pops up",
+    "6 MINUTES"
+   ],
+   [
+    "ten",
+    "clock",
+    "grows",
+    "10 MINUTES"
+   ],
+   [
+    "cold",
+    "bowl",
+    "falls in",
+    "COLD WATER"
+   ],
+   [
+    "older",
+    "egg",
+    "is right, ticked",
+    "OLDER EGGS"
+   ],
+   [
+    "soup",
+    "bowl",
+    "falls in",
+    ""
+   ],
+   [
+    "guess",
+    "clock",
+    "shakes",
+    ""
+   ],
+   [
+    "fridge",
+    "fridge",
+    "pops up",
+    ""
+   ]
+  ],
+  "answers": {
+   "material researcher": [
+    {
+     "central_idea": "An egg is perfect when the clock and cold water decide, not luck.",
+     "concepts": [
+      {
+       "term": "Runny yolk",
+       "definition": "After 6 minutes in boiling water the yolk is runny.",
+       "source_ids": [
+        "source_1"
+       ]
+      },
+      {
+       "term": "Firm yolk",
+       "definition": "After 10 minutes the yolk is firm.",
+       "source_ids": [
+        "source_1"
+       ]
+      },
+      {
+       "term": "Cold water",
+       "definition": "It stops the cooking at once.",
+       "source_ids": [
+        "source_1"
+       ]
+      },
+      {
+       "term": "Older eggs",
+       "definition": "They peel more easily than fresh ones.",
+       "source_ids": [
+        "source_1"
+       ]
+      }
+     ],
+     "examples": [
+      "Lowering an egg into the pot with a spoon."
+     ],
+     "distinctions": [],
+     "claims_to_avoid": []
+    }
+   ],
+   "outline editor": [
+    {
+     "title": "The Perfect Egg",
+     "answer": "Boiling water first, then 6 or 10 minutes, then cold water.",
+     "must_say": [
+      "cold water",
+      "six minutes"
+     ],
+     "scenes": [
+      {
+       "thing": "egg",
+       "happens": "The result is an egg with exactly the yolk that you like."
+      },
+      {
+       "thing": "cooking pot",
+       "happens": "The water has to boil before the egg goes in."
+      },
+      {
+       "thing": "spoon",
+       "happens": "A spoon lowers the egg, so that it does not crack."
+      },
+      {
+       "thing": "clock",
+       "happens": "6 minutes make a runny yolk and 10 minutes a firm one."
+      },
+      {
+       "thing": "bowl",
+       "happens": "Cold water stops the cooking at once."
+      },
+      {
+       "thing": "egg",
+       "happens": "Older eggs peel more easily."
+      }
+     ]
+    }
+   ],
+   "screenwriter": [
+    {
+     "scenes": [
+      {
+       "lines": [
+        {
+         "annotation": "grand, certain",
+         "expression": "smug",
+         "text": "The perfect egg is not luck, it is a clock.",
+         "actions": [
+          "explain"
+         ],
+         "mood": "purple"
+        },
+        {
+         "annotation": "inviting",
+         "expression": "happy",
+         "text": "I will show you, and you will never guess again.",
+         "actions": [],
+         "mood": "purple"
+        }
+       ]
+      },
+      {
+       "lines": [
+        {
+         "annotation": "calm",
+         "expression": "neutral",
+         "text": "First, bring a pot of water to a real boil.",
+         "actions": [
+          "point"
+         ],
+         "mood": "purple"
+        },
+        {
+         "annotation": "dry",
+         "expression": "smug",
+         "text": "Most people put the egg in too early, and then nobody knows when it started.",
+         "actions": [],
+         "mood": "purple"
+        }
+       ]
+      },
+      {
+       "lines": [
+        {
+         "annotation": "careful",
+         "expression": "neutral",
+         "text": "Lower the egg in with a spoon, slowly.",
+         "actions": [],
+         "mood": "purple"
+        },
+        {
+         "annotation": "amused",
+         "expression": "happy",
+         "text": "If you drop it, the shell cracks and your soup begins.",
+         "actions": [],
+         "mood": "purple"
+        }
+       ]
+      },
+      {
+       "lines": [
+        {
+         "annotation": "precise",
+         "expression": "neutral",
+         "text": "Now wait six minutes for a runny yolk.",
+         "actions": [
+          "think"
+         ],
+         "mood": "purple"
+        },
+        {
+         "annotation": "firm",
+         "expression": "neutral",
+         "text": "Wait ten minutes if you want it firm.",
+         "actions": [],
+         "mood": "purple"
+        }
+       ]
+      },
+      {
+       "lines": [
+        {
+         "annotation": "brisk",
+         "expression": "shocked",
+         "text": "Then put it in cold water at once.",
+         "actions": [],
+         "mood": "purple"
+        },
+        {
+         "annotation": "explaining",
+         "expression": "neutral",
+         "text": "The heat inside keeps cooking, and only the cold stops it.",
+         "actions": [],
+         "mood": "purple"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "scenes": [
+      {
+       "lines": [
+        {
+         "annotation": "confiding",
+         "expression": "happy",
+         "text": "One last secret is that older eggs peel more easily than fresh ones.",
+         "actions": [],
+         "mood": "purple"
+        },
+        {
+         "annotation": "warm",
+         "expression": "happy",
+         "text": "So be kind to the egg at the back of the fridge.",
+         "actions": [
+          "wave"
+         ],
+         "mood": "purple"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "script critic": [
+    {
+     "checks": {
+      "accuracy": {
+       "notes": "Fine.",
+       "passed": true
+      },
+      "completeness": {
+       "notes": "Fine.",
+       "passed": true
+      },
+      "clarity": {
+       "notes": "Fine.",
+       "passed": true
+      },
+      "opening": {
+       "notes": "Fine.",
+       "passed": true
+      },
+      "dialogue": {
+       "notes": "Fine.",
+       "passed": true
+      },
+      "personality": {
+       "notes": "Fine.",
+       "passed": true
+      },
+      "repetition": {
+       "notes": "Fine.",
+       "passed": true
+      }
+     },
+     "required_changes": []
+    }
+   ]
+  },
+  "look": {
+   "source": "a bright kitchen in the morning",
+   "mood": "fresh and proud",
+   "scheme": "lemonade stand"
+  }
+ },
+ "product": {
+  "brief": {
+   "topic": "Moon Mug, a mug that keeps coffee warm",
+   "kind": "product",
+   "format": "vertical",
+   "target_duration_ms": 30000,
+   "scheme": "night city",
+   "notes": "Moon Mug keeps coffee warm for 2 hours. It has no cable and no battery. It is made of clay. It can be ordered at the market on Saturday."
+  },
+  "shows": [
+   [
+    "cold",
+    "mug of coffee",
+    "is wrong, crossed out",
+    "COLD"
+   ],
+   [
+    "moon mug keeps",
+    "moon mug",
+    "pops up",
+    "MOON MUG"
+   ],
+   [
+    "cable",
+    "car battery",
+    "is wrong, crossed out",
+    "NO BATTERY"
+   ],
+   [
+    "saturday",
+    "moon mug",
+    "grows",
+    "SATURDAY"
+   ],
+   [
+    "hate",
+    "mug of coffee",
+    "shakes",
+    "YUCK"
+   ],
+   [
+    "forget",
+    "telephone",
+    "shakes",
+    ""
+   ],
+   [
+    "waited",
+    "mug of coffee",
+    "is right, ticked",
+    ""
+   ]
+  ],
+  "answers": {
+   "material researcher": [
+    {
+     "central_idea": "Moon Mug keeps coffee warm for 2 hours without a cable.",
+     "concepts": [
+      {
+       "term": "Moon Mug",
+       "definition": "A mug of clay that keeps coffee warm for 2 hours.",
+       "source_ids": [
+        "source_1"
+       ]
+      },
+      {
+       "term": "No battery",
+       "definition": "It has no cable and no battery.",
+       "source_ids": [
+        "source_1"
+       ]
+      },
+      {
+       "term": "Saturday",
+       "definition": "It can be ordered at the market on Saturday.",
+       "source_ids": [
+        "source_1"
+       ]
+      }
+     ],
+     "examples": [
+      "Coffee that got cold during a phone call."
+     ],
+     "distinctions": [],
+     "claims_to_avoid": []
+    }
+   ],
+   "outline editor": [
+    {
+     "title": "Never Cold Again",
+     "answer": "Moon Mug keeps coffee warm for 2 hours, and it is at the market on Saturday.",
+     "must_say": [
+      "Moon Mug",
+      "Saturday"
+     ],
+     "scenes": [
+      {
+       "thing": "mug of coffee",
+       "happens": "The coffee is cold again after one phone call."
+      },
+      {
+       "thing": "moon mug",
+       "happens": "Moon Mug keeps it warm for 2 hours, without a cable or a battery."
+      },
+      {
+       "thing": "moon mug",
+       "happens": "It is at the market on Saturday."
+      }
+     ]
+    }
+   ],
+   "screenwriter": [
+    {
+     "scenes": [
+      {
+       "lines": [
+        {
+         "annotation": "knowing, warm",
+         "expression": "neutral",
+         "text": "One phone call, and your coffee is cold again."
+        },
+        {
+         "annotation": "dry",
+         "expression": "neutral",
+         "text": "You drink it anyway, and you hate it."
+        }
+       ]
+      },
+      {
+       "lines": [
+        {
+         "annotation": "proud",
+         "expression": "happy",
+         "text": "Moon Mug keeps it warm for two whole hours."
+        },
+        {
+         "annotation": "calm",
+         "expression": "happy",
+         "text": "There is no cable and no battery, only good thick clay."
+        },
+        {
+         "annotation": "relaxed",
+         "expression": "happy",
+         "text": "You can forget it, answer everybody, and come back to a warm cup."
+        }
+       ]
+      },
+      {
+       "lines": [
+        {
+         "annotation": "friendly",
+         "expression": "happy",
+         "text": "Find Moon Mug at the market on Saturday."
+        },
+        {
+         "annotation": "smiling",
+         "expression": "happy",
+         "text": "Your coffee has waited long enough."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "script critic": [
+    {
+     "checks": {
+      "accuracy": {
+       "notes": "Fine.",
+       "passed": true
+      },
+      "completeness": {
+       "notes": "Fine.",
+       "passed": true
+      },
+      "clarity": {
+       "notes": "Fine.",
+       "passed": true
+      },
+      "opening": {
+       "notes": "Fine.",
+       "passed": true
+      },
+      "dialogue": {
+       "notes": "Fine.",
+       "passed": true
+      },
+      "personality": {
+       "notes": "Fine.",
+       "passed": true
+      },
+      "repetition": {
+       "notes": "Fine.",
+       "passed": true
+      }
+     },
+     "required_changes": []
+    }
+   ]
+  },
+  "look": {
+   "source": "a night market",
+   "mood": "calm and warm",
+   "scheme": "candy shop"
+  }
+ },
+ "own": {
+  "brief": {
+   "topic": "The weather on Mars",
+   "kind": "own",
+   "form": "A weather report, told like a football match by an overexcited commentator.",
+   "cast": "balthazar",
+   "target_duration_ms": 30000,
+   "music": "none"
+  },
+  "shows": [
+   [
+    "mars",
+    "planet",
+    "pops up",
+    "MARS"
+   ],
+   [
+    "dust",
+    "whirlwind",
+    "shakes",
+    "DUST STORM"
+   ],
+   [
+    "thermometer",
+    "thermometer",
+    "shakes",
+    ""
+   ],
+   [
+    "umbrella",
+    "umbrella",
+    "is wrong, crossed out",
+    "NO RAIN"
+   ],
+   [
+    "pitch",
+    "goal",
+    "pops up",
+    ""
+   ],
+   [
+    "whistle",
+    "trophy",
+    "grows",
+    "FULL TIME"
+   ],
+   [
+    "nobody can see",
+    "glasses",
+    "is wrong, crossed out",
+    ""
+   ]
+  ],
+  "answers": {
+   "material researcher": [
+    {
+     "central_idea": "The weather of Mars is told as if it were the last minute of a cup final.",
+     "concepts": [
+      {
+       "term": "Mars",
+       "definition": "Tonight it plays at home.",
+       "source_ids": [
+        "model_knowledge"
+       ]
+      },
+      {
+       "term": "The dust storm",
+       "definition": "The star of the match, fast and without mercy.",
+       "source_ids": [
+        "model_knowledge"
+       ]
+      },
+      {
+       "term": "The umbrella",
+       "definition": "It sits on the bench, because it never rains.",
+       "source_ids": [
+        "model_knowledge"
+       ]
+      }
+     ],
+     "examples": [
+      "The dust storm runs down the left side."
+     ],
+     "distinctions": [],
+     "claims_to_avoid": []
+    }
+   ],
+   "outline editor": [
+    {
+     "title": "Mars Plays at Home",
+     "answer": "It is a terrible evening on Mars, and everybody loved the match.",
+     "must_say": [
+      "dust storm"
+     ],
+     "scenes": [
+      {
+       "thing": "planet",
+       "happens": "Mars comes onto the pitch."
+      },
+      {
+       "thing": "whirlwind",
+       "happens": "The dust storm attacks on the left."
+      },
+      {
+       "thing": "umbrella",
+       "happens": "The umbrella has nothing to do all evening."
+      }
+     ]
+    }
+   ],
+   "screenwriter": [
+    {
+     "scenes": [
+      {
+       "lines": [
+        {
+         "annotation": "shouting, thrilled",
+         "expression": "surprised",
+         "text": "Good evening from Mars, and what a night we have here!",
+         "actions": [
+          "jump"
+         ]
+        },
+        {
+         "annotation": "breathless",
+         "expression": "excited",
+         "text": "The whole planet is out on the pitch.",
+         "actions": []
+        }
+       ]
+      },
+      {
+       "lines": [
+        {
+         "annotation": "faster and faster",
+         "expression": "surprised",
+         "text": "Here comes the dust storm, down the left side!",
+         "actions": [
+          "point"
+         ]
+        },
+        {
+         "annotation": "screaming",
+         "expression": "panicked",
+         "text": "Nobody can stop it, nobody can even see it!",
+         "actions": []
+        },
+        {
+         "annotation": "outraged",
+         "expression": "angry",
+         "text": "And the thermometer goes down without being touched, unbelievable!",
+         "actions": []
+        }
+       ]
+      },
+      {
+       "lines": [
+        {
+         "annotation": "pitying",
+         "expression": "exhausted",
+         "text": "The umbrella stays on the bench again, poor thing.",
+         "actions": [
+          "shrug"
+         ]
+        },
+        {
+         "annotation": "hoarse, happy",
+         "expression": "excited",
+         "text": "It never rains here, and that is the final whistle!",
+         "actions": []
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "script critic": [
+    {
+     "checks": {
+      "accuracy": {
+       "notes": "Fine.",
+       "passed": true
+      },
+      "completeness": {
+       "notes": "Fine.",
+       "passed": true
+      },
+      "clarity": {
+       "notes": "Fine.",
+       "passed": true
+      },
+      "opening": {
+       "notes": "Fine.",
+       "passed": true
+      },
+      "dialogue": {
+       "notes": "Fine.",
+       "passed": true
+      },
+      "personality": {
+       "notes": "Fine.",
+       "passed": true
+      },
+      "repetition": {
+       "notes": "Fine.",
+       "passed": true
+      }
+     },
+     "required_changes": []
+    }
+   ]
+  },
+  "look": {
+   "source": "a stadium in red dust",
+   "mood": "wild",
+   "scheme": "volcano"
+  }
+ },
+ "list": {
+  "brief": {
+   "topic": "Eleven things that were invented by accident",
+   "kind": "list",
+   "target_duration_ms": 120000
+  },
+  "shows": [
+   [
+    "throw",
+    "trash can",
+    "shakes",
+    ""
+   ],
+   [
+    "mistake",
+    "question mark",
+    "pops up",
+    ""
+   ],
+   [
+    "eleven things",
+    "light bulb",
+    "grows",
+    ""
+   ],
+   [
+    "crisp",
+    "crisps",
+    "shakes",
+    "CRISPS"
+   ],
+   [
+    "cook",
+    "chef",
+    "pops up",
+    ""
+   ],
+   [
+    "putty",
+    "football",
+    "falls in",
+    "PUTTY"
+   ],
+   [
+    "children",
+    "boy",
+    "pops up",
+    ""
+   ],
+   [
+    "firework",
+    "fireworks",
+    "grows",
+    ""
+   ],
+   [
+    "powders",
+    "cauldron",
+    "shakes",
+    "OOPS"
+   ],
+   [
+    "lolly",
+    "ice cream",
+    "falls in",
+    ""
+   ],
+   [
+    "safety glass",
+    "flask",
+    "shakes",
+    "NOT BROKEN"
+   ],
+   [
+    "sticky",
+    "paper",
+    "pops up",
+    "STICKY NOTE"
+   ],
+   [
+    "egg",
+    "frying pan",
+    "pops up",
+    ""
+   ],
+   [
+    "gas bottle",
+    "bottle",
+    "shakes",
+    "EMPTY"
+   ],
+   [
+    "match",
+    "match",
+    "grows",
+    ""
+   ],
+   [
+    "x-ray",
+    "x-ray",
+    "pops up",
+    ""
+   ],
+   [
+    "professor",
+    "scientist",
+    "pops up",
+    ""
+   ],
+   [
+    "microwave",
+    "microwave",
+    "shakes",
+    ""
+   ],
+   [
+    "penicillin",
+    "pill",
+    "pops up",
+    "NUMBER ONE"
+   ],
+   [
+    "holiday",
+    "virus",
+    "is wrong, crossed out",
+    "GERMS"
+   ]
+  ],
+  "answers": {
+   "material researcher": [
+    {
+     "central_idea": "Many everyday things began as somebody's mistake.",
+     "concepts": [
+      {
+       "term": "Penicillin",
+       "definition": "Mould in a forgotten dish killed the germs around it.",
+       "source_ids": [
+        "model_knowledge"
+       ]
+      },
+      {
+       "term": "Microwave oven",
+       "definition": "Chocolate melted in an engineer's pocket near a radar machine.",
+       "source_ids": [
+        "model_knowledge"
+       ]
+      },
+      {
+       "term": "Sticky note",
+       "definition": "It uses a glue that was too weak.",
+       "source_ids": [
+        "model_knowledge"
+       ]
+      }
+     ],
+     "examples": [
+      "A boy forgets his lemonade outside on a freezing night."
+     ],
+     "distinctions": [],
+     "claims_to_avoid": []
+    }
+   ],
+   "outline editor": [
+    {
+     "title": "Eleven Lucky Accidents",
+     "answer": "Penicillin and ten other things were found by accident.",
+     "must_say": [
+      "penicillin",
+      "microwave"
+     ],
+     "scenes": [
+      {
+       "thing": "question mark",
+       "happens": "These are eleven things that nobody meant to invent, and number one saves lives."
+      },
+      {
+       "thing": "sandwich",
+       "happens": "The story goes that a cook sliced potatoes as thin as paper, out of pure spite."
+      },
+      {
+       "thing": "teddy bear",
+       "happens": "An engineer wanted cheap rubber for the war, and got something that only children needed."
+      },
+      {
+       "thing": "fireworks",
+       "happens": "Somebody mixed the wrong powders while looking for a medicine, and the medicine flew away."
+      },
+      {
+       "thing": "ice cream",
+       "happens": "A boy left his lemonade outside on a freezing night, with the stick still in it."
+      },
+      {
+       "thing": "glasses",
+       "happens": "A chemist dropped a flask, it cracked, and not one piece fell on the floor."
+      },
+      {
+       "thing": "paper",
+       "happens": "The glue was supposed to be very strong, and it was hopelessly weak."
+      },
+      {
+       "thing": "frying pan",
+       "happens": "Its coating was found inside a gas bottle that seemed to be empty."
+      },
+      {
+       "thing": "matches",
+       "happens": "A pharmacist scraped a dry lump off his stirring stick, and suddenly the stick was burning."
+      },
+      {
+       "thing": "bone",
+       "happens": "A professor saw a screen glow across the dark room, and then he saw the bones of his wife's hand."
+      },
+      {
+       "thing": "oven",
+       "happens": "An engineer stood near a radar machine, and the chocolate in his pocket melted."
+      },
+      {
+       "thing": "pill",
+       "happens": "A doctor came home from his holiday, found mould, and noticed that the germs around it were dead."
+      },
+      {
+       "thing": "trash can",
+       "happens": "It may be number twelve."
+      }
+     ]
+    }
+   ],
+   "screenwriter": [
+    {
+     "scenes": [
+      {
+       "lines": [
+        {
+         "annotation": "sly",
+         "expression": "neutral",
+         "text": "Somebody made a mistake, and today you own the result."
+        },
+        {
+         "annotation": "curious",
+         "expression": "happy",
+         "text": "These are eleven things that nobody meant to invent, and number one saves lives."
+        }
+       ]
+      },
+      {
+       "lines": [
+        {
+         "annotation": "dry",
+         "expression": "neutral",
+         "text": "Number eleven is the potato crisp, and it began with a picky guest."
+        },
+        {
+         "annotation": "amused",
+         "expression": "happy",
+         "text": "The story goes that a cook sliced potatoes as thin as paper, out of pure spite."
+        }
+       ]
+      },
+      {
+       "lines": [
+        {
+         "annotation": "bright",
+         "expression": "neutral",
+         "text": "Number ten is the bouncing toy putty."
+        },
+        {
+         "annotation": "warm",
+         "expression": "happy",
+         "text": "An engineer wanted cheap rubber for the war, and got something that only children needed."
+        }
+       ]
+      },
+      {
+       "lines": [
+        {
+         "annotation": "calm",
+         "expression": "neutral",
+         "text": "Number nine is the firework, a kitchen accident in old China."
+        },
+        {
+         "annotation": "proud",
+         "expression": "happy",
+         "text": "Somebody mixed the wrong powders while looking for a medicine, and the medicine flew away."
+        }
+       ]
+      },
+      {
+       "lines": [
+        {
+         "annotation": "playful",
+         "expression": "neutral",
+         "text": "Number eight is the ice lolly."
+        },
+        {
+         "annotation": "precise",
+         "expression": "happy",
+         "text": "A boy left his lemonade outside on a freezing night, with the stick still in it."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "scenes": [
+      {
+       "lines": [
+        {
+         "annotation": "tense",
+         "expression": "neutral",
+         "text": "Number seven is safety glass."
+        },
+        {
+         "annotation": "quiet",
+         "expression": "happy",
+         "text": "A chemist dropped a flask, it cracked, and not one piece fell on the floor."
+        }
+       ]
+      },
+      {
+       "lines": [
+        {
+         "annotation": "certain",
+         "expression": "neutral",
+         "text": "Number six is the sticky note."
+        },
+        {
+         "annotation": "surprised",
+         "expression": "happy",
+         "text": "The glue was supposed to be very strong, and it was hopelessly weak."
+        }
+       ]
+      },
+      {
+       "lines": [
+        {
+         "annotation": "soft",
+         "expression": "neutral",
+         "text": "Number five is the pan that lets go of your egg."
+        },
+        {
+         "annotation": "fast",
+         "expression": "happy",
+         "text": "Its coating was found inside a gas bottle that seemed to be empty."
+        }
+       ]
+      },
+      {
+       "lines": [
+        {
+         "annotation": "slow",
+         "expression": "neutral",
+         "text": "Number four is the match."
+        },
+        {
+         "annotation": "cheerful",
+         "expression": "happy",
+         "text": "A pharmacist scraped a dry lump off his stirring stick, and suddenly the stick was burning."
+        }
+       ]
+      },
+      {
+       "lines": [
+        {
+         "annotation": "grave",
+         "expression": "neutral",
+         "text": "Number three is the X-ray picture."
+        },
+        {
+         "annotation": "smiling",
+         "expression": "happy",
+         "text": "A professor saw a screen glow across the dark room, and then he saw the bones of his wife's hand."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "scenes": [
+      {
+       "lines": [
+        {
+         "annotation": "teasing",
+         "expression": "neutral",
+         "text": "Number two is the microwave oven."
+        },
+        {
+         "annotation": "light",
+         "expression": "happy",
+         "text": "An engineer stood near a radar machine, and the chocolate in his pocket melted."
+        }
+       ]
+      },
+      {
+       "lines": [
+        {
+         "annotation": "serious",
+         "expression": "neutral",
+         "text": "Number one is penicillin, and it grew in a dirty dish."
+        },
+        {
+         "annotation": "tender",
+         "expression": "happy",
+         "text": "A doctor came home from his holiday, found mould, and noticed that the germs around it were dead."
+        }
+       ]
+      },
+      {
+       "lines": [
+        {
+         "annotation": "wry",
+         "expression": "neutral",
+         "text": "So look twice before you throw your next mistake away."
+        },
+        {
+         "annotation": "final",
+         "expression": "happy",
+         "text": "It may be number twelve."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "script critic": [
+    {
+     "checks": {
+      "accuracy": {
+       "notes": "Fine.",
+       "passed": true
+      },
+      "completeness": {
+       "notes": "Fine.",
+       "passed": true
+      },
+      "clarity": {
+       "notes": "Fine.",
+       "passed": true
+      },
+      "opening": {
+       "notes": "Fine.",
+       "passed": true
+      },
+      "dialogue": {
+       "notes": "Fine.",
+       "passed": true
+      },
+      "personality": {
+       "notes": "Fine.",
+       "passed": true
+      },
+      "repetition": {
+       "notes": "Fine.",
+       "passed": true
+      }
+     },
+     "required_changes": []
+    }
+   ]
+  },
+  "look": {
+   "source": "a workshop full of broken things",
+   "mood": "cheeky",
+   "scheme": "arcade"
+  }
+ }
+}

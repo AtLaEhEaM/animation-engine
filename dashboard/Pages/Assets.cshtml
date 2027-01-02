@@ -1,14 +1,53 @@
 @page "/assets"
-@{ ViewData["Title"] = "Assets"; }
+@{ ViewData["Title"] = "Library"; }
 @section Head {
     <link rel="stylesheet" href="~/css/production.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/library.css" asp-append-version="true">
 }
 @section Scripts {
     <script type="module" src="~/js/assets.js"></script>
 }
-<h1>Assets</h1>
+<h1>Library</h1>
 <partial name="_Service" />
-<section aria-labelledby="add-title">
+<div class="tabs" role="tablist" aria-label="What to show">
+    <button type="button" role="tab" id="tab-images" aria-controls="shown" aria-selected="true">Images <span class="count" hidden></span></button>
+    <button type="button" role="tab" id="tab-sounds" aria-controls="shown" aria-selected="false" tabindex="-1">Sound effects <span class="count" hidden></span></button>
+    <button type="button" role="tab" id="tab-filters" aria-controls="filters" aria-selected="false" tabindex="-1">Filters</button>
+</div>
+<div id="shown" role="tabpanel" aria-labelledby="tab-images">
+    <section id="model-does" class="panel" aria-labelledby="model-title">
+        <h2 id="model-title">New drawings from your videos</h2>
+        <p class="quiet">If a video needs something that has no drawing, it shows the word. When no video is being made, the model draws it for the next one.</p>
+        <label class="tick"><input id="draw-missing" type="checkbox"> Draw what is missing</label>
+        <label class="tick"><input id="auto-review" type="checkbox"> Let the model approve what it recognises. It sees the shapes as text and not the picture, so look now and then and remove bad ones</label>
+        <div id="to-do"></div>
+    </section>
+    <section aria-labelledby="inbox-title">
+        <h2 id="inbox-title">Waiting for your review</h2>
+        <div id="inbox" class="list"></div>
+    </section>
+    <section aria-labelledby="library-title">
+        <div class="heading">
+            <h2 id="library-title">In the library</h2>
+            <input id="filter" type="search" placeholder="Find by name" aria-label="Find by name">
+        </div>
+        <div id="library"></div>
+    </section>
+    <details id="removed" hidden>
+        <summary>Removed drawings</summary>
+        <div id="removed-list" class="gallery"></div>
+    </details>
+</div>
+<div id="filters" role="tabpanel" aria-labelledby="tab-filters" hidden>
+    <p class="quiet">A filter redraws the whole picture of a video. What is on here counts for every new video. For a finished one, open it and press "Do again" beside Timeline. Filters need a graphics card.</p>
+    <div class="switches">
+        <label class="panel switch"><input id="filter-hand_drawn" type="checkbox" role="switch" disabled><span><strong>Hand-drawn</strong><span class="quiet">Rough ink lines that move a little, warm paint and hatching.</span></span></label>
+        <label class="panel switch"><input id="filter-dots" type="checkbox" role="switch" disabled><span><strong>Splats</strong><span class="quiet">Large, soft, stretched blobs of colour, as in a Gaussian splat scene. Shapes become abstract, letters stay sharp.</span></span></label>
+    </div>
+    <p id="filter-says" class="quiet" role="status"></p>
+    <img id="filter-sample" class="sample" alt="" width="1280" height="720" hidden>
+</div>
+<section id="add" aria-labelledby="add-title">
     <h2 id="add-title">Add pictures and sounds</h2>
     <div id="drop" class="panel drop">
         <label class="button" for="pick">Choose files</label>
@@ -38,12 +77,4 @@
         <div class="row"><button class="main" id="make">Make the picture</button><span id="making" class="quiet" role="status"></span></div>
         <p class="quiet">The description is sent to the service named under Settings, which may charge for it.</p>
     </form>
-</section>
-<section aria-labelledby="inbox-title">
-    <h2 id="inbox-title">Waiting for your approval</h2>
-    <div id="inbox" class="list"></div>
-</section>
-<section aria-labelledby="library-title">
-    <h2 id="library-title">Library</h2>
-    <div id="library" class="gallery"></div>
 </section>

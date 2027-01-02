@@ -67,6 +67,7 @@ RigAction compile_action(const ActionClip& clip, const Stage& stage, const Valid
         if (params.contains(name)) out.amount = params[name].get<double>();
     if (params.contains("period_ms")) out.period = params["period_ms"].get<double>() / 1000.0;
     if (params.contains("arm")) out.limb = params["arm"] == "left" ? 0 : params["arm"] == "right" ? 1 : 2;
+    if (params.contains("hand") && params["hand"] != "auto") out.grasp = params["hand"] == "open" ? Grasp::open : params["hand"] == "fist" ? Grasp::fist : params["hand"] == "point" ? Grasp::point : Grasp::relaxed;
     if (params.contains("tentacle")) out.limb = static_cast<int>(params["tentacle"].get<double>()) - 1;
     if (params.contains("kind")) {
         using enum RigAction::Reaction;

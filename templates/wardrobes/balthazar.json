@@ -740,6 +740,7 @@
               "position": [0, 0],
               "pivot": [32.0, 34.0],
               "z": 19,
+              "sleeve": 0.72,
               "placeholder": {"shape": "path", "size": [64.0, 98.0], "color": "#243149", "path": "M 3 24 C 3 0 61 0 61 24 L 64 90 Q 32 98 0 90 Z"},
               "shade": [11, 4]
             },
@@ -749,6 +750,7 @@
               "position": [0, 0],
               "pivot": [32.0, 34.0],
               "z": 50,
+              "sleeve": 0.72,
               "placeholder": {"shape": "path", "size": [64.0, 98.0], "color": "#30405F", "path": "M 3 24 C 3 0 61 0 61 24 L 64 90 Q 32 98 0 90 Z"},
               "shade": [11, 4]
             },
@@ -782,6 +784,7 @@
               "position": [0, 0],
               "pivot": [32.0, 34.0],
               "z": 19,
+              "sleeve": 0.72,
               "placeholder": {"shape": "path", "size": [64.0, 98.0], "color": "#248383", "path": "M 3 24 C 3 0 61 0 61 24 L 64 90 Q 32 98 0 90 Z"},
               "shade": [11, 4]
             },
@@ -791,6 +794,7 @@
               "position": [0, 0],
               "pivot": [32.0, 34.0],
               "z": 50,
+              "sleeve": 0.72,
               "placeholder": {"shape": "path", "size": [64.0, 98.0], "color": "#2FA3A3", "path": "M 3 24 C 3 0 61 0 61 24 L 64 90 Q 32 98 0 90 Z"},
               "shade": [11, 4]
             },

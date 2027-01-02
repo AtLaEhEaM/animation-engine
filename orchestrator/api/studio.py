@@ -2,12 +2,16 @@
 import os, subprocess, sys
 
 from fastapi import Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, ConfigDict
 
+from .. import filters, prompts
 from ..assets import LIMIT, Library
 from ..control import Refused, doctor
 from ..documents import utc_now
+from ..drawings import Drawings, svg
+from ..errors import Missing
+from ..pictures.props import CALLED, PROPS
 from ..providers import ProviderError, images
 
 SAFE = {"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox"}
@@ -29,12 +33,34 @@ class Rejection(BaseModel):
     comment: str | None = None
 
 
+class Named(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str
+    called: list[str] = []
+
+
 class Wish(BaseModel):
     model_config = ConfigDict(extra="forbid")
     prompt: str
     name: str
     size: str = "1024x1024"
     transparent: bool = True
+
+
+class Switch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str
+    on: bool
+
+
+class Role(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    role: str
+
+
+class Prompt(Role):
+    system: str
+    prompt: str
 
 
 def show_folder(path):
@@ -59,6 +85,38 @@ def add_routes(app, desk, worker, envelope):
         except OSError as error:
             raise Refused(f"The folder could not be opened: {error}") from None
         return envelope(request, {"folder": str(folder)}, id)
+
+    @app.get("/api/v1/prompts", name="prompts")
+    def all_prompts(request: Request):
+        return envelope(request, prompts.catalog(desk.store, desk.config))
+
+    @app.post("/api/v1/prompts", name="prompts.change")
+    def change_prompt(request: Request, body: Prompt):
+        try:
+            prompts.change(desk.config, body.role, body.system, body.prompt)
+        except ValueError as error:
+            raise Refused(str(error)) from None
+        return envelope(request, prompts.catalog(desk.store, desk.config))
+
+    @app.post("/api/v1/prompts/reset", name="prompts.reset")
+    def reset_prompt(request: Request, body: Role):
+        try:
+            prompts.reset(desk.config, body.role)
+        except ValueError as error:
+            raise Refused(str(error)) from None
+        return envelope(request, prompts.catalog(desk.store, desk.config))
+
+    @app.get("/api/v1/filters", name="filters")
+    def all_filters(request: Request):
+        return envelope(request, {"filters": filters.FILTERS, "active": filters.active(desk.config)})
+
+    @app.post("/api/v1/filters", name="filters.switch")
+    def switch_filter(request: Request, body: Switch):
+        try:
+            filters.switch(desk.config, body.name, body.on)
+        except ValueError as error:
+            raise Refused(str(error)) from None
+        return envelope(request, {"filters": filters.FILTERS, "active": filters.active(desk.config)})
 
     @app.get("/api/v1/doctor", name="doctor")
     def health(request: Request):
@@ -98,6 +156,43 @@ def add_routes(app, desk, worker, envelope):
     @app.post("/api/v1/assets/inbox/{id}/reject", name="assets.reject")
     def reject(request: Request, id: str, body: Rejection):
         library().reject(id, body.comment)
+        return envelope(request, {})
+
+    # ---- What the model draws ----
+
+    drawings = Drawings(desk.store)
+    drawn = lambda picture: Response(picture, media_type="image/svg+xml", headers=SAFE)
+
+    @app.get("/api/v1/assets/drawings", name="drawings.list")
+    def all_drawings(request: Request):
+        """What the model drew or shall draw, and the names of the ready drawings."""
+        chosen = desk.config["asset_library"]
+        return envelope(request, {"drawings": drawings.all(), "ready": [{"name": name, "called": [each.strip() for each in CALLED.get(name, "").split(",") if each.strip()]} for name in PROPS],
+                                  "settings": {"draw_missing": chosen.get("draw_missing", True), "auto_review": chosen.get("auto_review", True)}})
+
+    @app.get("/api/v1/assets/drawings/ready/{name}/picture", name="drawings.ready_picture")
+    def ready_picture(name: str):
+        if name not in PROPS:
+            raise Missing(f"There is no ready drawing {name}.")
+        return drawn(svg(PROPS[name]["parts"]))
+
+    @app.get("/api/v1/assets/drawings/{id}/picture", name="drawings.picture")
+    def drawing_picture(id: int):
+        return drawn(drawings.picture(id))
+
+    @app.post("/api/v1/assets/drawings/{id}/approve", name="drawings.approve")
+    def approve_drawing(request: Request, id: int, body: Named):
+        made = drawings.approve(id, body.name, body.called)
+        return envelope(request, {"id": id, "name": made["name"], "called": made["called"]})
+
+    @app.post("/api/v1/assets/drawings/{id}/reject", name="drawings.reject")
+    def reject_drawing(request: Request, id: int, body: Rejection):
+        drawings.reject(id, body.comment)
+        return envelope(request, {})
+
+    @app.post("/api/v1/assets/drawings/{id}/again", name="drawings.again")
+    def draw_again(request: Request, id: int, body: Rejection):
+        drawings.again(id, body.comment)
         return envelope(request, {})
 
     @app.post("/api/v1/assets/generate", name="assets.generate")

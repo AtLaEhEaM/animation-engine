@@ -69,6 +69,7 @@ Rules that are easy to miss:
 - Captions are a text on the layer `overlay`. Always give them `stroke` and `stroke_width`, or they vanish on bright things.
 - A place in `project.json` counts on every stage the object is on. For another place on another stage, move it with a `set` at the cut, or make a second object.
 - Characters stand in front of what is behind them. Look at a preview to see whether they cover it.
+- `"filters": ["hand_drawn"]` or `["dots"]` in `project.json` redraws the whole picture in that style. It needs a graphics card. Use one only if the user wants it.
 
 To see when everything happens, in milliseconds:
 

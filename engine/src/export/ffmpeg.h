@@ -33,6 +33,7 @@ struct PictureFormat {
     int width = 0;
     int height = 0;
     FrameRate fps;
+    bool filtered = false;  // With a filter, so that there is fine detail everywhere.
 };
 PictureFormat format_of(const Profile& profile, double canvas_width, double canvas_height, FrameRate fps);
 

@@ -5,6 +5,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cstdlib>
 #include <numeric>
+#include <set>
 #include <thread>
 
 #include "render/compare.h"
@@ -95,6 +96,32 @@ TEST_CASE("the GPU draws a frame the same way every time") {
         CHECK(draw_all(renderer, 6, false) == expected);
         CHECK(draw_all(open_example(name, device), 2, true) == expected);
     }
+}
+
+TEST_CASE("filters redraw the whole picture, the same way every time") {
+    const auto device = graphics();
+    const Renderer plain = open_example("vertical_demo", device);
+    const auto with = [&](Json filters) {
+        const fs::path folder = kRoot / "examples/vertical_demo";
+        Json project = read_json(folder / "project.json");
+        project["filters"] = std::move(filters);
+        return renderer_for(project, read_json(folder / "timeline/timeline.json"), folder, device);
+    };
+    const Renderer drawn = with(Json::array({"hand_drawn"}));
+    const Renderer dots = with(Json::array({"dots"}));
+    const Renderer both = with(Json::array({"hand_drawn", "dots"}));
+    const BLImage before = full_size(plain, 60);
+    std::set<std::string> different{frame_hash(before)};
+    for (const Renderer* each : {&drawn, &dots, &both}) {
+        const BLImage image = full_size(*each, 60);
+        CHECK(frame_hash(full_size(*each, 60)) == frame_hash(image));
+        CHECK(different.insert(frame_hash(image)).second);
+        CHECK(compare(before, image).psnr < 30.0);
+        // What is drawn has not changed, so a still picture is still found.
+        CHECK(each->content_hash(60, 540, 960) == drawn.content_hash(60, 540, 960));
+    }
+    // The plain renderer shares the card, and must not see anything of the filters.
+    CHECK(frame_hash(full_size(plain, 60)) == frame_hash(before));
 }
 
 TEST_CASE("both backends draw every kind of call alike") {

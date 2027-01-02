@@ -1,0 +1,68 @@
+#!/bin/bash
+# The Animation Engine on Linux.
+#   ./animation-engine          starts it and opens the dashboard in the browser
+#   ./animation-engine model 8b  uses the language model with 8b in its name. Without a name it shows a list
+#   ./animation-engine voices   sets up the expressive voices
+#   ./animation-engine stop     stops the dashboard and the video service
+#   ./animation-engine report   writes a file that says what works here, to send when something does not
+HERE=$(dirname "$(readlink -f "$0")")
+cd "$HERE" || exit 1
+
+ours() {  # The processes that were started from this folder.
+    local process
+    for process in /proc/[0-9]*; do
+        [ -O "$process" ] && [ "$(readlink "$process/cwd" 2>/dev/null)" = "$HERE" ] && tr '\0' ' ' <"$process/cmdline" 2>/dev/null | grep -qE 'dashboard/app/dashboard|start-video-service.sh|-m orchestrator serve' && echo "${process#/proc/}"
+    done
+}
+
+stop() {
+    local all i
+    all=$(ours)
+    [ -z "$all" ] && return
+    kill $all 2>/dev/null
+    for i in $(seq 40); do
+        all=$(ours)
+        [ -z "$all" ] && return
+        sleep 0.5
+    done
+    kill -9 $all 2>/dev/null
+}
+
+report() {
+    local file=$HERE/report.txt
+    {
+        date
+        echo "--- Computer"
+        grep PRETTY_NAME /etc/os-release
+        uname -srm
+        grep -m1 'model name' /proc/cpuinfo
+        free -h
+        df -h "$HERE"
+        nvidia-smi 2>&1 | head -15 || true
+        ldconfig -p | grep -E 'libvulkan\.so\.1' || echo "libvulkan.so.1 is missing"
+        echo "--- Installed"
+        cat version.txt 2>/dev/null
+        .venv/bin/python --version 2>&1
+        echo "--- Graphics card for the language model"
+        timeout 60 tools/llama/llama-server --list-devices 2>&1
+        echo "--- Checks"
+        timeout 120 .venv/bin/python -m orchestrator doctor 2>&1
+        echo "--- Settings"
+        cat config.json 2>/dev/null
+        for log in install.log database/video_service.old.log database/video_service.log database/model_server.log; do
+            [ -f "$log" ] && echo "--- End of $log" && tail -n 80 "$log"
+        done
+    } >"$file" 2>&1
+    echo "Written: $file"
+}
+
+case ${1:-start} in
+    start)
+        .venv/bin/python tools/choose_model.py --connect  # The drive with the model, if that is needed.
+        exec ./start-dashboard.sh ;;
+    model) exec .venv/bin/python tools/choose_model.py "${@:2}" ;;
+    voices) exec .venv/bin/python tools/choose_model.py --voices ;;
+    stop) stop; echo "Stopped." ;;
+    report) report ;;
+    *) sed -n '2,7s/^# \{0,1\}//p' "$0"; exit 1 ;;
+esac

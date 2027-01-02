@@ -31,7 +31,15 @@
         "accent",
         "ok",
         "warn",
-        "danger"
+        "danger",
+        "pattern",
+        "pattern_2",
+        "wall",
+        "wall_shade",
+        "floor",
+        "floor_shade",
+        "wood",
+        "ink"
       ],
       "properties": {
         "background": {
@@ -59,6 +67,30 @@
           "$ref": "common.schema.json#/definitions/color"
         },
         "danger": {
+          "$ref": "common.schema.json#/definitions/color"
+        },
+        "pattern": {
+          "$ref": "common.schema.json#/definitions/color"
+        },
+        "pattern_2": {
+          "$ref": "common.schema.json#/definitions/color"
+        },
+        "wall": {
+          "$ref": "common.schema.json#/definitions/color"
+        },
+        "wall_shade": {
+          "$ref": "common.schema.json#/definitions/color"
+        },
+        "floor": {
+          "$ref": "common.schema.json#/definitions/color"
+        },
+        "floor_shade": {
+          "$ref": "common.schema.json#/definitions/color"
+        },
+        "wood": {
+          "$ref": "common.schema.json#/definitions/color"
+        },
+        "ink": {
           "$ref": "common.schema.json#/definitions/color"
         }
       }

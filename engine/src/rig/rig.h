@@ -32,6 +32,7 @@ struct RigPart {
     int tentacle = -1;    // That holds it, or its parent. The position of the first part counts from the tip.
     double follow = 0.0;  // Degrees of follow-through per 100 units of lag.
     bool on_face = false;             // Moves sideways with the eyes and mouth as the head turns.
+    double sleeve = 0.0;              // Share of the upper arm that it covers. It is drawn along the arm then.
     std::uint32_t while_free = 0;     // Channel bits. Shown only while no action other than walking uses them.
     double lowest = -1.0e6;  // Limits of the rotation.
     double highest = 1.0e6;
@@ -54,6 +55,14 @@ struct RigChain {
     double upper_length = 0.0;
     double lower_length = 0.0;
     double bend = 1.0;  // Which way the middle joint goes.
+};
+
+// How a hand is held. The rig has a drawing of each, hanging from the wrist with the thumb in front.
+enum class Grasp { relaxed, open, fist, point };
+
+struct HandArt {
+    ShapeData shape;
+    ShapeData lines;  // Between the fingers.
 };
 
 struct RigAnchor {
@@ -82,9 +91,11 @@ struct Rig {
     int head = -1;    // None for the octopus.
     std::array<RigChain, 2> arms;  // Left, right.
     std::array<RigChain, 2> legs;
+    std::vector<HandArt> hands;  // One for each Grasp, or none. With them, each arm is drawn as one smooth limb.
     double ankle = 0.0;  // Height of the ankles above the ground.
 
     bool walks() const { return legs[0].upper >= 0; }
+    bool has_part_below(int part, int above) const;  // Whether `part` is `above` or hangs from it.
     int find_part(const std::string& name) const;  // -1 if there is none.
     // Everything after the # of a reference: anchors and parts.
     std::vector<std::string> places() const;

@@ -162,8 +162,35 @@ def footstep():
     return band(noise(t), "low", 700) * np.exp(-t / 0.02) + np.sin(2 * np.pi * 95 * t) * np.exp(-t / 0.03) * 0.5
 
 
+def note(step):
+    """A wooden bar that is struck, for the bars of a chart. The steps go up a scale that fits the music."""
+    t = seconds(0.34)
+    low = pitch([64, 66, 68, 71, 73, 76, 78, 80][step - 1])
+    return (np.sin(2 * np.pi * low * t) * np.exp(-t / 0.11) + 0.35 * np.sin(2 * np.pi * 3.98 * low * t) * np.exp(-t / 0.03) + 0.12 * np.sin(2 * np.pi * 9.9 * low * t) * np.exp(-t / 0.01)) * np.minimum(t / 0.002, 1)
+
+
+def ticks():
+    """Numbers that count up."""
+    t, own = seconds(1.3), np.random.default_rng(11)
+    out, one = np.zeros(len(t)), seconds(0.02)
+    for i in range(24):
+        at = int(i * 0.052 * RATE)
+        out[at:at + len(one)] += (np.sin(2 * np.pi * (2100 + 25 * i) * one) + 0.4 * own.normal(size=len(one))) * np.exp(-one / 0.0035) * (0.5 + 0.5 * i / 23)
+    return out
+
+
+def hit():
+    """The winner of a chart, or a shock."""
+    t = seconds(0.9)
+    low = np.sin(2 * np.pi * (46 * t + 4.5 * (1 - np.exp(-t / 0.035)))) * np.exp(-t / 0.2)
+    chord = sum(np.sin(2 * np.pi * pitch(key) * t) + 0.4 * np.sin(4 * np.pi * pitch(key) * t) for key in (64, 68, 71, 76)) * np.exp(-t / 0.22) * np.minimum(t / 0.004, 1)
+    crack = band(np.random.default_rng(12).normal(size=len(t)), "high", 1800) * np.exp(-t / 0.05)
+    return low + 0.17 * chord + 0.25 * crack
+
+
 EFFECTS = {  # Loudest sample, so that they sit well with voices at 0 dB.
-    "whoosh": (whoosh, 0.22), "pop": (pop, 0.32), "thud": (thud, 0.55), "click": (click, 0.30), "ding": (ding, 0.20), "buzz": (buzz, 0.16), "footstep_soft": (footstep, 0.18)}
+    "whoosh": (whoosh, 0.22), "pop": (pop, 0.32), "thud": (thud, 0.55), "click": (click, 0.30), "ding": (ding, 0.20), "buzz": (buzz, 0.16), "footstep_soft": (footstep, 0.18),
+    **{f"note_{step}": (lambda step=step: note(step), 0.26) for step in range(1, 9)}, "ticks": (ticks, 0.14), "hit": (hit, 0.5)}
 
 
 def write_wav(path, samples):
@@ -175,32 +202,29 @@ def write_wav(path, samples):
         out.writeframes(np.round(samples * 32767).astype("<i2").tobytes())
 
 
-def main():
-    options = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    options.add_argument("--ffmpeg", default="ffmpeg")
-    ffmpeg = options.parse_args().ffmpeg
-    folder = ASSETS / "audio"
+def publish(ffmpeg, maker, effects, music):
+    """Writes the sounds and their entries in the manifest. `effects` has the samples and tags of each effect, `music` those of each piece."""
+    folder, entries = ASSETS / "audio", []
     folder.mkdir(parents=True, exist_ok=True)
-    entries = []
 
     def add(asset_id, kind, file, samples, tags):
         data = (ASSETS / file).read_bytes()
         entries.append({
             "id": asset_id, "version": 1, "type": kind, "category": "audio", "path": file, "sha256": hashlib.sha256(data).hexdigest(),
             "bytes": len(data), "status": "approved", "duration_ms": round(len(samples) * 1000 / RATE), "tags": tags,
-            "license": "Made for this project by tools/make_audio_assets.py, without samples",
-            "source": {"kind": "generated", "provider": "make_audio_assets.py"}})
+            "license": f"Made for this project by tools/{maker}, without samples",
+            "source": {"kind": "generated", "provider": maker}})
 
-    for name, (make, peak) in EFFECTS.items():
-        samples = make()
-        write_wav(folder / f"{name}.wav", samples / np.abs(samples).max() * peak)
-        add(f"sfx.{name}", "audio_sfx", f"audio/{name}.wav", samples, ["effect"])
-    music = groove()
-    write_wav(folder / "groove.wav", music)
-    subprocess.run([ffmpeg, "-loglevel", "error", "-y", "-i", str(folder / "groove.wav"), "-c:a", "libvorbis", "-q:a", "6", "-map_metadata", "-1",
-                    "-fflags", "+bitexact", "-flags:a", "+bitexact", str(folder / "groove_120.ogg")], check=True)
-    (folder / "groove.wav").unlink()
-    add("music.groove_120", "audio_music", "audio/groove_120.ogg", music, ["funk", "upbeat", "120 bpm", "loop"])
+    for name, (samples, tags) in effects.items():
+        write_wav(folder / f"{name}.wav", samples)
+        add(f"sfx.{name}", "audio_sfx", f"audio/{name}.wav", samples, tags)
+    for name, (samples, tags) in music.items():
+        raw = folder / f"{name}.raw.wav"
+        write_wav(raw, samples)
+        subprocess.run([ffmpeg, "-loglevel", "error", "-y", "-i", str(raw), "-c:a", "libvorbis", "-q:a", "6", "-map_metadata", "-1",
+                        "-fflags", "+bitexact", "-flags:a", "+bitexact", str(folder / f"{name}.ogg")], check=True)
+        raw.unlink()
+        add(f"music.{name}", "audio_music", f"audio/{name}.ogg", samples, tags)
 
     path = ASSETS / "manifest.json"
     manifest = json.loads(path.read_text("utf-8"))
@@ -208,6 +232,16 @@ def main():
     manifest["assets"] = [entry for entry in manifest["assets"] if entry["id"] not in made] + entries
     manifest["revision"] += 1
     path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+def main():
+    options = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    options.add_argument("--ffmpeg", default="ffmpeg")
+    effects = {}
+    for name, (make, peak) in EFFECTS.items():
+        samples = make()
+        effects[name] = (samples / np.abs(samples).max() * peak, ["effect"])
+    publish(options.parse_args().ffmpeg, "make_audio_assets.py", effects, {"groove_120": (groove(), ["funk", "upbeat", "120 bpm", "loop"])})
 
 
 if __name__ == "__main__":

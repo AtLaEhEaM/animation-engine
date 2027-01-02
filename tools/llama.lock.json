@@ -17,5 +17,12 @@
         "llama-b13700-bin-win-vulkan-x64.zip": "8004d6a1a3ae38f1ba6476d230965b4ef464e8e18d901c743ac8286d7beafde5"
       }
     }
+  },
+  "linux": {
+    "for": "Linux, every graphics card and the processor",
+    "megabytes": 29,
+    "files": {
+      "llama-b13700-bin-ubuntu-vulkan-x64.tar.gz": "15ca5ab034e930d88d908b77a014cbb8932a18077efafeaaec78aacb98af3684"
+    }
   }
 }

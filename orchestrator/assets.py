@@ -3,8 +3,8 @@ Only then is it copied into the library. A version in the library is never chang
 becomes the next version, and old projects keep the one they were made with."""
 import hashlib, io, json, os, re, subprocess, threading
 
-from .control import Missing, Refused
 from .documents import file_digest, problems, read_json, replace, require, utc_now, write_bytes, write_json
+from .errors import Missing, Refused
 
 LIMIT = 30_000_000  # Bytes of one file.
 # What can be taken in: the start of its ID, its folder and category, and whether it is a picture.

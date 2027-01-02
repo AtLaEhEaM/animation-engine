@@ -250,6 +250,41 @@ TEST_CASE("travelling turns a character the way it goes, and it arrives exactly"
     CHECK(there.valid->actions[1].from == Vec2{420, 1010});
 }
 
+TEST_CASE("the elbow leads when an arm goes up or comes down") {
+    for (const std::string side : {"left", "right"}) {
+        const Scene waving = scene(Json::array({action("a", "balthazar", "wave", 500, 1500, {{"arm", side}})}));
+        REQUIRE(waving.valid);
+        const auto stretched = [&](std::int64_t ms) {
+            const auto at = [&](const char* part) { return waving.at_ms("balthazar", part + side, ms); };
+            const auto apart = [&](const char* a, const char* b) { return std::hypot(at(a).x - at(b).x, at(a).y - at(b).y); };
+            return apart("upper_arm_", "hand_") / (apart("upper_arm_", "forearm_") + apart("forearm_", "hand_"));
+        };
+        CHECK(stretched(400) > 0.97);
+        CHECK(stretched(650) < 0.93);
+        CHECK(stretched(2150) < 0.95);
+    }
+}
+
+TEST_CASE("the hands fit what he does") {
+    const auto hands = [](const Json& clips, std::int64_t ms) {
+        const Scene made = scene(clips);
+        REQUIRE(made.valid);
+        return made.pose_ms("balthazar", ms);
+    };
+    const auto one = [&](const char* name, Json params, std::int64_t ms) { return hands(Json::array({action("a", "balthazar", name, 500, 1500, std::move(params))}), ms); };
+    const CharacterPose still = hands(Json::array(), 1000);
+    CHECK(still.hands[0].grasp == Grasp::relaxed);
+    CHECK(still.hands[1].grasp == Grasp::fist);  // Around the mug.
+    CHECK(still.far_arm_behind);
+    const CharacterPose waving = one("wave", {{"arm", "right"}}, 1500);
+    CHECK(waving.hands[1].grasp == Grasp::open);
+    CHECK(waving.hands[1].mirrored);
+    CHECK_FALSE(one("wave", {{"arm", "left"}}, 1500).hands[0].mirrored);
+    CHECK(one("point", {{"at", "main_monitor"}}, 1500).hands[1].grasp == Grasp::point);
+    CHECK(one("gesture", {{"hand", "fist"}}, 1500).hands[0].grasp == Grasp::fist);
+    CHECK_FALSE(one("check_watch", Json::object(), 1500).far_arm_behind);  // The forearm is in front of his chest.
+}
+
 TEST_CASE("pointing lines the hand up with the target") {
     const auto angle_error = [](Vec2 from, Vec2 through, Vec2 target) {
         const double a = std::atan2(through.y - from.y, through.x - from.x) - std::atan2(target.y - from.y, target.x - from.x);

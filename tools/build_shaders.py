@@ -12,7 +12,8 @@ from pathlib import Path
 FOLDER = Path(__file__).resolve().parent.parent / "engine/src/render"
 SOURCE = FOLDER / "gpu_shaders.hlsl"
 HEADER = FOLDER / "gpu_shaders.h"
-ENTRIES = {"mask_vertex": "vs_6_0", "mask_fragment": "ps_6_0", "paint_vertex": "vs_6_0", "paint_fragment": "ps_6_0"}
+ENTRIES = {"mask_vertex": "vs_6_0", "mask_fragment": "ps_6_0", "paint_vertex": "vs_6_0", "paint_fragment": "ps_6_0",
+           "filter_vertex": "vs_6_0", "dots_first_fragment": "ps_6_0", "dots_fragment": "ps_6_0", "drawn_first_fragment": "ps_6_0", "drawn_fragment": "ps_6_0"}
 
 
 def main():

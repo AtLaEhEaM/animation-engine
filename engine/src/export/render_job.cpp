@@ -257,7 +257,9 @@ public:
     Job(const Renderer& renderer, const ValidProject& valid, const Library& library, const RenderRequest& request, Diagnostics& diagnostics)
         : renderer_(renderer), project_(renderer.project()), valid_(valid), library_(library), request_(request), diagnostics_(diagnostics), folder_(valid.files.folder), profile_(*find_profile(request.profile)),
           format_(format_of(profile_, project_.width, project_.height, project_.fps)), workers_(choose_workers(request.workers)), cache_(folder_ / kFolder / "cache" / "segments"),
-          status_(folder_, new_render_id(folder_, request.profile), request, project_.id) {}
+          status_(folder_, new_render_id(folder_, request.profile), request, project_.id) {
+        format_.filtered = !project_.filters.empty() && renderer.gpu();
+    }
 
     RenderReport run() {
         if (request_.started) request_.started(path_to_utf8(status_.folder().filename()));
@@ -433,7 +435,13 @@ private:
             const auto bytes = read_file(executable_path());
             return bytes ? sha256_hex(*bytes) : throw ExportError("E_IO", "The engine cannot read its own program file.");
         }();
-        return text_sha256(Json{engine, request_.renderer, ffmpeg, encoder, profile_.name, format_.width, format_.height, format_.fps.num, format_.fps.den, chunk.count, chunk.content}.dump());
+        Json key = Json{engine, request_.renderer, ffmpeg, encoder, profile_.name, format_.width, format_.height, format_.fps.num, format_.fps.den, chunk.count, chunk.content};
+        // Strokes that move depend on the time in the whole video, and not only on what is shown.
+        if (!project_.filters.empty()) {
+            key.push_back(chunk.first);
+            for (const Filter filter : project_.filters) key.push_back(static_cast<int>(filter));
+        }
+        return text_sha256(key.dump());
     }
 
     void draw(const Ffmpeg& ffmpeg, const std::string& encoder) {
@@ -537,9 +545,11 @@ bool is_render_id(const std::string& id) {
 
 }  // namespace
 
-MixedSound mix_project(const ValidProject& valid, const Library& library, Diagnostics& diagnostics) {
-    const auto plan = plan_mix(valid, library, diagnostics);
+MixedSound mix_project(const ValidProject& valid, const Library& library, Diagnostics& diagnostics, bool sounds, bool music) {
+    auto plan = plan_mix(valid, library, diagnostics);
     if (!plan) throw ExportError("E_ASSET_FORMAT", "The sound cannot be mixed: " + diagnostics.errors().front().message);
+    if (!sounds) plan->sounds.clear();
+    if (!music) plan->music.clear();
     MixedSound out = mix(*plan);
     if (!out.silent && out.limiter_db < -9.0)
         diagnostics.add("W_AUDIO_CLIPPING", "The limiter turns the sound down by up to " + std::to_string(std::lround(-out.limiter_db)) + " dB, which can be heard. Lower the loudest sounds.");

@@ -48,6 +48,8 @@ struct CameraShake {
     std::string id;
     double amplitude = 0.0;  // World units at zoom 1.
     double frequency = 0.0;  // Per second.
+    bool lasting = false;    // A wobble keeps its strength, a shake dies away.
+    double tilt = 0.0;       // Degrees.
 };
 
 struct CameraPlan {

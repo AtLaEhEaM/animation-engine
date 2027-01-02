@@ -85,11 +85,115 @@
           "transition": {
             "type": "string",
             "minLength": 1
+          },
+          "shows": {
+            "type": "object",
+            "description": "What a chunk with the component scene shows: one clear thing, named by the model. orchestrator/pipeline/scene_planning.py finds its drawing.",
+            "additionalProperties": false,
+            "required": [
+              "what",
+              "how_many",
+              "beside",
+              "label",
+              "beside_label",
+              "happens",
+              "moment",
+              "balthazar",
+              "place"
+            ],
+            "properties": {
+              "what": {
+                "type": "string",
+                "minLength": 1
+              },
+              "how_many": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "beside": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "beside_label": {
+                "type": "string"
+              },
+              "happens": {
+                "type": "string"
+              },
+              "moment": {
+                "type": "string"
+              },
+              "balthazar": {
+                "type": "boolean"
+              },
+              "place": {
+                "type": "string"
+              }
+            }
+          },
+          "info": {
+            "type": "object",
+            "description": "What an infographic shows. orchestrator/agents/infographics.py decides which chunks have one, and orchestrator/pipeline/infographic.py draws it instead of `shows`.",
+            "additionalProperties": false,
+            "required": [
+              "title",
+              "kind",
+              "items"
+            ],
+            "properties": {
+              "title": {
+                "type": "string",
+                "maxLength": 18
+              },
+              "kind": {
+                "enum": [
+                  "steps",
+                  "comparison",
+                  "facts"
+                ]
+              },
+              "items": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 4,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "what",
+                    "name",
+                    "value",
+                    "says"
+                  ],
+                  "properties": {
+                    "what": {
+                      "type": "string",
+                      "maxLength": 40
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 16
+                    },
+                    "value": {
+                      "type": "string",
+                      "maxLength": 24
+                    },
+                    "says": {
+                      "type": "string",
+                      "maxLength": 30
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       },
       "minItems": 3,
-      "maxItems": 12
+      "maxItems": 80
     }
   }
 }

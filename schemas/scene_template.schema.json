@@ -202,6 +202,68 @@
           },
           "optional": {
             "type": "boolean"
+          },
+          "paint": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "description": "The theme colour to use in place of placeholder_color."
+          },
+          "art": {
+            "type": "array",
+            "description": "Shapes drawn over the box, in order. Positions count from the box's top left corner and may lie outside it.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "shape"
+              ],
+              "properties": {
+                "shape": {
+                  "enum": [
+                    "rect",
+                    "ellipse",
+                    "line",
+                    "polyline",
+                    "path"
+                  ]
+                },
+                "at": {
+                  "$ref": "common.schema.json#/definitions/vec2"
+                },
+                "rotation": {
+                  "type": "number"
+                },
+                "size": {
+                  "$ref": "common.schema.json#/definitions/vec2"
+                },
+                "points": {
+                  "$ref": "common.schema.json#/definitions/points"
+                },
+                "path": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "corner_radius": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "fill": {
+                  "type": "string",
+                  "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|[a-z][a-z0-9_]*)$",
+                  "description": "A colour, or the name of one in the theme, which a project can change."
+                },
+                "stroke": {
+                  "type": "string",
+                  "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|[a-z][a-z0-9_]*)$",
+                  "description": "A colour, or the name of one in the theme, which a project can change."
+                },
+                "stroke_width": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 200
+                }
+              }
+            }
           }
         }
       }

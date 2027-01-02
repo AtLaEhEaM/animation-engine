@@ -70,7 +70,7 @@ const std::set<std::string> kParams = {"E_PARAMS"};
 }  // namespace
 
 TEST_CASE("every component and action has a description and an example that works") {
-    CHECK(component_types().size() == 15);
+    CHECK(component_types().size() == 16);
     for (const ComponentType& type : component_types()) {
         INFO(type.id);
         CHECK(type.description.size() > 20);
@@ -486,4 +486,72 @@ TEST_CASE("a grey world takes the colour out of images too") {
     clips.push_back({{"id", "grey"}, {"type", "effect"}, {"effect", "grey_world"}, {"start_ms", 0}, {"duration_ms", 5000}});
     timeline["clips"] = clips;
     CHECK(colours() == 0);
+}
+
+TEST_CASE("a project can set its own colours, and only those of the theme") {
+    Documents given = board("diagram.box", {{"label", "Hi"}}, Json::array());
+    const std::string plain = picture(renderer_for(given.project, given.timeline), 0);
+    given.project["colors"] = {{"background", "#401020"}};
+    CHECK(picture(renderer_for(given.project, given.timeline), 0) != plain);
+    CHECK(compiled(given)->stages[0].look->background == Color{0xFF401020u});
+    CHECK(compiled(given)->stages[0].look->accent == library().look()->accent);
+    given.project["colors"] = {{"sofa", "#401020"}};
+    Diagnostics diagnostics;
+    CHECK(codes(given, diagnostics) != kNone);
+}
+
+TEST_CASE("backgrounds move, and are no content that could be too near the edge") {
+    for (const char* pattern : {"waves", "lines", "rays", "dots", "grid", "code"}) {
+        INFO(pattern);
+        Documents given = board("backdrop.pattern", {{"pattern", pattern}}, Json::array());
+        given.project["objects"][0]["layer"] = "background";
+        given.project["objects"][0]["z"] = 1;
+        const Renderer renderer = renderer_for(given.project, given.timeline);
+        CHECK(picture(renderer, 1000) != picture(renderer, 1100));
+        CHECK(picture(renderer, 1000) == picture(renderer, 1000));
+        Diagnostics diagnostics;
+        const auto valid = check(given.project, given.timeline, kRoot / "examples/studio_frame", diagnostics);
+        REQUIRE(valid);
+        check_picture(*compile_project(*valid, library()), *valid, diagnostics);
+        CHECK(diagnostics.warnings().empty());
+    }
+}
+
+TEST_CASE("a wobble lasts as long as its clip") {
+    const auto project = compiled(board("diagram.box", {{"label", "Hi"}}, Json::array({action("w", "wobble", 1000, {{"amplitude", 40}, {"frequency", 2.0}, {"tilt", 2.0}}, "camera", 6000)})));
+    double early = 0.0;
+    double late = 0.0;
+    for (int ms = 0; ms < 2000; ms += 50) {
+        early = std::max(early, std::fabs(camera(*project, 1200 + ms).center.x - 960.0));
+        late = std::max(late, std::fabs(camera(*project, 4900 + ms).center.x - 960.0));
+    }
+    CHECK(early > 8.0);
+    CHECK(late > 8.0);
+    CHECK(camera(*project, 7000).center == Vec2{960, 540});
+    CHECK(camera(*project, 7000).rotation == 0.0);
+}
+
+TEST_CASE("each kind of chart is drawn, and refuses what it cannot show") {
+    const auto chart = [](const std::string& kind, Json values) {
+        Json names = Json::array();
+        for (std::size_t i = 0; i < values.size(); ++i) names.push_back("n" + std::to_string(i));
+        return Json{{"kind", kind}, {"series", Json::array({{{"name", "a"}, {"values", std::move(values)}}})}, {"axes", {{"categories", names}}}};
+    };
+    const Json draw = Json::array({action("d", "draw", 0, Json::object(), "it", 2000)});
+    std::set<std::string> pictures;
+    for (const char* kind : {"line", "bar", "race", "pie", "icons"}) {
+        INFO(kind);
+        const Documents given = board("diagram.chart", chart(kind, {3, 7, 5}), draw);
+        const Renderer renderer = renderer_for(given.project, given.timeline);
+        for (const int ms : {500, 1500, 3000}) pictures.insert(picture(renderer, ms));
+        CHECK(box_at(*compiled(given), "point_1_3", 3000).has_value());
+    }
+    CHECK(pictures.size() == 15);
+    for (const char* kind : {"race", "pie", "icons"}) {
+        INFO(kind);
+        CHECK(codes("diagram.chart", chart(kind, {3, -1}), draw) == kParams);
+        CHECK(codes("diagram.chart", chart(kind, {0, 0}), draw) == kParams);
+        CHECK(codes("diagram.chart", chart(kind, {1, 2, 3, 4, 5, 6, 7, 8, 9}), draw) == kParams);
+    }
+    CHECK(codes("diagram.chart", chart("bar", {3, -1}), draw) == kNone);
 }

@@ -2,24 +2,27 @@
 
 Usage: python pipeline_test.py <animator>        Videos are left out without FFmpeg, unless AE_REQUIRE_FFMPEG is set.
 """
-import copy, json, os, shutil, subprocess, sys, tempfile, time
+import copy, io, json, os, re, shutil, subprocess, sys, tempfile, time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path[0] = str(ROOT)
 try:
     import fastapi, httpx, jsonschema, keyring, numpy, psutil
+    from PIL import Image, ImageDraw
 except ImportError as error:
     assert not os.environ.get("AE_REQUIRE_MCP"), error
     print(f"skipped: {error}")
     sys.exit(0)
 
-from orchestrator import config, control
+from orchestrator import config, control, prompts
+from orchestrator.assets import Library
 from orchestrator.documents import file_digest, problems, read_json, write_json
-from orchestrator.pipeline import qa, stages
-from orchestrator.providers.llm import FakeLlm
+from orchestrator.pipeline import pace, qa, stages
+from orchestrator.providers.llm import FakeLlm, checked
 
 ANSWERS = read_json(ROOT / "orchestrator/tests/answers.json")
+KINDS = read_json(ROOT / "orchestrator/tests/kinds.json")  # Other kinds of video: what was ordered, the answers, and the picture for a word.
 EVERY_STAGE = control.STAGES = list(stages.STAGES)
 
 
@@ -72,10 +75,8 @@ def test_corrections(animator, folder):
     answers["script reviewer"].insert(0, unhappy)
     # The first draft is far too short.
     short = copy.deepcopy(answers["scriptwriter"][0])
-    short["exchanges"] = short["exchanges"][:6]
-    for turn in short["exchanges"]:
-        for line in [turn["balthazar"], *turn["octopus"]]:
-            line["text"] = "Too short."
+    for step in short["steps"]:
+        step["balthazar"]["text"] = step["octopus"]["text"] = "Too short."
     answers["scriptwriter"].insert(0, short)
     # A picture uses a cell that does not exist.
     kind = next(iter(k for k in answers["illustrator"] if k.startswith("memory.array") or k.startswith("diagram")))
@@ -85,25 +86,26 @@ def test_corrections(animator, folder):
         assert studio.attempts(id, "research") == ["failed", "completed"]
         assert studio.attempts(id, "script_review") == ["sent_back", "completed"] and studio.attempts(id, "script") == ["completed", "completed"]
         prompts = studio.asked("scriptwriter")
-        assert len(prompts) == 3 and "It has only" in prompts[1] and "Say that the list is sorted." in prompts[2]
+        assert len(prompts) == 2 and "It has only" in prompts[1]
+        assert ["Say that the list is sorted." in prompt for prompt in studio.asked("script doctor")] == [True], "only that line is written anew"
         assert studio.store.job(id)["stages"][3]["status"] == "completed" and not problems(studio.store.job(id), "job")
         story = read_json(studio.folder(id) / "script/story_chunks.json")["chunks"]
         assert not problems(read_json(studio.folder(id) / "storyboard/storyboard.json"), "storyboard")
+        # A shot of one character shows that one only, and both are there at the end.
+        clips = read_json(studio.folder(id) / "timeline/timeline.json")["clips"]
+        shown = sorted((c for c in clips if c["type"] == "set" and c["property"] == "visible" and c["target"] in ("balthazar", "octopus")), key=lambda c: c["start_ms"])
+        assert shown and {c["target"]: c["value"] for c in shown} == {"balthazar": True, "octopus": True}
+        assert len({(c["target"], c["start_ms"]) for c in shown}) == len(shown)
         warned = read_json(studio.folder(id) / "state/stages/research.json")["warnings"]
         assert "language model alone" in warned[0]
 
         # One chunk anew: its picture is asked for again, the others are not.
-        before = len(studio.asked("illustrator"))
-        chunk = next(c["id"] for c in story if c["required_components"] != ["text"] and c["camera_note"] == "new picture")
+        before = len(studio.asked("animation director"))
+        chunk = next(c["id"] for c in story if c["required_components"] == ["scene"])
         studio.desk.regenerate(id, chunk, "Fewer boxes, please.")
         studio.wait(id)
-        new = studio.asked("illustrator")[before:]
-        going_on = 1
-        for following in story[[c["id"] for c in story].index(chunk) + 1:]:
-            if not following["camera_note"].startswith("goes on"):
-                break
-            going_on += 1
-        assert 1 <= len(new) <= going_on and "Fewer boxes, please." in new[0], len(new)
+        new = studio.asked("animation director")[before:]
+        assert len(new) == 1 and "Fewer boxes, please." in new[0], len(new)
         assert studio.attempts(id, "voice") == ["completed"], "nothing before the picture is done again"
 
         # A change by hand counts, and only what depends on it is done again.
@@ -115,6 +117,27 @@ def test_corrections(animator, folder):
         studio.desk.retry(id, "scene_construction")
         studio.wait(id)
         assert "By hand" in (studio.folder(id) / "project.json").read_text("utf-8") and len(studio.llm.asked) == count
+
+
+def test_changed_prompts(animator, folder):
+    """A line that a person adds to a prompt reaches the model in every role, and nothing else changes."""
+    before = prompts.file_of
+    prompts.file_of = lambda config: folder / "prompts.json"
+    try:
+        said = {}
+        for added in ("", "\nThink of the whales."):
+            with Studio(animator, folder / ("changed" if added else "builtin")) as studio:
+                if added:
+                    for each in prompts.questions():
+                        prompts.change(studio.config, each["role"], prompts.as_text(each["system"]), prompts.as_text(each["prompt"]) + added)
+                id = studio.desk.submit("Binary search")["id"]
+                studio.wait(id)
+                assert not [e for e in studio.store.events(0, id, severity="warning") if "changed prompt" in e["message"]]
+                said[added] = studio.llm.asked
+        old, new = said.values()
+        assert len(old) == len(new) > 5 and all(role == other and text.replace(added, "", 1) == first and added in text for (role, first), (other, text) in zip(old, new))
+    finally:
+        prompts.file_of = before
 
 
 def test_bad_pictures(animator, folder):
@@ -146,13 +169,14 @@ def test_limits(animator, folder):
     with Studio(animator, folder, answers, until="script_review") as studio:
         id = studio.desk.submit("Binary search")["id"]
         studio.wait(id, "failed")
-        assert studio.attempts(id, "script_review") == ["sent_back", "sent_back", "failed"]
+        assert studio.attempts(id, "script_review") == [*["sent_back"] * 5, "failed"]  # Once with new facts, too.
+        assert studio.attempts(id, "research") == ["completed"] * 2 and "It is wrong." in studio.asked("researcher")[1]
         assert "accuracy" in studio.desk.job(id)["stages"][3]["errors"][0]["message"]
         for review in studio.llm.answers["script reviewer"]:
             review["checks"]["accuracy"]["passed"] = True
         studio.desk.retry(id)  # Begins with a new script.
         studio.wait(id)
-        assert studio.attempts(id, "script_review")[3:] == ["completed"] and len(studio.attempts(id, "script")) == 4
+        assert studio.attempts(id, "script_review")[6:] == ["completed"] and len(studio.attempts(id, "script")) == 7
 
 
 def test_approvals(animator, folder):
@@ -224,6 +248,93 @@ def test_video(animator, folder):
     assert found["no_black_picture"]["chunk_id"] == "chunk_01" and "chunk_id" in found["no_frozen_picture"]
 
 
+class Painter(FakeLlm):
+    """Chooses the picture of each part by a word in it. For the infographics it has no answer, so code makes them."""
+
+    def __init__(self, sample):
+        super().__init__({**sample["answers"], "infographic designer": [{}]})
+        self.shows, self.look = sample["shows"], sample["look"]
+
+    def generate_json(self, role, prompt, schema, *given, **more):
+        if role == "art director":
+            fields = schema["properties"]
+            return {**self.look, "scheme": self.look["scheme"] if self.look["scheme"] in fields["scheme"]["enum"] else fields["scheme"]["enum"][0], "places": fields["places"]["items"]["enum"][:2],
+                    "backgrounds": [fields["backgrounds"]["items"]["enum"][i % 3] for i in range(fields["backgrounds"]["minItems"])]}
+        if role != "animation director":
+            return super().generate_json(role, prompt, schema, *given, **more)
+        self.asked.append((role, prompt))
+        parts, before = [], None
+        for part in re.split(r"\nPart \d+:\n", prompt.split("\n\nRules:")[0])[1:]:
+            found = [each for each in self.shows if each[0] in part.lower()] or self.shows
+            word, what, happens, label = next((each for each in found if each is not before), found[0])
+            before = next(each for each in self.shows if each[0] == word)
+            each = {"kind": "scene", "what": what, "how_many": 1, "beside": "", "label": label, "beside_label": "", "happens": happens, "moment": word.split()[0], "balthazar": False, "place": "stage"}
+            parts.append({name: each[name] for name in schema["properties"]["parts"]["items"]["properties"]})
+        return checked(role, {"parts": parts}, schema)
+
+
+def mug():
+    """A picture as a person would upload it: a product with clear surroundings."""
+    picture = Image.new("RGBA", (900, 800), (0, 0, 0, 0))
+    pen = ImageDraw.Draw(picture)
+    pen.ellipse((560, 220, 860, 560), outline="#17131C", width=70)
+    pen.ellipse((575, 235, 845, 545), outline="#2C3F7A", width=40)
+    pen.rounded_rectangle((60, 90, 640, 740), 90, fill="#2C3F7A", outline="#17131C", width=16)
+    pen.ellipse((60, 40, 640, 170), fill="#5F3B26", outline="#17131C", width=16)
+    pen.ellipse((200, 280, 500, 580), fill="#F6CB45")
+    pen.ellipse((290, 250, 560, 520), fill="#2C3F7A")
+    out = io.BytesIO()
+    picture.save(out, "PNG")
+    return out.getvalue()
+
+
+def ordered(animator, folder, name, until="scene_construction"):
+    """One of the samples of kinds.json, made in a studio with a library of its own."""
+    sample = KINDS[name]
+    shutil.copytree(ROOT / "assets", folder / "assets")
+    studio = Studio(animator, folder, until=until)
+    studio.config["paths"]["assets"] = str(folder / "assets")
+    studio.worker = control.Worker(studio.config, studio.store, llm=Painter(sample))
+    studio.llm = studio.worker.runner.llm
+    studio.worker.engine.command[1:1] = ["--assets", str(folder / "assets")]
+    library = Library(studio.config, studio.store)
+    library.approve(library.add("moon mug.png", mug())["id"], "prop.moon_mug", "sprite")
+    with studio:
+        id = studio.desk.submit(**{"duration_ms" if key == "target_duration_ms" else key: value for key, value in sample["brief"].items()})["id"]
+        studio.wait(id)
+        again = [row for row in studio.store.rows("SELECT stage, result FROM attempts WHERE job = ?", id) if row["result"] != "completed"]
+        assert not again, (name, again)
+    return studio, id
+
+
+def test_kinds(animator, folder):
+    """Other kinds of video: each with its own cast, length and pictures."""
+    for name, seen in (("story", set()), ("howto", {"octopus"}), ("product", set()), ("own", {"balthazar"}), ("list", set())):
+        studio, id = ordered(animator, folder / name, name)
+        job = studio.folder(id)
+        files = {each: read_json(job / path) for each, path in (("board", "storyboard/storyboard.json"), ("line", "timeline/timeline.json"), ("script", "script/script.json"), ("project", "project.json"))}
+        assert not problems(files["board"], "storyboard") and not problems(files["script"], "script")
+        clips, end = files["line"]["clips"], files["line"]["duration_ms"]
+        allowed = pace.of(KINDS[name]["brief"])
+        assert allowed.shortest <= end <= allowed.longest, (name, end)
+        # Who is not in the video is never seen, and nobody is heard who is not there.
+        shown = {who for who in ("balthazar", "octopus") if any(clip["type"] == "set" and clip["property"] == "visible" and clip["value"] and clip["target"] == who for clip in clips)}
+        hidden = {who for who in ("balthazar", "octopus") if any(clip["type"] == "set" and clip["property"] == "visible" and not clip["value"] and clip["start_ms"] == 0 and clip["target"] == who for clip in clips)}
+        assert shown <= seen and hidden >= {"balthazar", "octopus"} - seen, (name, shown, hidden)
+        stages_shown = {shot["stage"] for chunk in files["board"]["chunks"] for shot in chunk["shots"]}
+        assert ("studio" in stages_shown) == bool(seen), (name, stages_shown)
+        shots = sorted(files["line"]["shots"], key=lambda shot: shot["start_ms"])
+        assert max(b["start_ms"] - a["start_ms"] for a, b in zip(shots, [*shots[1:], {"start_ms": end}])) < 9000, (name, "a shot stands too long")
+        own = [each for each in files["project"]["objects"] if each["type"] == "sprite" and each["asset"] == "prop.moon_mug"]
+        assert bool(own) == (name == "product") == any(asset["id"] == "prop.moon_mug" for asset in files["project"]["assets"]), name
+        assert ("music" in str(files["line"]["audio"].keys()) and bool(files["line"]["audio"].get("music"))) == (name != "own"), name
+        if name == "product":
+            assert "There are ready pictures of: moon mug." in studio.asked("animation director")[0] and files["board"]["look"]["scheme"] == "night city"
+        if name == "own":
+            assert "overexcited commentator" in studio.asked("screenwriter")[0]
+        assert "Swearing is welcome" not in "".join(prompt for _, prompt in studio.llm.asked)
+
+
 def main():
     animator = str(Path(sys.argv[1]).resolve())
     if "--work" in sys.argv:  # The process that gets killed. It lingers at the end of the stage, before the result is kept.
@@ -234,7 +345,7 @@ def main():
             time.sleep(600)
     has_ffmpeg = bool(shutil.which("ffmpeg")) or any((ROOT / "tools/ffmpeg/bin").glob("ffmpeg*"))
     assert has_ffmpeg or not os.environ.get("AE_REQUIRE_FFMPEG"), "FFmpeg is missing"
-    tests = {"corrections": test_corrections, "bad pictures": test_bad_pictures, "limits": test_limits, "approvals": test_approvals,
+    tests = {"corrections": test_corrections, "changed prompts": test_changed_prompts, "bad pictures": test_bad_pictures, "limits": test_limits, "approvals": test_approvals, "kinds": test_kinds,
              "kill and resume": lambda a, f: test_kill_and_resume(a, f, "scene_construction", [("voice", 0), ("visual_planning", 2), ("timeline", 0)]), **({"video": test_video} if has_ffmpeg else {})}
     only = sys.argv[2:]
     for name, test in tests.items():

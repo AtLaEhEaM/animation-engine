@@ -60,15 +60,142 @@ function review(entry) {
     return make("article", { className: "panel review" }, look, about);
 }
 
+// ---- What the model draws ----
+
+const drawn = each => `/api/studio/assets/drawings/${each.id}/picture?v=${each.tries}`;
+const act = (each, what, body = {}) => async () => { await ask(`/assets/drawings/${each.id}/${what}`, body); await load(); };
+const origin = each => each.video ? `For the video "${each.video}"` : "";
+const card = (source, name, about, ...more) => make("article", { className: "panel asset" }, view(source, {}), make("strong", { textContent: name }), about ? make("span", { className: "quiet", textContent: about }) : null, ...more);
+
+function reviewDrawing(each) {
+    const name = make("input", { value: each.name, maxLength: 40 });
+    const called = make("input", { value: each.called.join(", "), placeholder: "For example: engine block, motor block" });
+    const wish = make("input", { placeholder: "For example: the handle is missing" });
+    return make("article", { className: "panel review" }, make("div", {}, view(drawn(each), {})), make("div", { className: "fields" },
+        make("h3", { textContent: each.name }), make("p", { className: "quiet", textContent: ["Drawn by the model", origin(each)].filter(Boolean).join(". ") + "." }), each.verdict ? make("p", { className: "warning", textContent: each.verdict }) : null,
+        field("Name", name), field("Other words for exactly this thing, with commas (optional)", called),
+        make("div", { className: "row" }, button("Approve", () => act(each, "approve", { name: name.value, called: called.value.split(",").map(word => word.trim()).filter(Boolean) })(), true), button("Reject", act(each, "reject"))),
+        field("What should be different? (optional)", wish), make("div", { className: "row" }, button("Draw it again", () => act(each, "again", { comment: wish.value.trim() || null })()))));
+}
+
+for (const [id, key] of [["draw-missing", "draw_missing"], ["auto-review", "auto_review"]]) $(id).onchange = async event => {
+    const box = event.target;
+    box.disabled = true;
+    try { await ask("/config", { asset_library: { [key]: box.checked } }, "PATCH"); trouble(""); } catch (error) { box.checked = !box.checked; trouble(error.message); }
+    box.disabled = false;
+};
+
+// ---- The tabs ----
+
+const TABS = ["images", "sounds", "filters"];
+let tab = TABS.find(name => location.hash === `#${name}`) ?? "images", last, active;
+function choose(name, focus) {
+    tab = name;
+    history.replaceState(null, "", `#${name}`);
+    if (focus) $(`tab-${name}`).focus();
+    draw();
+}
+for (const [place, name] of TABS.entries()) {
+    $(`tab-${name}`).onclick = () => choose(name);
+    $(`tab-${name}`).onkeydown = event => { const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key]; if (step) choose(TABS.at((place + step) % TABS.length), true); };
+}
+$("filter").oninput = () => draw();
+
+const group = (title, cards) => cards.length ? [make("h3", { textContent: `${title} (${cards.length})` }), make("div", { className: "gallery" }, ...cards)] : [];
+
+function draw() {
+    for (const name of TABS) {
+        $(`tab-${name}`).ariaSelected = String(name === tab);
+        $(`tab-${name}`).tabIndex = name === tab ? 0 : -1;
+    }
+    $("filters").hidden = tab !== "filters";
+    $("shown").hidden = $("add").hidden = tab === "filters";
+    if (tab === "filters") return drawFilters();
+    $("shown").setAttribute("aria-labelledby", `tab-${tab}`);
+    if (!last) return;
+    const { inbox, model } = last, images = tab === "images";
+    const isSound = each => each.kind === "sound" || !each.kind && /\.(wav|ogg)$/i.test(each.name);
+    const having = state => model.drawings.filter(each => each.state === state);
+    const files = { images: inbox.files.filter(each => !isSound(each)), sounds: inbox.files.filter(isSound) };
+    const waiting = having("waiting").filter(each => each.verdict || !model.settings.auto_review);  // The others are the model's to look at first.
+    for (const [name, count] of [["images", files.images.length + waiting.length], ["sounds", files.sounds.length]]) {
+        const badge = $(`tab-${name}`).querySelector(".count");
+        badge.textContent = count;
+        badge.hidden = !count;
+        badge.title = `${count} waiting for your review`;
+    }
+    $("model-does").hidden = !images;
+    for (const [id, key] of [["draw-missing", "draw_missing"], ["auto-review", "auto_review"]]) if (!$(id).disabled) $(id).checked = model.settings[key];
+    const wanted = having("wanted"), looking = having("waiting").filter(each => !waiting.includes(each)), failed = having("failed");
+    show($("to-do"), [wanted, looking, failed], () => [
+        wanted.length ? make("p", { textContent: `To be drawn: ${wanted.map(each => each.name).join(", ")}.` }) : null,
+        looking.length ? make("p", { textContent: `The model will check: ${looking.map(each => each.name).join(", ")}.` }) : null,
+        ...failed.map(each => make("div", { className: "row" }, make("span", { textContent: `No good drawing of "${each.name}" came out.` }), make("div", { className: "row" }, button("Try again", act(each, "again")), button("Never mind", act(each, "reject")))))]);
+
+    show($("inbox"), [tab, files[tab], images && waiting], () => {
+        const entries = [...(images ? waiting.map(reviewDrawing) : []), ...files[tab].map(review)];
+        return entries.length ? entries : make("p", { className: "quiet", textContent: "Nothing waits." });
+    });
+
+    const wish = $("filter").value.trim().toLowerCase(), fits = (...words) => words.join(" ").toLowerCase().replaceAll("_", " ").includes(wish.replaceAll("_", " "));
+    const newest = Object.values(Object.fromEntries(library.map(each => [each.id, each]))).filter(each => fits(each.id));
+    const approved = having("approved").filter(each => fits(each.name, ...each.called));
+    const ready = model.ready.filter(each => fits(each.name, ...each.called));
+    const sounds = type => newest.filter(each => each.type === type).map(asset);
+    show($("library"), [tab, wish, newest, approved], () => {
+        const groups = images ? [
+            ...group("Drawn by the model", approved.map(each => card(drawn(each), each.name, [each.called.length ? `Also: ${each.called.join(", ")}` : "", origin(each), each.decided_by === "model" ? "Approved by the model" : "Approved by you"].filter(Boolean).join(". ") + ".", button("Remove", act(each, "reject"))))),
+            ...group("Pictures", newest.filter(each => !each.type.startsWith("audio") && each.path.endsWith(".png")).map(asset)),
+            ...group("Ready drawings", ready.map(each => card(`/api/studio/assets/drawings/ready/${each.name}/picture`, each.name.replaceAll("_", " "), each.called.length ? `Also: ${each.called.join(", ")}` : ""))),
+        ] : [...group("Sound effects", sounds("audio_sfx")), ...group("Music", sounds("audio_music"))];
+        return groups.length ? groups : make("p", { className: "quiet", textContent: "Nothing has this name." });
+    });
+    const removed = having("rejected");
+    $("removed").hidden = !images || !removed.length;
+    show($("removed-list"), removed, () => removed.map(each => make("article", { className: "panel asset" }, each.drawn ? view(drawn(each), {}) : null, make("strong", { textContent: each.name }),
+        make("div", { className: "row" }, each.drawn ? button("Put it back", act(each, "approve", { name: each.name, called: each.called })) : null, button("Draw it again", act(each, "again"))))));
+}
+
+const FILTERS = { hand_drawn: "Hand-drawn", dots: "Splats" };
+function drawFilters() {
+    if (!active) return;
+    for (const name of Object.keys(FILTERS)) {
+        const box = $(`filter-${name}`);
+        if (box.dataset.saving) continue;
+        box.disabled = false;
+        box.checked = active.includes(name);
+    }
+    const on = Object.keys(FILTERS).filter(name => active.includes(name));
+    $("filter-says").textContent = on.length ? `New videos look like this, with ${on.map(name => FILTERS[name]).join(" and ")}:` : "No filter is on, so new videos look like this:";
+    const source = `/img/filters/${on.join("_") || "none"}.jpg`, sample = $("filter-sample");
+    if (sample.getAttribute("src") !== source) sample.src = source;
+    sample.alt = on.length ? `A scene with ${on.map(name => FILTERS[name]).join(" and ")}` : "A scene without a filter";
+    sample.hidden = false;
+}
+for (const name of Object.keys(FILTERS)) $(`filter-${name}`).onchange = async event => {
+    const box = event.target;
+    box.dataset.saving = "yes";
+    box.disabled = true;
+    try {
+        ({ active } = await ask("/filters", { name, on: box.checked }));
+        trouble("");
+    } catch (error) {
+        trouble(error.message);
+    }
+    delete box.dataset.saving;
+    drawFilters();
+};
+const asset = each => make("article", { className: "panel asset" }, view(`/api/studio/assets/library/${each.id}/${each.version}`, each), make("strong", { textContent: each.id }),
+    make("span", { className: "quiet", textContent: `${NAMES[each.type] ?? each.type}, version ${each.version}, ${facts(each)}` }));
+
 async function load() {
-    const [inbox, all] = await Promise.all([ask("/assets/inbox"), ask("/assets/library")]);
+    const [inbox, all, model, filters] = await Promise.all([ask("/assets/inbox"), ask("/assets/library"), ask("/assets/drawings"), ask("/filters")]);
     online(true);
     library = all.assets;
+    last = { inbox, model };
+    active = filters.active;
     $("generate").hidden = !inbox.image_model;
-    show($("inbox"), inbox.files, () => inbox.files.length ? inbox.files.map(review) : make("p", { className: "quiet", textContent: "Nothing waits." }));
-    const newest = Object.values(Object.fromEntries(library.map(each => [each.id, each])));
-    show($("library"), newest, () => newest.map(each => make("article", { className: "panel asset" }, view(`/api/studio/assets/library/${each.id}/${each.version}`, each), make("strong", { textContent: each.id }),
-        make("span", { className: "quiet", textContent: `${NAMES[each.type] ?? each.type}, version ${each.version}, ${facts(each)}` }))));
+    draw();
 }
 
 async function add(files) {

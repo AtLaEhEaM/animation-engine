@@ -1,0 +1,27 @@
+.tabs { display: flex; gap: 4px; margin-top: 18px; border-bottom: 1px solid var(--line); }
+.tabs button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; color: var(--quiet); padding: 10px 16px; font-weight: 600; }
+.tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+.count { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent); color: var(--ink); font-size: 12px; line-height: 20px; text-align: center; }
+#model-does { display: grid; gap: 10px; margin-top: 18px; }
+#model-does h2 { margin: 0; }
+#model-does p { margin: 0; max-width: 90ch; }
+#to-do { display: grid; gap: 6px; }
+#to-do .row { justify-content: space-between; }
+#library h3 { font-size: 14px; margin: 20px 0 10px; color: var(--quiet); }
+#filter { width: 220px; }
+#removed { margin-top: 20px; }
+#removed summary { margin-bottom: 10px; }
+.asset button { justify-self: start; padding: 4px 9px; font-size: 13px; }
+.asset .row { gap: 6px; }
+.asset .see img { max-height: 130px; max-width: 90%; }
+#filters { display: grid; gap: 16px; margin-top: 18px; }
+#filters p { margin: 0; }
+.switches { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.switch { display: flex; gap: 14px; align-items: center; font-weight: 400; cursor: pointer; }
+.switch span { display: grid; gap: 2px; }
+.switch input { appearance: none; flex: none; width: 44px; height: 24px; margin: 0; border-radius: 12px; background: var(--line); position: relative; cursor: pointer; transition: background 0.15s; }
+.switch input::after { content: ""; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--text); transition: left 0.15s; }
+.switch input:checked { background: var(--accent); }
+.switch input:checked::after { left: 23px; background: var(--ink); }
+.sample { display: block; width: 100%; max-width: 960px; height: auto; border-radius: var(--radius); }
+.sample[hidden] { display: none; }

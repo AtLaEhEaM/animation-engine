@@ -91,7 +91,7 @@ with tempfile.TemporaryDirectory() as temporary:
 
     # What there is
     info = run("info")["data"]
-    assert info["capability_sections"]["operations"] == len(info["operations"]) and info["capability_sections"]["components"] == 15
+    assert info["capability_sections"]["operations"] == len(info["operations"]) and info["capability_sections"]["components"] == 16
     names = {o["name"] for o in info["operations"]}
     assert {"engine.info", "project.create", "render.final"} <= names and len(names) == 22, names
     assert run("capabilities")["data"]["kind"] == "capabilities"

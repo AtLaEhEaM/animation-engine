@@ -30,12 +30,20 @@ struct SpriteData {
     std::optional<Color> tint;
 };
 
+// A shape painted on such a box. Its place counts from the middle of the box.
+struct PlacedArt {
+    Affine at;
+    ShapeData shape;
+};
+
 // A box that belongs to the environment, drawn from its asset if the project pins it.
 struct EnvironmentBox {
     enum class Role { background, prop, screen, decoration };
     Role role = Role::background;
     Vec2 size;
     Color color;
+    Color ink;
+    std::vector<PlacedArt> art;
     std::string asset;
     Vec2 screen;  // Virtual size of the #screen slot, or 0, 0.
 };
@@ -142,6 +150,9 @@ struct Shot {
     Ticks transition_end = 0;
 };
 
+// Redraws the finished picture in another style.
+enum class Filter : std::uint8_t { hand_drawn, dots };
+
 struct CompiledProject {
     std::string id;
     double width = 1920.0;
@@ -150,6 +161,7 @@ struct CompiledProject {
     std::int64_t duration_ms = 0;
     std::int64_t frames = 0;
     Color background;
+    std::vector<Filter> filters;  // In the order in which they work.
     std::vector<Stage> stages;
     std::vector<Shot> shots;  // Sorted by start.
     std::map<std::string, AssetVersion> images;    // The image assets in use.

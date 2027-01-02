@@ -101,7 +101,7 @@ public:
 
     Stage build(const std::string& id) {
         stage_.id = id;
-        stage_.look = library_.look();
+        stage_.look = valid_.look;
         const Json& bounds = environment_["bounds"];
         stage_.bounds = {bounds["x"].get<double>(), bounds["y"].get<double>(), bounds["width"].get<double>(), bounds["height"].get<double>()};
         for (const Json& layer : environment_["layers"])
@@ -206,7 +206,15 @@ private:
         using enum EnvironmentBox::Role;
         content.role = role == "background" ? background : role == "prop" ? prop : role == "screen" ? screen : decoration;
         content.size = {area["width"].get<double>(), area["height"].get<double>()};
-        content.color = parse_color(box["placeholder_color"].get<std::string>());
+        const Json& colors = valid_.theme["colors"];
+        content.color = parse_color((box.contains("paint") ? colors.at(box["paint"].get<std::string>()) : box["placeholder_color"]).get<std::string>());
+        content.ink = parse_color(colors["ink"].get<std::string>());
+        for (Json art : box.value("art", Json::array())) {
+            for (const char* paint : {"fill", "stroke"})
+                if (art.contains(paint) && !art[paint].get_ref<const std::string&>().starts_with('#')) art[paint] = colors.at(art[paint].get<std::string>());
+            const Vec2 at = art.contains("at") ? vec2(art["at"]) : Vec2{};
+            content.art.push_back({place({at.x - content.size.x / 2.0, at.y - content.size.y / 2.0}, art.value("rotation", 0.0)), shape_data(art, colors)});
+        }
         if (box.contains("asset") && use_image(box["asset"].get<std::string>())) content.asset = box["asset"].get<std::string>();
         if (box.contains("screen")) content.screen = {box["screen"]["virtual_width"].get<double>(), box["screen"]["virtual_height"].get<double>()};
 
@@ -229,9 +237,9 @@ private:
         node.z = object.contains("z") ? small_int(object["z"]) : 0;
         node.transform = transform_of(object, environment_);
         const auto type = object["type"].get<std::string>();
-        if (type == "shape") node.content = shape_data(object, library_.theme()["colors"]);
+        if (type == "shape") node.content = shape_data(object, valid_.theme["colors"]);
         if (type == "text") {
-            TextData text = text_data(object, library_.theme());
+            TextData text = text_data(object, valid_.theme);
             out_.fonts.emplace(text.font, library_.theme()["fonts"][text.font].get<std::string>());
             node.content = std::move(text);
         }
@@ -422,6 +430,7 @@ std::shared_ptr<const CompiledProject> compile_project(const ValidProject& valid
     out->duration_ms = static_cast<std::int64_t>(timeline["duration_ms"].get<double>());
     out->frames = frame_count(out->duration_ms, out->fps);
     out->background = parse_color(project["canvas"]["background"].get<std::string>());
+    for (const Json& filter : project.value("filters", Json::array())) out->filters.push_back(filter == "dots" ? Filter::dots : Filter::hand_drawn);
     out->assets_folder = library.assets_folder();
     // Stand-ins are labelled in this font.
     out->fonts.emplace("inter_semibold", library.theme()["fonts"].value("inter_semibold", "fonts/Inter-SemiBold.ttf"));

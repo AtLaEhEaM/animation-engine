@@ -1,5 +1,5 @@
 """Where facts come from: your own notes, then Wikipedia if it is allowed. Returns documents to read, not facts."""
-import re
+import re, time
 from pathlib import Path
 
 import httpx
@@ -44,6 +44,8 @@ def from_wikipedia(topic, most=2, length=6000, transport=None, contact=""):
 
 
 class Research:
+    waits = (2, 6)  # Seconds between the tries.
+
     def __init__(self, settings, home, transport=None):
         self.provider, self.notes, self.transport = settings.get("provider", "none"), Path(home) / settings.get("notes", "notes"), transport
         self.contact = settings.get("contact", "")
@@ -52,9 +54,16 @@ class Research:
         """Documents and a list of what did not work. No documents is not an error."""
         found, trouble = from_notes(self.notes, topic), []
         if self.provider == "wikipedia" and len(found) < 2:
-            try:
-                found += from_wikipedia(topic, 2 - len(found), transport=self.transport, contact=self.contact)
-            except (httpx.HTTPError, KeyError, ValueError) as error:
-                why = f"it answered {error.response.status_code}" if isinstance(error, httpx.HTTPStatusError) else type(error).__name__
-                trouble.append(f"Wikipedia could not be read ({why})." + ("" if self.contact else " It wants a contact, such as a web address or an email: set research.contact in config.json."))
+            for wait in (*self.waits, None):  # Without documents the facts are worse, so one lost connection is no reason to give up.
+                try:
+                    found += from_wikipedia(topic, 2 - len(found), transport=self.transport, contact=self.contact)
+                    break
+                except (httpx.HTTPError, KeyError, ValueError) as error:
+                    status = error.response.status_code if isinstance(error, httpx.HTTPStatusError) else None
+                    if wait is not None and (status is None or status >= 500):
+                        time.sleep(wait)
+                        continue
+                    why = f"it answered {status}" if status else type(error).__name__
+                    trouble.append(f"Wikipedia could not be read ({why})." + ("" if self.contact else " It wants a contact, such as a web address or an email: set research.contact in config.json."))
+                    break
         return found, trouble

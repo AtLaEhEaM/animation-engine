@@ -6,7 +6,7 @@ import copy, re
 def mend(visual, running=None):
     """The picture without its usual mistakes. `running` is the picture that it goes on with."""
     visual = copy.deepcopy(visual)
-    work = {"diagram.chart": chart, "diagram.table": table, "diagram.math": formula, "memory.stack_heap": stack_heap, "diagram.steps": steps}.get(visual["component"])
+    work = {"diagram.chart": chart, "diagram.table": table, "diagram.math": formula, "memory.stack_heap": stack_heap, "diagram.steps": steps, "diagram.flowchart": net, "diagram.graph": net}.get(visual["component"])
     visual["beats"] = [beat for i, beat in enumerate(visual["beats"]) if not i or (beat["action"], beat.get("params")) != (visual["beats"][i - 1]["action"], visual["beats"][i - 1].get("params"))]
     if work and (not running or work is stack_heap):
         work(visual, running)
@@ -14,11 +14,21 @@ def mend(visual, running=None):
 
 
 def chart(visual, _):
-    """Names under the points that do not fit the number of points are left out."""
+    """Names under the points that do not fit the number of points are left out. A chart is always drawn, not just there."""
     props = visual["props"]
     axes, most = props.get("axes", {}), max(len(series["values"]) for series in props["series"])
     if len([name for name in axes.get("categories", []) if str(name).strip()]) != most:
         axes.pop("categories", None)
+    values = props["series"][0]["values"]
+    if props["kind"] in ("race", "pie", "icons"):  # What these cannot show becomes ordinary bars.
+        if len(props["series"]) > 1 or not 2 <= most <= 8 or min(values) < 0 or max(values) <= 0 or "categories" not in axes:
+            props["kind"] = "bar"
+    if props["kind"] == "bar" and most > 12:
+        props["kind"] = "line"
+    if most == 1 and props["kind"] == "line":  # A line needs two points.
+        props["kind"] = "bar"
+    if not any(beat["action"] == "draw" for beat in visual["beats"]):
+        visual["beats"].insert(0, {"at": visual["beats"][0]["at"], "action": "draw"} if "at" in visual["beats"][0] else {"action": "draw"})
 
 
 def table(visual, _):
@@ -43,8 +53,22 @@ def formula(visual, _):
 
 
 def steps(visual, _):
-    """Models go on counting after the last step."""
+    """Models go on counting after the last step, and bring the points in out of order. More than five are too many to read."""
+    visual["props"]["items"] = visual["props"]["items"][:5]
     visual["beats"] = [beat for beat in visual["beats"] if beat.get("params", {}).get("step", 1) <= len(visual["props"]["items"])] or visual["beats"]
+    for action in ("reveal_step", "complete_step"):
+        named = [beat["params"] for beat in visual["beats"] if beat["action"] == action]
+        for params, step in zip(named, sorted(params["step"] for params in named)):
+            params["step"] = step
+
+
+def net(visual, _):
+    """Edges are arrows already, so a label that is only an arrow says nothing."""
+    for edge in visual["props"].get("edges", []):
+        if "label" in edge:
+            edge["label"] = re.sub(r"\s*(?:[-=]+>|<[-=]+|[\u2190-\u21ff])\s*", " ", edge["label"]).strip()
+            if not edge["label"]:
+                del edge["label"]
 
 
 def stack_heap(visual, running):

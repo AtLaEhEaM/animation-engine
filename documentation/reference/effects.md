@@ -168,12 +168,12 @@ A round glass that shows the target larger, over it or at "position" on the pict
 
 | ID | Meaning |
 | --- | --- |
-| `body` | Font inter_regular, size 44, colour #E6EDF3 |
-| `caption` | Font inter_regular, size 28, colour #8B9BAB |
-| `code` | Font mono_regular, size 44, colour #E6EDF3 |
-| `heading` | Font inter_semibold, size 60, colour #E6EDF3 |
-| `label` | Font inter_semibold, size 34, colour #E6EDF3 |
-| `title` | Font inter_bold, size 88, colour #E6EDF3 |
+| `body` | Font inter_regular, size 44, colour #FFFFFF |
+| `caption` | Font inter_regular, size 28, colour #C3C9F2 |
+| `code` | Font mono_regular, size 44, colour #FFFFFF |
+| `heading` | Font inter_semibold, size 60, colour #FFFFFF |
+| `label` | Font inter_semibold, size 34, colour #FFFFFF |
+| `title` | Font inter_bold, size 88, colour #FFFFFF |
 
 ## Export profiles
 

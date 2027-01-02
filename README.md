@@ -8,7 +8,7 @@ computer. The engine loads and checks projects and draws any moment of them: the
 shapes, sprites, text, layers and parents, moved by tweens, keyframes, sets and presets, and Balthazar and the
 octopus, who walk, float, talk, gesture and react. They are drawn from shapes in their rigs, in a comic style
 with ink lines and hatching. Code, terminals, diagrams, tables, charts, formulas, arrays and memory are drawn by
-fifteen technical components, and the camera moves within shots and between them. Videos are 1920 x 1080 or
+sixteen technical components, and the camera moves within shots and between them. Videos are 1920 x 1080 or
 vertical, 1080 x 1920. Voices, music and effects are mixed, and
 the result is an MP4 file with subtitles. AI agents can use all of it through the command line, JSON-RPC or MCP.
 In the dashboard you type a topic, watch the video being made, play it and publish it. There you also dress both characters and choose their voices.
@@ -27,7 +27,7 @@ ctest --preset windows
 ```
 
 The first build downloads the libraries and takes several minutes. The program is `engine\bin\animator.exe`.
-On Linux with GCC 13 and Ninja, use the preset `linux`.
+On Linux with GCC 13 and Ninja, use the preset `linux`. To only use the engine there, see [Install on Linux](documentation/linux.md).
 
 ## Use
 
@@ -74,8 +74,8 @@ what to do when you do not like something.
 
 ## Videos
 
-Making a video needs FFmpeg. `tools\get_ffmpeg.py` downloads the pinned Windows build once (about 105 MB); on Linux
-use the system's. `render preview` makes a half-size video in `previews/`, and `render final` the finished one in
+Making a video needs FFmpeg. `tools\get_ffmpeg.py` downloads the pinned build once, for Windows or
+Linux (105 to 150 MB). `render preview` makes a half-size video in `previews/`, and `render final` the finished one in
 `final/`, with subtitles. The timeline's chunks are drawn one after another and kept, so if the program is stopped,
 the same command goes on where it was, and after an edit only the chunks that look different are drawn again.
 `render inspect` shows how far a render is, `render cancel` stops it.
